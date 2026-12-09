@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+:root {
+  /* Layer 1: Primitive palette */
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-900: #0f172a;
+  --navy-700: #1f497d;
+  --navy-800: #16375f;
+  --teal-700: #0e7490;
+  --red-700: #b91c1c;
+  --amber-700: #b45309;
+  --emerald-700: #15803d;
+
+  /* Layer 2: Semantic tokens */
+  --bg-canvas: var(--slate-100);
+  --bg-surface: #ffffff;
+  --bg-subtle: var(--slate-50);
+  --border-hairline: var(--slate-200);
+  --border-strong: var(--slate-300);
+  --text-primary: var(--slate-900);
+  --text-secondary: var(--slate-700);
+  --text-muted: var(--slate-600);
+  --accent-primary: var(--navy-700);
+  --accent-hover: var(--navy-800);
+  --focus-ring: var(--navy-700);
+
+  /* Layer 3: Component radii & motion physics */
+  --radius-outer: 0.75rem;
+  --radius-inner: 0.5rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role="button"],
+  a[href],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-color: transparent;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.contain-scroll {
+  overscroll-behavior: contain;
+}
+
+/* Instant pointer-down response (Apple HIG + Emil Kowalski) */
+.pressable {
+  transition:
+    transform 110ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Translucent floating header material */
+.surface-glass {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 1px 0 rgba(15, 23, 42, 0.08);
+}
+
+/* CSS off-main-thread one-shot hero wave entrance */
+@keyframes wave-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--y, 10px));
+  }
+}
+
+.hero-wave {
+  animation: wave-enter var(--dur, 480ms) var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+/* Materialized native dialog entrance */
+dialog.dialog-material {
+  opacity: 0;
+  transform: scale(0.98) translateY(4px);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 220ms var(--ease-out),
+    overlay 180ms allow-discrete,
+    display 180ms allow-discrete;
+}
+
+dialog.dialog-material[open] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+@starting-style {
+  dialog.dialog-material[open] {
+    opacity: 0;
+    transform: scale(0.98) translateY(4px);
+  }
+}
+
+dialog.dialog-material::backdrop {
+  background: rgba(15, 23, 42, 0);
+  backdrop-filter: blur(0px);
+  transition:
+    background-color 200ms var(--ease-out),
+    backdrop-filter 200ms var(--ease-out),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+
+dialog.dialog-material[open]::backdrop {
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(4px);
+}
+
+@starting-style {
+  dialog.dialog-material[open]::backdrop {
+    background: rgba(15, 23, 42, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (hover: hover) {
+  .hover-surface:hover {
+    background-color: var(--slate-50);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-wave {
+    animation-name: wave-fade-only;
+    animation-delay: 0ms !important;
+  }
+
+  @keyframes wave-fade-only {
+    from {
+      opacity: 0;
+    }
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

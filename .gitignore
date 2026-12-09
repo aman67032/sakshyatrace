@@ -1,0 +1,33 @@
+# Environments & Secrets (NEVER commit database credentials)
+.env
+.env.*
+!**/.env.example
+frontend/.env.local
+frontend/.env*.local
+
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/tsconfig.tsbuildinfo
+
+# Python / Prototype runtime artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+prototype/results/*.db
+prototype/results/workbench_state.json
+prototype/vault/
+prototype/data/real_enf_whu/
+
+# HyperFrames render intermediates (final web demo lives in frontend/public/sakshyatrace-demo.mp4)
+demo-video/.hyperframes/
+demo-video/sakshyatrace-demo-1080p.mp4
+demo-video/assets/*.wav
+demo-video/check_report.json
+
+# OS files
+Thumbs.db
+.DS_Store

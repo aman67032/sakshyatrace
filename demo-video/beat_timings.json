@@ -1,0 +1,47 @@
+{
+  "total_duration": 61,
+  "beats": [
+    {
+      "beat": 1,
+      "start": 0.0,
+      "duration": 9.81,
+      "vo_start": 0.3,
+      "vo_dur": 8.96
+    },
+    {
+      "beat": 2,
+      "start": 9.81,
+      "duration": 10.27,
+      "vo_start": 10.06,
+      "vo_dur": 9.472
+    },
+    {
+      "beat": 3,
+      "start": 20.08,
+      "duration": 11.0,
+      "vo_start": 20.33,
+      "vo_dur": 10.197
+    },
+    {
+      "beat": 4,
+      "start": 31.08,
+      "duration": 14.71,
+      "vo_start": 31.33,
+      "vo_dur": 13.909
+    },
+    {
+      "beat": 5,
+      "start": 45.79,
+      "duration": 9.44,
+      "vo_start": 46.04,
+      "vo_dur": 8.64
+    },
+    {
+      "beat": 6,
+      "start": 55.23,
+      "duration": 5.77,
+      "vo_start": 55.48,
+      "vo_dur": 3.861
+    }
+  ]
+}

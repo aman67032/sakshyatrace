@@ -1,0 +1,272 @@
+"""Offline 50/100/150 Hz multi-harmonic Electric Network Frequency (ENF) forensic signal processor."""
+
+from __future__ import annotations
+
+import wave
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+from scipy.signal import resample_poly
+
+
+@dataclass
+class ENFTraceResult:
+    times_sec: List[float]
+    freqs_hz: List[float]
+    snr_per_sec: List[float]
+    snr_db_median: float
+    harmonic_used_hz: int
+    has_reliable_enf: bool
+
+
+@dataclass
+class ENFSpliceEvent:
+    cut_sec: float
+    delta_hz: float
+    freq_before: float
+    freq_after: float
+
+
+@dataclass
+class ENFGridMatchResult:
+    matched: bool
+    matched_start_iso: Optional[str]
+    correlation_r: float
+    offset_sec: Optional[int]
+
+
+def _read_wav_mono_float(wav_path: Path) -> Tuple[int, np.ndarray]:
+    with wave.open(str(wav_path), "rb") as wf:
+        n_channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        framerate = wf.getframerate()
+        n_frames = wf.getnframes()
+        raw = wf.readframes(n_frames)
+
+    if sampwidth != 2:
+        raise ValueError(f"Expected 16-bit PCM WAV, got sampwidth={sampwidth}")
+
+    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float64)
+    if n_channels > 1:
+        samples = samples.reshape(-1, n_channels).mean(axis=1)
+    samples = samples / 32768.0
+    return framerate, samples
+
+
+def _extract_single_harmonic(
+    samples: np.ndarray,
+    fs: int,
+    harmonic_k: int,
+    win_sec: float,
+    hop_sec: float,
+    nfft: int,
+) -> Tuple[List[float], List[float], List[float]]:
+    win_len = int(round(win_sec * fs))
+    hop_len = int(round(hop_sec * fs))
+    hann = np.hanning(win_len)
+    freqs_axis = np.fft.rfftfreq(nfft, d=1.0 / fs)
+
+    f_lo = harmonic_k * 49.88
+    f_hi = harmonic_k * 50.12
+    enf_mask = (freqs_axis >= f_lo) & (freqs_axis <= f_hi)
+    enf_indices = np.where(enf_mask)[0]
+
+    center = harmonic_k * 50.0
+    noise_mask = ((freqs_axis >= center - 2.2) & (freqs_axis <= center - 0.65)) | (
+        (freqs_axis >= center + 0.65) & (freqs_axis <= center + 2.2)
+    )
+
+    times_sec: List[float] = []
+    freqs_hz: List[float] = []
+    snr_per_sec: List[float] = []
+    df = freqs_axis[1] - freqs_axis[0]
+
+    n_steps = 1 + (len(samples) - win_len) // hop_len
+    for step in range(n_steps):
+        start = step * hop_len
+        seg = samples[start : start + win_len]
+        seg = (seg - np.mean(seg)) * hann
+        spec = np.abs(np.fft.rfft(seg, n=nfft)) ** 2
+
+        band_pow = spec[enf_indices]
+        local_idx = int(np.argmax(band_pow))
+        peak_bin = int(enf_indices[local_idx])
+
+        if 0 < peak_bin < len(spec) - 1:
+            alpha = np.log(max(spec[peak_bin - 1], 1e-30))
+            beta = np.log(max(spec[peak_bin], 1e-30))
+            gamma = np.log(max(spec[peak_bin + 1], 1e-30))
+            denom = alpha - 2.0 * beta + gamma
+            p = 0.5 * (alpha - gamma) / denom if abs(denom) > 1e-18 else 0.0
+            p = float(np.clip(p, -0.5, 0.5))
+            est_freq = float(freqs_axis[peak_bin] + p * df) / harmonic_k
+        else:
+            est_freq = float(freqs_axis[peak_bin]) / harmonic_k
+
+        peak_power = float(spec[peak_bin])
+        noise_median = float(np.median(spec[noise_mask])) + 1e-30
+        snr_db = float(10.0 * np.log10(peak_power / noise_median))
+
+        center_time = (start + win_len / 2.0) / fs
+        times_sec.append(round(center_time, 3))
+        freqs_hz.append(round(est_freq, 5))
+        snr_per_sec.append(round(snr_db, 2))
+
+    return times_sec, freqs_hz, snr_per_sec
+
+
+def extract_enf_trace(
+    wav_path: Path,
+    win_sec: float = 8.0,
+    hop_sec: float = 1.0,
+    snr_threshold_db: float = 6.5,
+    nfft: int = 65536,
+    harmonics: Optional[Tuple[int, ...]] = None,
+) -> ENFTraceResult:
+    """Extract normalized 50 Hz ENF trace by selecting the strongest harmonic (50/100/150 Hz)."""
+    fs, samples = _read_wav_mono_float(Path(wav_path))
+
+    # Downsample high-rate audio (e.g., 8000 Hz -> 800 Hz) for sharp sub-0.015 Hz FFT bins
+    if fs >= 1600 and fs % 800 == 0:
+        factor = fs // 800
+        samples = resample_poly(samples, 1, factor)
+        fs = 800
+
+    if len(samples) < int(round(win_sec * fs)):
+        raise ValueError("Audio shorter than analysis window")
+
+    if harmonics is None:
+        harmonics = (1,) if fs <= 450 else (1, 2, 3)
+
+    best_k = harmonics[0]
+    best_snr = -1e9
+    best_res: Optional[Tuple[List[float], List[float], List[float]]] = None
+
+    for k in harmonics:
+        if k * 53.0 >= fs / 2.0:
+            continue
+        t_sec, f_hz, snrs = _extract_single_harmonic(samples, fs, k, win_sec, hop_sec, nfft)
+        med_snr = float(np.median(snrs)) if snrs else -1e9
+        if med_snr > best_snr:
+            best_snr = med_snr
+            best_k = k
+            best_res = (t_sec, f_hz, snrs)
+
+    assert best_res is not None
+    times_sec, freqs_hz, snr_per_sec = best_res
+    snr_db_median = round(best_snr, 2)
+    return ENFTraceResult(
+        times_sec=times_sec,
+        freqs_hz=freqs_hz,
+        snr_per_sec=snr_per_sec,
+        snr_db_median=snr_db_median,
+        harmonic_used_hz=best_k * 50,
+        has_reliable_enf=(snr_db_median >= snr_threshold_db),
+    )
+
+
+def extract_reference_enf_from_wav(ref_wav_path: Path, win_sec: float = 8.0, hop_sec: float = 1.0) -> Tuple[List[float], List[float]]:
+    """Extract clean 50 Hz grid reference curve from a 400 Hz H1_ref mains WAV."""
+    res = extract_enf_trace(ref_wav_path, win_sec=win_sec, hop_sec=hop_sec, snr_threshold_db=0.0, harmonics=(1,))
+    return res.times_sec, res.freqs_hz
+
+
+def detect_enf_splices(
+    times_sec: List[float],
+    freqs_hz: List[float],
+    jump_threshold_hz: float = 0.060,
+) -> List[ENFSpliceEvent]:
+    """Detect sudden frequency discontinuities indicating an audio cut or splice."""
+    if len(freqs_hz) < 12:
+        return []
+
+    arr = np.asarray(freqs_hz, dtype=np.float64)
+    # Compare across 4s separation so an 8s STFT transition across a splice shows full step height
+    step_span = 4
+    if len(arr) <= 2 * step_span + 4:
+        return []
+
+    diffs = np.abs(arr[step_span:] - arr[:-step_span])
+    med = float(np.median(diffs))
+    mad = float(np.median(np.abs(diffs - med))) + 1e-6
+    thresh = max(jump_threshold_hz, 5.0 * mad)
+
+    splices: List[ENFSpliceEvent] = []
+    i = 2
+    while i < len(diffs) - 2:
+        if diffs[i] >= thresh:
+            win_end = min(len(diffs) - 2, i + 7)
+            local_rel = int(np.argmax(diffs[i:win_end]))
+            peak_i = i + local_rel
+            cut_time = 0.5 * (times_sec[peak_i] + times_sec[peak_i + step_span])
+            splices.append(
+                ENFSpliceEvent(
+                    cut_sec=round(cut_time, 2),
+                    delta_hz=round(float(diffs[peak_i]), 5),
+                    freq_before=round(float(arr[peak_i]), 5),
+                    freq_after=round(float(arr[peak_i + step_span]), 5),
+                )
+            )
+            i = peak_i + 10
+        else:
+            i += 1
+    return splices
+
+
+def match_enf_to_grid(
+    trace_times_sec: List[float],
+    trace_freqs: List[float],
+    grid_freqs: List[float],
+    grid_timestamps: List[str],
+    segment_start_idx: int = 2,
+    segment_end_idx: Optional[int] = None,
+    min_corr_r: float = 0.75,
+) -> ENFGridMatchResult:
+    """Slide a clean ENF trace segment over the reference grid log using Pearson r."""
+    if segment_end_idx is None:
+        segment_end_idx = len(trace_freqs) - 2
+
+    seg = np.asarray(trace_freqs[segment_start_idx:segment_end_idx], dtype=np.float64)
+    grid = np.asarray(grid_freqs, dtype=np.float64)
+
+    m = len(seg)
+    if m < 15 or len(grid) < m:
+        return ENFGridMatchResult(False, None, 0.0, None)
+
+    seg_centered = seg - np.mean(seg)
+    seg_norm = float(np.linalg.norm(seg_centered))
+    if seg_norm < 1e-9:
+        return ENFGridMatchResult(False, None, 0.0, None)
+
+    best_r = -1.0
+    best_idx = 0
+
+    for idx in range(0, len(grid) - m + 1):
+        win = grid[idx : idx + m]
+        win_centered = win - np.mean(win)
+        win_norm = float(np.linalg.norm(win_centered))
+        if win_norm < 1e-9:
+            continue
+        r = float(np.dot(seg_centered, win_centered) / (seg_norm * win_norm))
+        if r > best_r:
+            best_r = r
+            best_idx = idx
+
+    if best_r < min_corr_r:
+        return ENFGridMatchResult(False, None, round(best_r, 4), None)
+
+    # Both grid_timestamps[best_idx] and trace_times_sec[segment_start_idx] refer to window centers
+    rec_start_idx = max(0, int(best_idx - segment_start_idx))
+    matched_ts = datetime.fromisoformat(grid_timestamps[best_idx]) - timedelta(
+        seconds=float(trace_times_sec[segment_start_idx])
+    )
+
+    return ENFGridMatchResult(
+        matched=True,
+        matched_start_iso=matched_ts.isoformat(),
+        correlation_r=round(best_r, 4),
+        offset_sec=rec_start_idx,
+    )

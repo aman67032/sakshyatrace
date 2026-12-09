@@ -1,0 +1,306 @@
+"""FastAPI backend exposing the SakshyaTrace forensic & 50 Hz ENF engine."""
+
+from __future__ import annotations
+
+import csv
+import json
+import mimetypes
+import os
+import re
+import sqlite3
+import sys
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Literal, Optional
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+PROTOTYPE_DIR = ROOT_DIR / "prototype"
+if str(PROTOTYPE_DIR) not in sys.path:
+    sys.path.insert(0, str(PROTOTYPE_DIR))
+
+from engine import record_review_decision, run_case_analysis, verify_audit_chain
+from generate_synthetic_case import generate_case
+
+CASE_ID = "CASE-SYN-001"
+ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav"}
+
+
+def _paths() -> Dict[str, Path]:
+    data_dir = Path(os.environ.get("SAKSHYA_DATA_DIR", str(PROTOTYPE_DIR / "data" / "case_syn_001")))
+    vault_dir = Path(os.environ.get("SAKSHYA_VAULT_DIR", str(PROTOTYPE_DIR / "vault")))
+    results_dir = Path(os.environ.get("SAKSHYA_RESULTS_DIR", str(PROTOTYPE_DIR / "results")))
+    return {
+        "data_dir": data_dir,
+        "vault_dir": vault_dir,
+        "results_dir": results_dir,
+        "db_path": results_dir / "workbench.db",
+        "state_path": results_dir / "workbench_state.json",
+    }
+
+
+def _build_enf_plot(data_dir: Path, state: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    enf_details = state.get("enf_details", {})
+    call_detail = enf_details.get("real_whu_spliced_call.wav")
+    if not call_detail:
+        # Fallback to first reliable WAV if user uploaded another WAV
+        for detail in enf_details.values():
+            if detail.get("reliable"):
+                call_detail = detail
+                break
+    if not call_detail:
+        return None
+
+    h0_detail = enf_details.get("real_whu_h0_no_enf.wav", {})
+    gt_path = data_dir / "ground_truth.json"
+    gt = json.loads(gt_path.read_text(encoding="utf-8")) if gt_path.exists() else {}
+
+    pre_ref: List[float] = []
+    post_ref: List[float] = []
+    grid_csv = data_dir / "real_grid_ref_whu.csv"
+    if grid_csv.exists():
+        with grid_csv.open("r", encoding="utf-8") as f:
+            grid_vals = [float(r["grid_freq_hz"]) for r in csv.DictReader(f)]
+        ref_off = int(gt.get("true_ref_offset_sec", gt.get("t1_sec_in_003", 41)))
+        t2 = int(gt.get("t2_sec_in_003", 455))
+        pre_ref = grid_vals[ref_off : ref_off + 90]
+        post_ref = grid_vals[max(0, t2 - 4) : max(0, t2 - 4) + 90]
+
+    splices = call_detail.get("splices", [])
+    match = call_detail.get("match", {})
+    return {
+        "times_sec": call_detail.get("times_sec", []),
+        "extracted_freqs_hz": call_detail.get("freqs_hz", []),
+        "pre_ref_freqs_hz": pre_ref,
+        "post_ref_freqs_hz": post_ref,
+        "correlation_r": match.get("correlation_r"),
+        "matched_start_iso": match.get("matched_start_iso"),
+        "harmonic_used_hz": call_detail.get("harmonic_used_hz"),
+        "call_snr_db": call_detail.get("snr_db_median"),
+        "h0_snr_db": h0_detail.get("snr_db_median"),
+        "splice_sec": splices[0]["cut_sec"] if splices else None,
+        "source_dataset": gt.get("source_repo", "ghua-ac/ENF-WHU-Dataset (MIT License)"),
+    }
+
+
+def _ensure_initialized(force_reanalyze: bool = False) -> Dict[str, Any]:
+    p = _paths()
+    p["results_dir"].mkdir(parents=True, exist_ok=True)
+    if not (p["data_dir"] / "bank_statement.csv").exists():
+        generate_case(p["data_dir"])
+
+    if force_reanalyze or not p["db_path"].exists() or not p["state_path"].exists():
+        output = run_case_analysis(CASE_ID, p["data_dir"], p["vault_dir"], p["db_path"])
+        p["state_path"].write_text(json.dumps(output, indent=2), encoding="utf-8")
+        return output
+
+    return json.loads(p["state_path"].read_text(encoding="utf-8"))
+
+
+def _fetch_reviews(db_path: Path) -> List[Dict[str, Any]]:
+    if not db_path.exists():
+        return []
+    conn = sqlite3.connect(str(db_path))
+    try:
+        rows = conn.execute(
+            "SELECT decision_id, finding_id, reviewer_id, action, note, decided_at_utc, prev_hash, entry_hash "
+            "FROM review_decisions ORDER BY seq ASC"
+        ).fetchall()
+        return [
+            {
+                "decision_id": r[0],
+                "finding_id": r[1],
+                "reviewer_id": r[2],
+                "action": r[3],
+                "note": r[4],
+                "decided_at_utc": r[5],
+                "prev_hash": r[6],
+                "entry_hash": r[7],
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+def _compose_case_payload(state: Dict[str, Any]) -> Dict[str, Any]:
+    p = _paths()
+    reviews = _fetch_reviews(p["db_path"])
+    latest_by_finding: Dict[str, Dict[str, Any]] = {}
+    for rev in reviews:
+        latest_by_finding[rev["finding_id"]] = rev
+
+    enriched_findings = []
+    for f in state.get("findings", []):
+        copy_f = dict(f)
+        copy_f["review_decision"] = latest_by_finding.get(f["finding_id"])
+        enriched_findings.append(copy_f)
+
+    linked_count = sum(
+        1
+        for f in enriched_findings
+        if f.get("evidence_pointers")
+        and all(ptr.get("sha256") and ptr.get("locator") and ptr.get("raw_excerpt") for ptr in f["evidence_pointers"])
+    )
+    findings_count = len(enriched_findings)
+    alerts_count = sum(1 for f in enriched_findings if f.get("is_alert"))
+    audit_valid = verify_audit_chain(p["db_path"]) if p["db_path"].exists() else True
+
+    return {
+        "case_id": state["case_id"],
+        "evidence_files": state.get("evidence_files", []),
+        "events": state.get("events", []),
+        "findings": enriched_findings,
+        "reviews": reviews,
+        "audit_chain_valid": audit_valid,
+        "enf_plot": _build_enf_plot(p["data_dir"], state),
+        "metrics": {
+            "files_count": len(state.get("evidence_files", [])),
+            "events_count": len(state.get("events", [])),
+            "findings_count": findings_count,
+            "alerts_count": alerts_count,
+            "controls_count": findings_count - alerts_count,
+            "source_linkage_pct": round(100.0 * linked_count / max(1, findings_count), 1),
+            "reviewed_count": len(latest_by_finding),
+        },
+    }
+
+
+class ReviewRequest(BaseModel):
+    reviewer_id: str = Field(..., min_length=2, max_length=64)
+    action: Literal["CONFIRMED", "EDITED", "REJECTED_FALSE_ALARM", "DISMISSED_BENIGN", "MARKED_INCONCLUSIVE"]
+    note: str = Field(default="", max_length=500)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    _ensure_initialized(force_reanalyze=False)
+    yield
+
+
+app = FastAPI(title="SakshyaTrace Forensic Workbench API", version="1.0.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health() -> Dict[str, Any]:
+    state = _ensure_initialized(force_reanalyze=False)
+    p = _paths()
+    return {
+        "status": "ok",
+        "case_id": state["case_id"],
+        "offline_mode": True,
+        "audit_chain_valid": verify_audit_chain(p["db_path"]),
+    }
+
+
+@app.get("/api/case")
+def get_case() -> Dict[str, Any]:
+    state = _ensure_initialized(force_reanalyze=False)
+    return _compose_case_payload(state)
+
+
+@app.post("/api/case/reanalyze")
+def reanalyze_case() -> Dict[str, Any]:
+    state = _ensure_initialized(force_reanalyze=True)
+    return _compose_case_payload(state)
+
+
+@app.post("/api/case/upload")
+async def upload_evidence(file: UploadFile = File(...)) -> Dict[str, Any]:
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing filename")
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", Path(file.filename).name)
+    ext = Path(safe_name).suffix.lower()
+    if ext not in ALLOWED_UPLOAD_EXTS:
+        raise HTTPException(status_code=400, detail=f"Unsupported evidence file extension: {ext}")
+
+    p = _paths()
+    p["data_dir"].mkdir(parents=True, exist_ok=True)
+    dest = p["data_dir"] / safe_name
+    content = await file.read()
+    dest.write_bytes(content)
+
+    state = _ensure_initialized(force_reanalyze=True)
+    return _compose_case_payload(state)
+
+
+@app.post("/api/findings/{finding_id}/review")
+def submit_review(finding_id: str, body: ReviewRequest) -> Dict[str, Any]:
+    state = _ensure_initialized(force_reanalyze=False)
+    valid_ids = {f["finding_id"] for f in state.get("findings", [])}
+    if finding_id not in valid_ids:
+        raise HTTPException(status_code=404, detail=f"Finding {finding_id} not found")
+
+    p = _paths()
+    decision = record_review_decision(
+        p["db_path"],
+        finding_id=finding_id,
+        reviewer_id=body.reviewer_id.strip(),
+        action=body.action,
+        note=body.note.strip() or f"{body.action} via Workbench UI",
+    )
+    reviews = _fetch_reviews(p["db_path"])
+    return {
+        "decision": decision.model_dump(),
+        "audit_chain_valid": verify_audit_chain(p["db_path"]),
+        "reviews": reviews,
+    }
+
+
+@app.get("/api/files/{file_id}/raw")
+def get_raw_vault_file(file_id: str) -> FileResponse:
+    state = _ensure_initialized(force_reanalyze=False)
+    match = next((f for f in state.get("evidence_files", []) if f["file_id"] == file_id), None)
+    if not match:
+        raise HTTPException(status_code=404, detail=f"Evidence file {file_id} not found")
+    vault_path = Path(match["vault_copy_path"])
+    if not vault_path.is_file():
+        raise HTTPException(status_code=404, detail=f"Vault copy missing for {file_id}")
+    mime, _ = mimetypes.guess_type(match["original_name"])
+    return FileResponse(
+        path=str(vault_path),
+        media_type=mime or "application/octet-stream",
+        filename=match["original_name"],
+        content_disposition_type="inline",
+    )
+
+
+@app.get("/api/audit/export")
+def export_audit() -> JSONResponse:
+    state = _ensure_initialized(force_reanalyze=False)
+    payload = _compose_case_payload(state)
+    dossier = {
+        "report_type": "SakshyaTrace BSA-2023 Sec. 63 Verification Dossier",
+        "exported_at_utc": datetime.now(timezone.utc).isoformat(),
+        "case_id": payload["case_id"],
+        "audit_chain_valid": payload["audit_chain_valid"],
+        "metrics": payload["metrics"],
+        "vault_files": [
+            {
+                "file_id": f["file_id"],
+                "original_name": f["original_name"],
+                "source_type": f["source_type"],
+                "sha256_hash": f["sha256_hash"],
+            }
+            for f in payload["evidence_files"]
+        ],
+        "findings_with_provenance": payload["findings"],
+        "hash_chained_review_decisions": payload["reviews"],
+    }
+    return JSONResponse(
+        content=dossier,
+        headers={"Content-Disposition": f'attachment; filename="{CASE_ID}_audit_dossier.json"'},
+    )

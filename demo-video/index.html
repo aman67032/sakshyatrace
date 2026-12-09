@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>SakshyaTrace — Surakshit Bharat 3D + Voiceover Launch Film</title>
+    <script src="./vendor/gsap.min.js"></script>
+    <script src="./enf_data.js"></script>
+    <style>
+      :root {
+        --bg-hatch: #e8ecf2;
+        --paper: rgba(250, 250, 248, 0.88);
+        --surface: rgba(255, 255, 255, 0.94);
+        --ink: #0f172a;
+        --ink-2: #334155;
+        --muted: #475569;
+        --line: #cbd5e1;
+        --line-soft: #e2e8f0;
+        --navy: #1f497d;
+        --teal: #0e7490;
+        --crimson: #b91c1c;
+        --emerald: #15803d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-hatch);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .mono {
+        font-family: ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 72% 24%, rgba(14, 116, 144, 0.08), transparent 52%),
+          radial-gradient(circle at 22% 78%, rgba(31, 73, 125, 0.08), transparent 48%),
+          var(--bg-hatch);
+      }
+
+      #three-stage {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      .clip {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+      }
+
+      .scene-stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        padding: 58px 88px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .frame-card {
+        width: 100%;
+        border: 2px solid rgba(148, 163, 184, 0.65);
+        border-radius: 20px;
+        background: var(--paper);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 28px 64px -22px rgba(15, 23, 42, 0.22);
+        overflow: hidden;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px 36px;
+        background: rgba(255, 255, 255, 0.94);
+        border-bottom: 1.5px solid var(--line-soft);
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--navy);
+      }
+
+      .topbar-right {
+        font-size: 26px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 20px;
+        border-radius: 999px;
+        font-size: 26px;
+        font-weight: 700;
+        border: 1.5px solid var(--line);
+        background: var(--surface);
+        color: var(--navy);
+      }
+
+      .pill-danger {
+        border-color: #fca5a5;
+        background: #fef2f2;
+        color: #991b1b;
+      }
+
+      .pill-success {
+        border-color: #86efac;
+        background: #f0fdf4;
+        color: #166534;
+      }
+
+      .pill-teal {
+        border-color: #67e8f9;
+        background: #ecfeff;
+        color: #155e75;
+      }
+
+      .h1-hero {
+        margin: 0;
+        font-size: 72px;
+        line-height: 1.08;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: var(--ink);
+      }
+
+      .h2-beat {
+        margin: 0;
+        font-size: 52px;
+        line-height: 1.12;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+
+      .lead-copy {
+        margin: 0;
+        font-size: 32px;
+        line-height: 1.4;
+        color: var(--ink-2);
+      }
+
+      .meter-track {
+        width: 100%;
+        height: 16px;
+        border-radius: 999px;
+        background: var(--line-soft);
+        overflow: hidden;
+      }
+
+      .meter-fill {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--navy);
+        transform-origin: left center;
+      }
+
+      .grid-5 {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .file-tile {
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+        padding: 24px 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .file-name {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--ink);
+        word-break: break-word;
+      }
+
+      .file-sub {
+        font-size: 26px;
+        color: var(--muted);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+      }
+
+      .compare-card {
+        border-radius: 16px;
+        padding: 36px;
+        background: var(--surface);
+        border: 2px solid var(--line);
+      }
+
+      .compare-card.bad {
+        border-color: #fca5a5;
+        background: rgba(254, 242, 242, 0.96);
+      }
+
+      .compare-card.good {
+        border-color: #86efac;
+        background: rgba(240, 253, 244, 0.96);
+      }
+
+      .big-inr {
+        margin: 14px 0 8px 0;
+        font-size: 86px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: var(--ink);
+      }
+
+      .enf-box {
+        background: rgba(255, 255, 255, 0.92);
+        border: 1.5px solid var(--line);
+        border-radius: 16px;
+        padding: 26px 32px;
+      }
+
+      .audit-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 22px 28px;
+        border-radius: 14px;
+        background: var(--surface);
+        border: 1.5px solid var(--line);
+        font-size: 28px;
+      }
+
+      .action-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 28px;
+        border-radius: 12px;
+        background: var(--navy);
+        color: #ffffff;
+        font-size: 26px;
+        font-weight: 700;
+        box-shadow: 0 10px 24px -8px rgba(31, 73, 125, 0.55);
+      }
+
+      #demo-cursor {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 40;
+        pointer-events: none;
+        width: 56px;
+        height: 56px;
+        opacity: 0;
+      }
+
+      #cursor-ripple {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 39;
+        pointer-events: none;
+        width: 68px;
+        height: 68px;
+        border-radius: 999px;
+        border: 4px solid var(--navy);
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="sakshyatrace-launch"
+      data-start="0"
+      data-width="1920"
+      data-height="1080"
+      data-duration="61"
+      data-fps="30"
+    >
+      <!-- Full-bleed deterministic Three.js WebGL 3D scene driven by hf-seek -->
+      <canvas id="three-stage" aria-hidden="true"></canvas>
+
+      <!-- BEAT 1 (0.00 - 9.81s): HOOK & 3D EVIDENCE CLUSTERS -->
+      <section id="beat-1-hook" class="clip" data-start="0" data-duration="9.81" data-track-index="0">
+        <div class="scene-stage" style="gap: 32px; justify-content: flex-end; padding: 58px 56px 92px 56px;">
+          <div class="frame-card" id="b1-card" style="padding: 36px; display: flex; flex-direction: column; gap: 26px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+              <div id="b1-badge" class="pill mono">CASE-SYN-001 // FRAGMENTED DIGITAL EVIDENCE</div>
+              <span class="pill pill-teal mono">3D SPATIAL INTAKE</span>
+            </div>
+            <h1 id="b1-title" class="h1-hero">
+              One cyber-fraud complaint. Five clock &amp; file formats.
+            </h1>
+            <p id="b1-sub" class="lead-copy">
+              Manual timestamp alignment takes hours, and black-box AI guesses fail BSA 2023 scrutiny.
+            </p>
+            <div class="grid-5">
+              <div class="file-tile b1-tile">
+                <span class="pill" style="padding: 4px 14px; align-self: flex-start;">CSV</span>
+                <div class="file-name mono">bank_statement.csv</div>
+                <div class="file-sub">UTC ledger timestamps</div>
+              </div>
+              <div class="file-tile b1-tile">
+                <span class="pill" style="padding: 4px 14px; align-self: flex-start;">CDR</span>
+                <div class="file-name mono">telecom_cdr.csv</div>
+                <div class="file-sub">Missing TZ row 4</div>
+              </div>
+              <div class="file-tile b1-tile">
+                <span class="pill" style="padding: 4px 14px; align-self: flex-start;">CHAT</span>
+                <div class="file-name mono">whatsapp_chat.txt</div>
+                <div class="file-sub">Hinglish + 6.2h gap</div>
+              </div>
+              <div class="file-tile b1-tile">
+                <span class="pill pill-danger" style="padding: 4px 14px; align-self: flex-start;">PDF</span>
+                <div class="file-name mono">receipt_45k.pdf</div>
+                <div class="file-sub">Edited metadata</div>
+              </div>
+              <div class="file-tile b1-tile">
+                <span class="pill pill-teal" style="padding: 4px 14px; align-self: flex-start;">WAV</span>
+                <div class="file-name mono">spliced_call.wav</div>
+                <div class="file-sub">Zero file timestamps</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BEAT 2 (9.81 - 20.08s): 3D VAULT SCAN & HASHING -->
+      <section id="beat-2-vault" class="clip" data-start="9.81" data-duration="10.27" data-track-index="0">
+        <div class="scene-stage" style="max-width: 1320px;">
+          <div id="b2-frame" class="frame-card">
+            <div class="topbar">
+              <span>SAKSHYATRACE // READ-ONLY EVIDENCE VAULT</span>
+              <span class="topbar-right mono">OFFLINE CPU · 410 MS</span>
+            </div>
+            <div style="padding: 40px; display: flex; flex-direction: column; gap: 28px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+                <h2 class="h2-beat">Isolate copies and hash every byte on intake</h2>
+                <span id="b2-pill" class="pill pill-success mono" style="white-space: nowrap;">8 FILES HASHED</span>
+              </div>
+              <div class="meter-track">
+                <span id="b2-meter-fill" class="meter-fill"></span>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;">
+                <div class="file-tile b2-card">
+                  <span class="pill mono" style="align-self: flex-start;">STAGE 01</span>
+                  <div class="file-name">SHA-256 Vault</div>
+                  <div class="file-sub">Originals untouched offline</div>
+                </div>
+                <div class="file-tile b2-card">
+                  <span class="pill mono" style="align-self: flex-start;">STAGE 02</span>
+                  <div class="file-name">37 Events Aligned</div>
+                  <div class="file-sub">Deterministic UTC/IST parse</div>
+                </div>
+                <div class="file-tile b2-card">
+                  <span class="pill pill-teal mono" style="align-self: flex-start;">STAGE 03</span>
+                  <div class="file-name">100% Source-Linked</div>
+                  <div class="file-sub">Exact row, line, or audio sec</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BEAT 3 (20.08 - 31.08s): 1.8x PUNCH-IN RECEIPT FORGERY + POINTER HIGHLIGHT -->
+      <section id="beat-3-receipt" class="clip" data-start="20.08" data-duration="11.0" data-track-index="0">
+        <div class="scene-stage">
+          <div id="b3-frame" class="frame-card">
+            <div class="topbar">
+              <span>ISSUE #1 // CROSS-SOURCE RECEIPT CONTRADICTION</span>
+              <span class="topbar-right mono">UTR4288109921</span>
+            </div>
+            <div style="padding: 44px; display: flex; flex-direction: column; gap: 30px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+                <h2 class="h2-beat">₹45,000 claim contradicts official bank ledger</h2>
+                <span class="pill pill-danger mono" style="white-space: nowrap;">HIGH ALERT</span>
+              </div>
+              <div class="grid-2">
+                <div id="b3-claim" class="compare-card bad">
+                  <div style="font-size: 28px; font-weight: 700; color: #991b1b;">
+                    Suspect WhatsApp claim + PDF receipt
+                  </div>
+                  <div class="big-inr mono">₹45,000</div>
+                  <div class="mono" style="font-size: 26px; color: #7f1d1d;">
+                    whatsapp_chat.txt @ line:9
+                  </div>
+                </div>
+                <div id="b3-ledger" class="compare-card good">
+                  <div style="font-size: 28px; font-weight: 700; color: #166534;">
+                    Official bank ledger debit
+                  </div>
+                  <div class="big-inr mono">₹4,500</div>
+                  <div class="mono" style="font-size: 26px; color: #14532d;">
+                    bank_statement.csv @ row:6
+                  </div>
+                </div>
+              </div>
+              <div id="b3-pdf-bar" class="audit-row" style="border-color: #fca5a5; background: #fff;">
+                <span style="font-weight: 700; color: var(--crimson);">
+                  PDF Tamper Signal: Producer &quot;Canva PDF Editor 2.4&quot;
+                </span>
+                <span class="mono" style="font-weight: 700; color: var(--ink-2);">
+                  Modified +79.6h later · Mixed fonts
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BEAT 4 (31.08 - 45.79s): REAL 100 HZ ENF-WHU TRACE + 3D RIBBON -->
+      <section id="beat-4-enf" class="clip" data-start="31.08" data-duration="14.71" data-track-index="0">
+        <div class="scene-stage" style="justify-content: flex-end; padding-bottom: 58px;">
+          <div id="b4-frame" class="frame-card">
+            <div class="topbar">
+              <span>ISSUE #2 // 50 HZ ENF POWER-GRID AUDIO WITNESS</span>
+              <span class="topbar-right mono">REAL ENF-WHU H1/003.WAV vs 003_REF.WAV</span>
+            </div>
+            <div style="padding: 30px 44px; display: flex; flex-direction: column; gap: 20px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+                <h2 class="h2-beat">Timestamp recovered (r = 0.9489) and cut pinpointed</h2>
+                <span id="b4-splice-pill" class="pill pill-danger mono" style="white-space: nowrap; flex-shrink: 0;">SPLICE @ 91.0S · 0.0766 HZ JUMP</span>
+              </div>
+
+              <div class="enf-box">
+                <svg
+                  id="enf-svg"
+                  viewBox="0 0 1620 350"
+                  style="width: 100%; height: 350px; display: block;"
+                  aria-label="Real 100 Hz ENF-WHU match and 91.0s splice trace"
+                >
+                  <rect x="90" y="64" width="1490" height="238" fill="none" stroke="#cbd5e1" stroke-width="2" />
+                  <g id="enf-grid"></g>
+                  <path id="enf-pre-ref" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="10 8" />
+                  <path id="enf-post-ref" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="10 8" />
+                  <path id="enf-pre-audio" fill="none" stroke="#0e7490" stroke-width="5.5" stroke-linecap="round" />
+                  <path id="enf-post-audio" fill="none" stroke="#b91c1c" stroke-width="5.5" stroke-linecap="round" />
+                  <line id="enf-splice-line" x1="820" x2="820" y1="60" y2="302" stroke="#b91c1c" stroke-width="3.5" stroke-dasharray="8 6" />
+                  <circle id="enf-glow-dot" cx="820" cy="180" r="11" fill="#b91c1c" stroke="#ffffff" stroke-width="3" />
+                  <g id="enf-splice-callout">
+                    <rect id="enf-splice-bg" x="820" y="10" width="690" height="44" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="2" />
+                    <text id="enf-splice-label" x="842" y="41" font-size="26" font-weight="800" fill="#991b1b">
+                      Splice detected at 91.0s (49.957 -&gt; 50.033 Hz)
+                    </text>
+                  </g>
+                </svg>
+                <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 28px; font-size: 26px; font-weight: 600; color: var(--muted);">
+                  <span>Dashed grey: Grid Reference (003_ref.wav)</span>
+                  <span style="color: var(--teal);">Teal: Pre-splice call (003.wav)</span>
+                  <span style="color: var(--crimson);">Red: Post-splice segment</span>
+                </div>
+              </div>
+
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+                <span class="pill pill-teal mono" style="white-space: nowrap;">0.0s timestamp error · 14.5 dB SNR</span>
+                <span id="b4-control-pill" class="pill pill-success mono" style="white-space: nowrap;">
+                  0 FP CONTROL: H0/01.wav (4.2 dB) &amp; WhatsApp JPG safely inconclusive
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BEAT 5 (45.79 - 55.23s): INTERACTIVE CONFIRMATION + 3D HASH CHAIN -->
+      <section id="beat-5-audit" class="clip" data-start="45.79" data-duration="9.44" data-track-index="0">
+        <div class="scene-stage">
+          <div id="b5-frame" class="frame-card" style="padding: 44px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px;">
+              <h2 class="h2-beat">Human investigator stays in control</h2>
+              <div style="display: flex; align-items: center; gap: 16px; flex-shrink: 0;">
+                <span id="b5-confirm-btn" class="action-btn" style="white-space: nowrap;">Confirm issue</span>
+                <span id="b5-chain-pill" class="pill pill-success mono" style="white-space: nowrap;">CHAIN VALID · BSA 2023 SEC. 63</span>
+              </div>
+            </div>
+            <p class="lead-copy" style="margin-top: 12px;">
+              No automated verdicts. Every confirmation writes an append-only SHA-256 entry linked to raw bytes.
+            </p>
+            <div class="meter-track" style="margin-top: 24px;">
+              <span id="b5-meter-fill" class="meter-fill" style="background: var(--emerald);"></span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 24px;">
+              <div class="audit-row b5-row">
+                <span style="font-weight: 700;">FND-CONTRA-UTR4288109921 · ₹45k vs ₹4.5k</span>
+                <span class="pill pill-success mono">CONFIRMED BY IO_ANALYST_01</span>
+              </div>
+              <div class="audit-row b5-row">
+                <span style="font-weight: 700;">FND-ENF-CUT-F005-1 · 100 Hz splice @ 91.0s</span>
+                <span class="pill pill-success mono">SHA-256 ENTRY HASH LINKED</span>
+              </div>
+              <div class="audit-row b5-row">
+                <span style="font-weight: 700;">FND-ENF-LOW-F004 · Noisy outdoor H0 clip</span>
+                <span class="pill mono">INCONCLUSIVE (0 FALSE ALARMS)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BEAT 6 (55.23 - 61.00s): 3D SHIELD EMBLEM & END CARD -->
+      <section id="beat-6-endcard" class="clip" data-start="55.23" data-duration="5.77" data-track-index="0">
+        <div class="scene-stage" style="align-items: center; text-align: center; gap: 28px;">
+          <div id="b6-mark" class="frame-card" style="width: auto; padding: 48px 72px; display: flex; flex-direction: column; align-items: center; gap: 24px;">
+            <div style="display: flex; align-items: center; gap: 22px;">
+              <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">
+                <rect x="4" y="4" width="84" height="84" rx="20" fill="#1f497d" />
+                <path
+                  d="M46 18 L70 28 V47 C70 61 59 71 46 76 C33 71 22 61 22 47 V28 Z"
+                  fill="none"
+                  stroke="#ffffff"
+                  stroke-width="4.5"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M35 47 L43 55 L58 39"
+                  fill="none"
+                  stroke="#5eead4"
+                  stroke-width="5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span style="font-size: 86px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink);">
+                SakshyaTrace
+              </span>
+            </div>
+            <p id="b6-tagline" class="lead-copy" style="max-width: 1120px;">
+              Offline digital evidence verification and 50 Hz ENF forensics for Indian cybercrime units.
+            </p>
+            <div id="b6-stats" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;">
+              <span class="pill mono">100% Source-Linked</span>
+              <span class="pill pill-teal mono">r = 0.9489 Real ENF</span>
+              <span class="pill pill-success mono">0 False Alarms</span>
+              <span class="pill mono">410 ms Offline CPU</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Animated Studio Pointer + Click Ripple Overlay -->
+      <div id="cursor-ripple" aria-hidden="true"></div>
+      <div id="demo-cursor" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="52" height="52">
+          <path
+            d="M7 4 L7 29 L13.5 23 L18.5 32 L23 29.8 L18 20.8 L27 20.5 Z"
+            fill="#0f172a"
+            stroke="#ffffff"
+            stroke-width="2.5"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </div>
+
+      <!-- MIXED AUDIO TRACKS: Kokoro Voiceover (Track 1) + Ambient Bed (Track 2) + UI SFX (Track 3) -->
+      <audio id="bgm-bed" src="assets/bed.wav" data-start="0" data-duration="61" data-track-index="2" data-volume="0.22"></audio>
+
+      <audio id="vo-1" src="assets/vo_1.wav" data-start="0.3" data-duration="8.96" data-track-index="1" data-volume="1.0"></audio>
+      <audio id="vo-2" src="assets/vo_2.wav" data-start="10.06" data-duration="9.47" data-track-index="1" data-volume="1.0"></audio>
+      <audio id="vo-3" src="assets/vo_3.wav" data-start="20.33" data-duration="10.20" data-track-index="1" data-volume="1.0"></audio>
+      <audio id="vo-4" src="assets/vo_4.wav" data-start="31.33" data-duration="13.91" data-track-index="1" data-volume="1.0"></audio>
+      <audio id="vo-5" src="assets/vo_5.wav" data-start="46.04" data-duration="8.64" data-track-index="1" data-volume="1.0"></audio>
+      <audio id="vo-6" src="assets/vo_6.wav" data-start="55.48" data-duration="3.86" data-track-index="1" data-volume="1.0"></audio>
+
+      <audio id="sfx-scan" src="assets/sfx_scan.wav" data-start="10.8" data-duration="0.7" data-track-index="3" data-volume="0.34"></audio>
+      <audio id="sfx-alert" src="assets/sfx_alert.wav" data-start="21.4" data-duration="0.36" data-track-index="3" data-volume="0.30"></audio>
+      <audio id="sfx-splice" src="assets/sfx_splice.wav" data-start="36.2" data-duration="0.42" data-track-index="3" data-volume="0.38"></audio>
+      <audio id="sfx-confirm" src="assets/sfx_confirm.wav" data-start="48.1" data-duration="0.45" data-track-index="3" data-volume="0.38"></audio>
+    </div>
+
+    <!-- Deterministic 3D WebGL Scene synced cleanly via hf-seek -->
+    <script type="module">
+      import * as THREE from "./vendor/three.module.js";
+
+      const canvas = document.getElementById("three-stage");
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setSize(1920, 1080, false);
+      renderer.setPixelRatio(1);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(38, 1920 / 1080, 0.1, 100);
+      camera.position.set(0, 1.4, 9.2);
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 1.65);
+      const dir = new THREE.DirectionalLight(0xffffff, 1.4);
+      dir.position.set(5, 8, 6);
+      scene.add(hemi, dir);
+
+      // Subtle architectural forensic floor grid visible throughout
+      const floorGrid = new THREE.GridHelper(32, 32, 0x94a3b8, 0xcbd5e1);
+      floorGrid.position.y = -2.4;
+      floorGrid.material.transparent = true;
+      floorGrid.material.opacity = 0.28;
+      scene.add(floorGrid);
+
+      // Beat 1: 5 drifting 3D evidence cards above upper stage
+      const gBeat1 = new THREE.Group();
+      const b1Cards = [];
+      const b1Colors = [0x1f497d, 0xb45309, 0x0e7490, 0xb91c1c, 0x15803d];
+      for (let i = 0; i < 5; i++) {
+        const cardG = new THREE.Group();
+        const slab = new THREE.Mesh(
+          new THREE.BoxGeometry(1.55, 1.05, 0.08),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.35,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.9,
+          })
+        );
+        const wire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(1.58, 1.08, 0.1)),
+          new THREE.LineBasicMaterial({ color: b1Colors[i], transparent: true, opacity: 0.75 })
+        );
+        cardG.add(slab, wire);
+        cardG.position.set((i - 2) * 2.2, 1.75 + Math.sin(i * 1.1) * 0.22, -0.5 + (i % 2) * 0.4);
+        gBeat1.add(cardG);
+        b1Cards.push(cardG);
+      }
+      scene.add(gBeat1);
+
+      // Beat 2: 8 SHA-256 Vault Cubes rotating on the right side + scanning torus sweep
+      const gBeat2 = new THREE.Group();
+      gBeat2.position.set(3.9, 0.15, 0.2);
+      const vaultCubes = [];
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const cg = new THREE.Group();
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.68, 0.68, 0.68),
+          new THREE.MeshStandardMaterial({ color: 0x1f497d, roughness: 0.28, metalness: 0.18 })
+        );
+        const wire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(0.74, 0.74, 0.74)),
+          new THREE.LineBasicMaterial({ color: 0x0e7490 })
+        );
+        cg.add(mesh, wire);
+        cg.position.set(Math.cos(angle) * 1.85, Math.sin(angle) * 1.35, Math.sin(angle * 2) * 0.55);
+        gBeat2.add(cg);
+        vaultCubes.push(cg);
+      }
+      const scanTorus = new THREE.Mesh(
+        new THREE.TorusGeometry(2.1, 0.045, 16, 64),
+        new THREE.MeshBasicMaterial({ color: 0x0e7490, transparent: true, opacity: 0.8 })
+      );
+      gBeat2.add(scanTorus);
+      scene.add(gBeat2);
+
+      // Beat 3: Dual opposing 3D depth slabs (crimson claim vs emerald ledger)
+      const gBeat3 = new THREE.Group();
+      const leftPrism = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, 2.2, 0.5)),
+        new THREE.LineBasicMaterial({ color: 0xb91c1c, transparent: true, opacity: 0.48 })
+      );
+      leftPrism.position.set(-4.1, 0.2, -1.8);
+      const rightPrism = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, 2.2, 0.5)),
+        new THREE.LineBasicMaterial({ color: 0x15803d, transparent: true, opacity: 0.48 })
+      );
+      rightPrism.position.set(4.1, 0.2, -1.8);
+      gBeat3.add(leftPrism, rightPrism);
+      scene.add(gBeat3);
+
+      // Beat 4: Real 3D ENF-WHU Waveform Ribbon extruded above the ENF frame
+      const gBeat4 = new THREE.Group();
+      gBeat4.position.set(0, 2.15, 0.4);
+      const enf = window.ENF_REAL_DATA;
+      const allF = enf.extracted_freqs_hz;
+      const minF = Math.min(...allF);
+      const maxF = Math.max(...allF);
+      const cutS = enf.splice_sec || 91.0;
+
+      function to3DPts(filterFn) {
+        const out = [];
+        for (let i = 0; i < enf.times_sec.length; i += 2) {
+          const t = enf.times_sec[i];
+          const f = enf.extracted_freqs_hz[i];
+          if (!filterFn(t)) continue;
+          const x = ((t / 180) - 0.5) * 9.5;
+          const y = ((f - minF) / Math.max(0.01, maxF - minF) - 0.5) * 1.45;
+          const z = Math.sin(t * 0.08) * 0.45;
+          out.push(new THREE.Vector3(x, y, z));
+        }
+        return out;
+      }
+
+      const prePts3D = to3DPts((t) => t < cutS - 2.5);
+      const postPts3D = to3DPts((t) => t > cutS + 2.5);
+      const preTube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(prePts3D), 64, 0.075, 12, false),
+        new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.25, metalness: 0.15 })
+      );
+      const postTube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(postPts3D), 64, 0.075, 12, false),
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.25, metalness: 0.15 })
+      );
+      const cutPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.08, 2.1),
+        new THREE.MeshBasicMaterial({ color: 0xb91c1c, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      cutPlane.position.set(((cutS / 180) - 0.5) * 9.5, 0, 0);
+      gBeat4.add(preTube, postTube, cutPlane);
+      scene.add(gBeat4);
+
+      // Beat 5: 4 interlocking 3D SHA-256 chain torus links
+      const gBeat5 = new THREE.Group();
+      gBeat5.position.set(0, 2.35, -0.2);
+      const chainLinks = [];
+      for (let i = 0; i < 4; i++) {
+        const link = new THREE.Mesh(
+          new THREE.TorusGeometry(0.65, 0.14, 16, 48),
+          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.25, metalness: 0.25 })
+        );
+        link.position.x = (i - 1.5) * 1.15;
+        link.rotation.x = i % 2 === 0 ? 0.35 : -0.35;
+        gBeat5.add(link);
+        chainLinks.push(link);
+      }
+      scene.add(gBeat5);
+
+      // Beat 6: Faceted 3D Wireframe + Crystal Emblem behind End Card
+      const gBeat6 = new THREE.Group();
+      gBeat6.position.set(0, 0.3, -1.5);
+      const shieldCore = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2.6, 1),
+        new THREE.MeshStandardMaterial({
+          color: 0x1f497d,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.25,
+        })
+      );
+      const outerHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(3.4, 0.04, 16, 80),
+        new THREE.MeshBasicMaterial({ color: 0x0e7490, transparent: true, opacity: 0.45 })
+      );
+      gBeat6.add(shieldCore, outerHalo);
+      scene.add(gBeat6);
+
+      function renderAt(time) {
+        floorGrid.position.z = ((time * 0.45) % 1) * 1.0;
+
+        // Subtle deterministic camera parallax drift
+        camera.position.x = Math.sin(time * 0.28) * 0.38;
+        camera.position.y = 1.35 + Math.cos(time * 0.22) * 0.18;
+        camera.lookAt(0, 0.15, 0);
+
+        gBeat1.visible = time < 9.95;
+        gBeat2.visible = time >= 9.7 && time < 20.25;
+        gBeat3.visible = time >= 19.95 && time < 31.25;
+        gBeat4.visible = time >= 30.95 && time < 45.95;
+        gBeat5.visible = time >= 45.65 && time < 55.4;
+        gBeat6.visible = time >= 55.0;
+
+        if (gBeat1.visible) {
+          const lt = time;
+          b1Cards.forEach((c, idx) => {
+            c.rotation.y = Math.sin(lt * 0.9 + idx * 0.7) * 0.35 + lt * 0.25;
+            c.rotation.x = Math.cos(lt * 0.7 + idx) * 0.14;
+            c.position.y = 1.85 + Math.sin(lt * 1.2 + idx * 0.9) * 0.18;
+          });
+        }
+
+        if (gBeat2.visible) {
+          const lt = time - 9.81;
+          gBeat2.rotation.y = lt * 0.42;
+          gBeat2.rotation.x = Math.sin(lt * 0.5) * 0.16;
+          vaultCubes.forEach((c, idx) => {
+            c.rotation.x = lt * 0.8 + idx;
+            c.rotation.y = lt * 0.6 + idx;
+          });
+          const sScale = 0.6 + ((lt * 0.65) % 1) * 0.85;
+          scanTorus.scale.set(sScale, sScale, 1);
+          scanTorus.rotation.x = lt * 0.8;
+        }
+
+        if (gBeat3.visible) {
+          const lt = time - 20.08;
+          leftPrism.rotation.y = 0.3 + Math.sin(lt * 0.8) * 0.22;
+          leftPrism.rotation.x = Math.cos(lt * 0.6) * 0.12;
+          rightPrism.rotation.y = -0.3 - Math.sin(lt * 0.8) * 0.22;
+          rightPrism.rotation.x = -Math.cos(lt * 0.6) * 0.12;
+        }
+
+        if (gBeat4.visible) {
+          const lt = time - 31.08;
+          gBeat4.rotation.y = Math.sin(lt * 0.42) * 0.22;
+          gBeat4.rotation.x = 0.14 + Math.cos(lt * 0.35) * 0.06;
+          cutPlane.scale.y = lt >= 4.8 ? 1.15 + Math.sin(lt * 4.0) * 0.06 : 0.2;
+        }
+
+        if (gBeat5.visible) {
+          const lt = time - 45.79;
+          chainLinks.forEach((l, idx) => {
+            const snap = Math.min(1, Math.max(0, (lt - idx * 0.45) / 0.6));
+            l.position.y = (1 - snap) * 1.1;
+            l.rotation.z = lt * 0.45 + idx * 0.4;
+          });
+        }
+
+        if (gBeat6.visible) {
+          const lt = time - 55.23;
+          shieldCore.rotation.y = lt * 0.55;
+          shieldCore.rotation.x = Math.sin(lt * 0.4) * 0.2;
+          outerHalo.rotation.z = -lt * 0.35;
+          outerHalo.rotation.x = 0.5 + Math.sin(lt * 0.5) * 0.15;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener("hf-seek", (event) => {
+        renderAt(event.detail.time);
+      });
+
+      renderAt(window.__hfThreeTime || 0);
+    </script>
+
+    <!-- Deterministic 2D ENF Curve & GSAP Timeline synchronized with voiceover beats -->
+    <script>
+      (function () {
+        const enf = window.ENF_REAL_DATA;
+        const svgW = 1620;
+        const padL = 90;
+        const padR = 40;
+        const padT = 64;
+        const padB = 48;
+        const plotW = svgW - padL - padR;
+        const plotH = 350 - padT - padB;
+
+        const allF = enf.extracted_freqs_hz.concat(enf.pre_ref_freqs_hz, enf.post_ref_freqs_hz);
+        const minF = Math.min.apply(null, allF) - 0.006;
+        const maxF = Math.max.apply(null, allF) + 0.008;
+        const maxT = Math.max(enf.times_sec[enf.times_sec.length - 1] || 180, 180);
+        const cutSec = enf.splice_sec || 91.0;
+
+        function toX(t) {
+          return padL + (t / maxT) * plotW;
+        }
+        function toY(f) {
+          return padT + (1 - (f - minF) / (maxF - minF)) * plotH;
+        }
+        function pathD(pts) {
+          return pts
+            .map(function (p, i) {
+              return (i === 0 ? "M" : "L") + toX(p.t).toFixed(1) + "," + toY(p.f).toFixed(1);
+            })
+            .join(" ");
+        }
+
+        const gridG = document.getElementById("enf-grid");
+        [0, 30, 60, 90, 120, 150, 180].forEach(function (t) {
+          if (t > maxT) return;
+          const x = toX(t).toFixed(1);
+          const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          l.setAttribute("x1", x);
+          l.setAttribute("x2", x);
+          l.setAttribute("y1", String(padT));
+          l.setAttribute("y2", String(padT + plotH));
+          l.setAttribute("stroke", "#f1f5f9");
+          l.setAttribute("stroke-width", "1.5");
+          gridG.appendChild(l);
+
+          const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          txt.setAttribute("x", x);
+          txt.setAttribute("y", String(padT + plotH + 28));
+          txt.setAttribute("text-anchor", "middle");
+          txt.setAttribute("font-size", "26");
+          txt.setAttribute("fill", "#475569");
+          txt.textContent = t + "s";
+          gridG.appendChild(txt);
+        });
+
+        const prePts = [];
+        const postPts = [];
+        for (let i = 0; i < enf.times_sec.length; i++) {
+          const pt = { t: enf.times_sec[i], f: enf.extracted_freqs_hz[i] };
+          if (pt.t < cutSec - 2.5) prePts.push(pt);
+          else if (pt.t > cutSec + 2.5) postPts.push(pt);
+        }
+        const preRefPts = enf.pre_ref_freqs_hz.slice(0, 86).map(function (f, i) {
+          return { t: 4 + i, f: f };
+        });
+        const postRefPts = enf.post_ref_freqs_hz.slice(0, 82).map(function (f, i) {
+          return { t: 94 + i, f: f };
+        });
+
+        document.getElementById("enf-pre-ref").setAttribute("d", pathD(preRefPts));
+        document.getElementById("enf-post-ref").setAttribute("d", pathD(postRefPts));
+
+        const preAudioEl = document.getElementById("enf-pre-audio");
+        const postAudioEl = document.getElementById("enf-post-audio");
+        preAudioEl.setAttribute("d", pathD(prePts));
+        postAudioEl.setAttribute("d", pathD(postPts));
+
+        const cutX = toX(cutSec).toFixed(1);
+        const cutY = toY(50.033).toFixed(1);
+        const spliceLine = document.getElementById("enf-splice-line");
+        spliceLine.setAttribute("x1", cutX);
+        spliceLine.setAttribute("x2", cutX);
+        document.getElementById("enf-glow-dot").setAttribute("cx", cutX);
+        document.getElementById("enf-glow-dot").setAttribute("cy", cutY);
+        document.getElementById("enf-splice-bg").setAttribute("x", String(Number(cutX) - 20));
+        document.getElementById("enf-splice-label").setAttribute("x", String(Number(cutX) + 4));
+
+        const preLen = preAudioEl.getTotalLength();
+        const postLen = postAudioEl.getTotalLength();
+        preAudioEl.style.strokeDasharray = String(preLen);
+        preAudioEl.style.strokeDashoffset = String(preLen);
+        postAudioEl.style.strokeDasharray = String(postLen);
+        postAudioEl.style.strokeDashoffset = String(postLen);
+
+        const tl = gsap.timeline({ paused: true });
+
+        // BEAT 1 (0.00 - 9.81s)
+        tl.fromTo("#b1-card", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 0.12)
+          .fromTo(".b1-tile", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.18, ease: "power3.out" }, 0.7)
+          .fromTo("#b1-sub", { opacity: 0.85 }, { opacity: 1, duration: 2.2 }, 4.2);
+
+        // BEAT 2 (9.81 - 20.08s)
+        tl.fromTo("#b2-frame", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 9.95)
+          .fromTo("#b2-meter-fill", { scaleX: 0.06 }, { scaleX: 1, duration: 1.8, ease: "power2.inOut" }, 10.65)
+          .fromTo("#b2-pill", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 12.1)
+          .fromTo(".b2-card", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.35, ease: "power3.out" }, 12.6);
+
+        // BEAT 3 (20.08 - 31.08s) + pointer highlight on Canva bar
+        tl.fromTo("#b3-frame", { opacity: 0, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 20.22)
+          .fromTo("#b3-claim", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 21.0)
+          .fromTo("#b3-ledger", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 21.6)
+          .fromTo("#b3-pdf-bar", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.48, ease: "power3.out" }, 23.2)
+          .fromTo("#demo-cursor", { opacity: 0, x: 1520, y: 880 }, { opacity: 1, x: 520, y: 785, duration: 1.2, ease: "power2.out" }, 25.0)
+          .fromTo("#cursor-ripple", { opacity: 0.85, x: 486, y: 752, scale: 0.3 }, { opacity: 0, scale: 1.45, duration: 0.55, ease: "power2.out" }, 26.25)
+          .to("#demo-cursor", { opacity: 0, duration: 0.35 }, 29.8);
+
+        // BEAT 4 (31.08 - 45.79s): Real ENF trace draw + splice pop
+        tl.fromTo("#b4-frame", { opacity: 0, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 31.25)
+          .to(preAudioEl, { strokeDashoffset: 0, duration: 3.4, ease: "power2.inOut" }, 32.0)
+          .fromTo("#enf-splice-line", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 35.8)
+          .fromTo("#enf-glow-dot", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.7)" }, 36.1)
+          .to(postAudioEl, { strokeDashoffset: 0, duration: 2.8, ease: "power2.out" }, 36.3)
+          .fromTo("#enf-splice-callout", { opacity: 0, x: 12 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 37.8)
+          .fromTo("#b4-splice-pill", { opacity: 0, scale: 0.95 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 38.2)
+          .fromTo("#b4-control-pill", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 40.8);
+
+        // BEAT 5 (45.79 - 55.23s): Cursor clicks Confirm issue -> audit fills
+        tl.fromTo("#b5-frame", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 45.95)
+          .fromTo("#demo-cursor", { opacity: 0, x: 1450, y: 780 }, { opacity: 1, x: 1185, y: 318, duration: 1.35, ease: "power3.out", immediateRender: false }, 46.7)
+          .fromTo("#cursor-ripple", { opacity: 0.9, x: 1152, y: 286, scale: 0.3 }, { opacity: 0, scale: 1.5, duration: 0.55, ease: "power2.out", immediateRender: false }, 48.1)
+          .fromTo("#b5-confirm-btn", { scale: 1 }, { scale: 0.95, duration: 0.14, yoyo: true, repeat: 1 }, 48.05)
+          .fromTo("#b5-meter-fill", { scaleX: 0.08 }, { scaleX: 1, duration: 1.6, ease: "power3.out" }, 48.2)
+          .fromTo(".b5-row", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.45, ease: "power3.out" }, 48.8)
+          .to("#demo-cursor", { opacity: 0, duration: 0.35 }, 53.5);
+
+        // BEAT 6 (55.23 - 61.00s): 3D Shield & Lockup
+        tl.fromTo("#b6-mark", { opacity: 0, y: 20, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: "power3.out" }, 55.4)
+          .fromTo("#b6-tagline", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 56.0)
+          .fromTo("#b6-stats", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 56.5);
+
+        window.__timelines["sakshyatrace-launch"] = tl;
+      })();
+    </script>
+  </body>
+</html>

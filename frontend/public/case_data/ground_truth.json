@@ -1,0 +1,34 @@
+{
+  "case_id": "CASE-SYN-001",
+  "data_composition": "Hybrid: Real MIT-licensed ENF-WHU-Dataset audio/mains + Zero-PII synthetic financial/chat records",
+  "expected_positive_findings": [
+    "CONTRADICTION",
+    "METADATA_TAMPER",
+    "TIMELINE_GAP",
+    "AMBIGUOUS_TZ",
+    "ENF_TIMESTAMP_RECOVERED",
+    "ENF_SPLICE_DETECTED"
+  ],
+  "source_repo": "ghua-ac/ENF-WHU-Dataset (MIT License)",
+  "real_audio_h1": "H1/003.wav",
+  "real_mains_ref": "H1_ref/003_ref.wav",
+  "real_negative_h0": "H0/01.wav",
+  "t1_sec_in_003": 45,
+  "t2_sec_in_003": 455,
+  "true_ref_offset_sec": 41,
+  "expected_enf_true_start_iso": "2026-10-14T11:12:00+05:30",
+  "expected_enf_splice_sec": 90.0,
+  "benign_controls": {
+    "IMG-20261014-WA0004.jpg": "BENIGN_REENCODE_WARNING",
+    "real_whu_h0_no_enf.wav": "ENF_LOW_SNR_INCONCLUSIVE"
+  },
+  "documented_limitations": [
+    {
+      "category": "SLANG_AMOUNT_CLAIM",
+      "file": "whatsapp_chat.txt",
+      "line": 13,
+      "text": "Bhai 2 peti ka intezam kar diya hai shaam tak",
+      "note": "Coded Hinglish slang ('2 peti' = INR 2,00,000) intentionally outside deterministic regex scope."
+    }
+  ]
+}

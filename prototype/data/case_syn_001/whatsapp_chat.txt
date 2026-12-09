@@ -1,0 +1,16 @@
+14/10/2026, 10:15 am - Victim_Syn: Good morning, received SMS about KYC hold.
+14/10/2026, 10:18 am - Suspect_Syn: Ji sir, verification desk se bol raha hoon.
+14/10/2026, 10:22 am - Suspect_Syn: Case ID SYN-2026-881 hai, confidential rakhiye.
+14/10/2026, 10:35 am - Victim_Syn: Kya process hai clear karne ka?
+14/10/2026, 10:42 am - Suspect_Syn: Test verification transfer karna hoga refund ke liye.
+14/10/2026, 10:49 am - Victim_Syn: Theek hai, UPI app open kar raha hoon.
+14/10/2026, 10:55 am - Suspect_Syn: Send screenshot once done.
+14/10/2026, 11:01 am - Victim_Syn: Network slow hai, retry kar raha hoon.
+14/10/2026, 11:05 am - Suspect_Syn: Sir ₹45,000 bhej diya hai UTR4288109921 check kar lijiye
+14/10/2026, 11:06 am - Victim_Syn: Checking receipt now.
+14/10/2026, 05:15 pm - Victim_Syn: Aapne abhi tak refund status update nahi kiya.
+14/10/2026, 05:17 pm - Suspect_Syn: Server queue mein hai sir, wait karo.
+14/10/2026, 05:20 pm - Suspect_Syn: Bhai 2 peti ka intezam kar diya hai shaam tak
+14/10/2026, 05:24 pm - Victim_Syn: Main cyber portal pe report kar raha hoon.
+14/10/2026, 05:26 pm - Suspect_Syn: Phone mat kaatna verification chal rahi hai.
+14/10/2026, 05:30 pm - Victim_Syn: Saving all chat screenshots now.

@@ -1,0 +1,359 @@
+"use client";
+
+import React, { useRef } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileWarning,
+  Image as ImageIcon,
+  Maximize2,
+  Play,
+  Volume2,
+  X,
+} from "lucide-react";
+import type { EnfPlotData, EvidenceFile, Finding } from "@/lib/types";
+import { EnfChart, type EnfChartHandle } from "@/components/EnfChart";
+
+interface EvidenceVisualProofProps {
+  finding: Finding;
+  enfPlot: EnfPlotData | null;
+  files: EvidenceFile[];
+}
+
+export function EvidenceVisualProof({
+  finding,
+  enfPlot,
+  files,
+}: EvidenceVisualProofProps) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const chartRef = useRef<EnfChartHandle>(null);
+  const quickLookRef = useRef<HTMLDialogElement>(null);
+
+  const firstFileId = finding.evidence_pointers[0]?.file_id;
+  const rawUrl = firstFileId ? `/api/files/${encodeURIComponent(firstFileId)}/raw` : null;
+
+  const seekAndPlayAudio = (sec: number) => {
+    const el = audioRef.current;
+    if (!el) return;
+    el.currentTime = Math.max(0, sec);
+    chartRef.current?.setPlayheadSec(sec);
+    void el.play().catch(() => {
+      // Autoplay may be rejected if triggered outside gesture; seek still succeeded.
+    });
+  };
+
+  if (finding.category === "CONTRADICTION") {
+    const claimed = Number(finding.metadata?.claimed_inr ?? 45000);
+    const ledger = Number(finding.metadata?.ledger_inr ?? 4500);
+    const diff = Math.abs(claimed - ledger);
+    const utr = String(finding.metadata?.utr_ref ?? "UTR4288109921");
+
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-red-200 bg-white p-3.5">
+            <div className="text-xs font-semibold text-red-800">What the WhatsApp chat claims</div>
+            <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+              ₹{claimed.toLocaleString("en-IN")}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-600">
+              Suspect message in <span className="font-mono">whatsapp_chat.txt</span> (line 9)
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-emerald-200 bg-white p-3.5">
+            <div className="text-xs font-semibold text-emerald-800">What the bank ledger shows</div>
+            <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+              ₹{ledger.toLocaleString("en-IN")}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-600">
+              Official debit entry in <span className="font-mono">bank_statement.csv</span> (row 6)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-950">
+          <span className="font-semibold">
+            Difference on {utr}: ₹{diff.toLocaleString("en-IN")} discrepancy
+          </span>
+          <span className="text-red-800">Same UTR reference used in both records</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (finding.category === "METADATA_TAMPER") {
+    const producer = String(finding.metadata?.producer ?? "Canva PDF Editor 2.4");
+    const deltaHrs = Number(finding.metadata?.mod_delta_hours ?? 79.6);
+    const fonts = Array.isArray(finding.metadata?.fonts)
+      ? (finding.metadata.fonts as string[]).join(", ")
+      : "Courier-Bold, Helvetica";
+
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <div className="text-[11px] font-medium text-slate-500">Editing software</div>
+            <div className="mt-1 text-xs font-semibold text-red-800">{producer}</div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <div className="text-[11px] font-medium text-slate-500">Modified after creation</div>
+            <div className="mt-1 font-mono text-xs font-semibold text-red-800 tabular-nums">
+              +{deltaHrs.toFixed(1)} hours later
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <div className="text-[11px] font-medium text-slate-500">Overlaid text fonts</div>
+            <div className="mt-1 font-mono text-xs font-semibold text-slate-900">{fonts}</div>
+          </div>
+        </div>
+
+        {rawUrl && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-xs text-slate-700">
+              <FileWarning className="h-4 w-4 text-red-700" strokeWidth={1.75} />
+              <span>Inspect the vaulted PDF copy directly in your browser.</span>
+            </div>
+            <a
+              href={rawUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#1F497D] hover:bg-slate-100"
+            >
+              Open PDF receipt
+              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </a>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (
+    finding.category === "ENF_TIMESTAMP_RECOVERED" ||
+    finding.category === "ENF_SPLICE_DETECTED"
+  ) {
+    const cutSec = enfPlot?.splice_sec ?? 91.0;
+    const seekStartSec = Math.max(0, cutSec - 3);
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        {rawUrl && (
+          <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                <Volume2 className="h-4 w-4 text-teal-700" strokeWidth={1.75} />
+                Listen to vaulted audio clip ({finding.evidence_pointers[0]?.original_name})
+              </span>
+              {finding.category === "ENF_SPLICE_DETECTED" && (
+                <button
+                  type="button"
+                  onClick={() => seekAndPlayAudio(seekStartSec)}
+                  className="pressable inline-flex min-h-[30px] items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-red-800 hover:bg-red-100"
+                >
+                  <Play className="h-3 w-3" />
+                  Jump to splice ({Math.floor(seekStartSec / 60)}:
+                  {String(Math.floor(seekStartSec % 60)).padStart(2, "0")})
+                </button>
+              )}
+            </div>
+            <audio
+              ref={audioRef}
+              key={firstFileId}
+              controls
+              preload="metadata"
+              src={rawUrl}
+              onTimeUpdate={(e) => {
+                chartRef.current?.setPlayheadSec(e.currentTarget.currentTime);
+              }}
+              className="w-full"
+            />
+          </div>
+        )}
+
+        {enfPlot && (
+          <EnfChart
+            chartRef={chartRef}
+            data={enfPlot}
+            onSeekAudio={(sec) => seekAndPlayAudio(sec)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (finding.category === "BENIGN_REENCODE_WARNING") {
+    const imgFile = files.find((f) => f.file_id === firstFileId);
+    return (
+      <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+        {rawUrl && (
+          <div className="flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-white p-2">
+            <button
+              type="button"
+              onClick={() => quickLookRef.current?.showModal()}
+              className="pressable group relative flex flex-col items-center rounded focus-visible:outline-2"
+              aria-label="Enlarge WhatsApp image Quick Look"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={rawUrl}
+                alt={imgFile?.original_name ?? "WhatsApp screenshot preview"}
+                className="max-h-56 w-auto rounded object-contain"
+              />
+              <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-slate-600 group-hover:text-[#1F497D]">
+                <Maximize2 className="h-3 w-3" />
+                Quick Look · {imgFile?.original_name}
+              </span>
+            </button>
+
+            <dialog
+              ref={quickLookRef}
+              aria-label="WhatsApp screenshot Quick Look"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) quickLookRef.current?.close();
+              }}
+              className="dialog-material m-auto max-w-2xl rounded-xl border border-slate-200 bg-white/95 p-4 text-slate-900 shadow-xl backdrop-blur-md"
+            >
+              <div className="mb-3 flex items-center justify-between gap-4 border-b border-slate-200 pb-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                  <ImageIcon className="h-4 w-4 text-[#1F497D]" />
+                  {imgFile?.original_name ?? "WhatsApp screenshot"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => quickLookRef.current?.close()}
+                  className="pressable inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  aria-label="Close Quick Look"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={rawUrl}
+                alt={imgFile?.original_name ?? "Full resolution WhatsApp image"}
+                className="max-h-[75vh] w-auto rounded object-contain"
+              />
+            </dialog>
+          </div>
+        )}
+
+        <div className="flex flex-col justify-center gap-2.5">
+          <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-950">
+            <p className="font-semibold">Why this is probably harmless:</p>
+            <p className="mt-1">
+              WhatsApp automatically removes camera EXIF metadata and compresses images whenever
+              someone forwards a screenshot. Missing EXIF tags do not prove forgery.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-white p-3 text-xs text-slate-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2} />
+            <span>
+              Cross-check <span className="font-mono font-semibold">UTR4288109988</span> (₹80,000)
+              directly against the bank statement before dismissing.
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (finding.category === "ENF_LOW_SNR_INCONCLUSIVE") {
+    const snr = Number(finding.metadata?.snr_db_median ?? 4.2);
+    const scale = Math.max(0.08, Math.min(1, snr / 15.0));
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        {rawUrl && (
+          <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+              <Volume2 className="h-4 w-4 text-slate-600" strokeWidth={1.75} />
+              Outdoor / noisy audio sample ({finding.evidence_pointers[0]?.original_name})
+            </span>
+            <audio key={firstFileId} controls preload="metadata" src={rawUrl} className="w-full" />
+          </div>
+        )}
+
+        <div className="rounded-lg border border-slate-200 bg-white p-3.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-800">50 Hz power-grid signal clarity</span>
+            <span className="font-mono font-semibold text-amber-800 tabular-nums">
+              {snr.toFixed(1)} dB (needs ≥ 6.5 dB)
+            </span>
+          </div>
+          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+            <div
+              className="h-full w-full origin-left rounded-full bg-amber-600 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{ transform: `scaleX(${scale.toFixed(3)})` }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-slate-600">
+            Outdoor wind and street noise drowned out mains hum. SakshyaTrace marked this
+            inconclusive instead of guessing an unreliable timestamp.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (finding.category === "AMBIGUOUS_TZ") {
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-amber-300 bg-white p-3.5">
+            <div className="text-xs font-semibold text-amber-900">Option A: Raw time was UTC</div>
+            <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
+              14 Oct, 11:07 AM IST
+            </div>
+            <p className="mt-1 text-xs text-slate-600">
+              Matches the same minute as the ₹4,500 bank transfer (11:07:12 IST).
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5">
+            <div className="text-xs font-semibold text-slate-700">Option B: Raw time was IST</div>
+            <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
+              14 Oct, 05:37 AM IST
+            </div>
+            <p className="mt-1 text-xs text-slate-600">
+              Early morning call with no matching chat or bank activity nearby.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-amber-950">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.75} />
+          <span>Confirm the telecom operator&apos;s export timezone before relying on this row.</span>
+        </div>
+      </div>
+    );
+  }
+
+  // TIMELINE_GAP
+  const gapHours = Number(finding.metadata?.gap_hours ?? 6.2);
+  const calls = Number(finding.metadata?.hidden_cdr_count ?? 4);
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1.3fr_auto_1fr]">
+        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
+          <div className="font-mono text-xs font-bold text-slate-900">11:06 AM IST</div>
+          <div className="mt-1 text-[11px] text-slate-600">Last chat message</div>
+        </div>
+        <ArrowRight className="mx-auto hidden h-4 w-4 text-slate-400 sm:block" />
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-center">
+          <div className="inline-flex items-center gap-1 font-mono text-xs font-bold text-amber-950">
+            <Clock className="h-3.5 w-3.5 text-amber-700" />
+            {gapHours.toFixed(1)} hrs chat silence
+          </div>
+          <div className="mt-1 text-[11px] font-medium text-amber-900">
+            {calls} voice calls + ₹80,000 transfer happened here
+          </div>
+        </div>
+        <ArrowRight className="mx-auto hidden h-4 w-4 text-slate-400 sm:block" />
+        <div className="rounded-lg border border-slate-200 bg-white p-3 text-center">
+          <div className="font-mono text-xs font-bold text-slate-900">05:15 PM IST</div>
+          <div className="mt-1 text-[11px] text-slate-600">Chat resumed</div>
+        </div>
+      </div>
+    </div>
+  );
+}

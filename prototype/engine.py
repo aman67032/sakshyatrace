@@ -1,0 +1,859 @@
+"""SakshyaTrace offline forensic timeline, tamper triage, and 50 Hz ENF verification engine."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import re
+import shutil
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Literal, Optional, Tuple
+
+import fitz  # PyMuPDF
+from PIL import Image
+from pydantic import BaseModel, Field, field_validator
+
+from enf import detect_enf_splices, extract_enf_trace, match_enf_to_grid
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+UTR_RE = re.compile(r"\b(UTR\d{8,14})\b", re.IGNORECASE)
+INR_RE = re.compile(r"(?:₹|INR|Rs\.?)\s*([0-9][0-9,]*(?:\.\d{1,2})?)", re.IGNORECASE)
+WA_LINE_RE = re.compile(
+    r"^(\d{2}/\d{2}/\d{4}),\s+(\d{1,2}:\d{2}\s+[ap]m)\s+-\s+([^:]+):\s+(.*)$",
+    re.IGNORECASE,
+)
+
+
+class EvidenceFile(BaseModel):
+    file_id: str
+    original_name: str
+    vault_copy_path: str
+    sha256_hash: str
+    source_type: Literal["BANK_CSV", "CDR_CSV", "WHATSAPP_TXT", "PDF_DOC", "IMAGE", "AUDIO_WAV", "GRID_LOG"]
+
+
+class EvidencePointer(BaseModel):
+    file_id: str
+    original_name: str
+    sha256: str
+    locator: str
+    raw_excerpt: str
+
+    @field_validator("sha256", "locator", "raw_excerpt")
+    @classmethod
+    def non_empty_field(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Provenance pointer fields must be non-empty")
+        return v
+
+
+class TimelineEvent(BaseModel):
+    event_id: str
+    file_id: str
+    source_type: str
+    source_locator: str
+    raw_excerpt: str
+    ts_raw: str
+    ts_utc: Optional[str]
+    tz_confidence: Literal["EXACT", "IST_ASSUMED", "AMBIGUOUS", "ENF_VERIFIED"]
+    actor_from: Optional[str] = None
+    actor_to: Optional[str] = None
+    amount_inr: Optional[float] = None
+    utr_ref: Optional[str] = None
+    event_type: str
+
+
+class Finding(BaseModel):
+    finding_id: str
+    category: Literal[
+        "CONTRADICTION",
+        "METADATA_TAMPER",
+        "TIMELINE_GAP",
+        "AMBIGUOUS_TZ",
+        "ENF_TIMESTAMP_RECOVERED",
+        "ENF_SPLICE_DETECTED",
+        "BENIGN_REENCODE_WARNING",
+        "ENF_LOW_SNR_INCONCLUSIVE",
+    ]
+    is_alert: bool
+    confidence: Literal["HIGH", "MEDIUM", "UNCERTAIN", "INCONCLUSIVE"]
+    uncertainty_reason: Optional[str] = None
+    summary: str
+    evidence_pointers: List[EvidencePointer] = Field(..., min_length=1)
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("evidence_pointers")
+    @classmethod
+    def require_pointers(cls, v: List[EvidencePointer]) -> List[EvidencePointer]:
+        if not v:
+            raise ValueError("Zero-hallucination invariant violated: finding requires >= 1 EvidencePointer")
+        return v
+
+
+class ReviewDecision(BaseModel):
+    decision_id: str
+    finding_id: str
+    reviewer_id: str
+    action: Literal["CONFIRMED", "EDITED", "REJECTED_FALSE_ALARM", "DISMISSED_BENIGN", "MARKED_INCONCLUSIVE"]
+    note: str
+    decided_at_utc: str
+    prev_hash: str
+    entry_hash: str
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _init_db(db_path: Path) -> sqlite3.Connection:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS evidence_files (
+            file_id TEXT PRIMARY KEY,
+            original_name TEXT NOT NULL,
+            vault_copy_path TEXT NOT NULL,
+            sha256_hash TEXT NOT NULL,
+            source_type TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS timeline_events (
+            event_id TEXT PRIMARY KEY,
+            file_id TEXT NOT NULL,
+            source_type TEXT NOT NULL,
+            source_locator TEXT NOT NULL,
+            raw_excerpt TEXT NOT NULL,
+            ts_raw TEXT NOT NULL,
+            ts_utc TEXT,
+            tz_confidence TEXT NOT NULL,
+            actor_from TEXT,
+            actor_to TEXT,
+            amount_inr REAL,
+            utr_ref TEXT,
+            event_type TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS findings (
+            finding_id TEXT PRIMARY KEY,
+            category TEXT NOT NULL,
+            is_alert INTEGER NOT NULL,
+            confidence TEXT NOT NULL,
+            uncertainty_reason TEXT,
+            summary TEXT NOT NULL,
+            pointers_json TEXT NOT NULL,
+            metadata_json TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS review_decisions (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            decision_id TEXT NOT NULL UNIQUE,
+            finding_id TEXT NOT NULL,
+            reviewer_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            note TEXT NOT NULL,
+            decided_at_utc TEXT NOT NULL,
+            prev_hash TEXT NOT NULL,
+            entry_hash TEXT NOT NULL
+        );
+        """
+    )
+    conn.commit()
+    return conn
+
+
+def _classify_source(path: Path) -> Optional[str]:
+    name = path.name.lower()
+    if name == "bank_statement.csv":
+        return "BANK_CSV"
+    if name == "telecom_cdr.csv":
+        return "CDR_CSV"
+    if name == "whatsapp_chat.txt":
+        return "WHATSAPP_TXT"
+    if name == "grid_frequency_log.csv" or ("grid" in name and path.suffix.lower() == ".csv"):
+        return "GRID_LOG"
+    if path.suffix.lower() == ".pdf":
+        return "PDF_DOC"
+    if path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+        return "IMAGE"
+    if path.suffix.lower() == ".wav":
+        return "AUDIO_WAV"
+    return None
+
+
+def _parse_pdf_date_delta_hours(creation: str, mod: str) -> Optional[float]:
+    def _parse(s: str) -> Optional[datetime]:
+        m = re.match(r"D:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})", s or "")
+        if not m:
+            return None
+        return datetime(*map(int, m.groups()), tzinfo=timezone.utc)
+
+    d1, d2 = _parse(creation), _parse(mod)
+    if d1 and d2:
+        return round((d2 - d1).total_seconds() / 3600.0, 2)
+    return None
+
+
+def _extract_inr(text: str) -> Optional[float]:
+    m = INR_RE.search(text)
+    if not m:
+        return None
+    return float(m.group(1).replace(",", ""))
+
+
+def _extract_utr(text: str) -> Optional[str]:
+    m = UTR_RE.search(text)
+    return m.group(1).upper() if m else None
+
+
+def run_case_analysis(
+    case_id: str,
+    input_dir: Path,
+    vault_root: Path,
+    db_path: Path,
+) -> Dict[str, Any]:
+    """Execute full 4-stage SakshyaTrace pipeline on a case directory."""
+    if db_path.exists():
+        db_path.unlink()
+    case_vault = vault_root / case_id
+    if case_vault.exists():
+        shutil.rmtree(case_vault)
+    case_vault.mkdir(parents=True, exist_ok=True)
+
+    conn = _init_db(db_path)
+    try:
+        # Stage 1: Immutable Forensic Intake
+        evidence_map: Dict[str, EvidenceFile] = {}
+        file_idx = 0
+        for p in sorted(input_dir.iterdir()):
+            if not p.is_file():
+                continue
+            src_type = _classify_source(p)
+            if not src_type:
+                continue
+            file_idx += 1
+            file_id = f"F{file_idx:03d}"
+            digest = sha256_file(p)
+            vault_copy = case_vault / p.name
+            shutil.copy2(p, vault_copy)
+            # Verify copy integrity immediately
+            if sha256_file(vault_copy) != digest:
+                raise RuntimeError(f"Vault copy hash mismatch for {p.name}")
+
+            ef = EvidenceFile(
+                file_id=file_id,
+                original_name=p.name,
+                vault_copy_path=str(vault_copy),
+                sha256_hash=digest,
+                source_type=src_type,  # type: ignore[arg-type]
+            )
+            evidence_map[p.name] = ef
+            conn.execute(
+                "INSERT INTO evidence_files VALUES (?, ?, ?, ?, ?)",
+                (ef.file_id, ef.original_name, ef.vault_copy_path, ef.sha256_hash, ef.source_type),
+            )
+
+        events: List[TimelineEvent] = []
+        findings: List[Finding] = []
+        bank_by_utr: Dict[str, Tuple[float, TimelineEvent, EvidenceFile]] = {}
+        whatsapp_times_utc: List[Tuple[datetime, int, str, EvidenceFile]] = []
+        grid_timestamps: List[str] = []
+        grid_freqs: List[float] = []
+        enf_details: Dict[str, Any] = {}
+
+        # Load grid reference log if present
+        grid_efs = [ef for ef in evidence_map.values() if ef.source_type == "GRID_LOG"]
+        if grid_efs:
+            ef_grid = grid_efs[0]
+            with Path(ef_grid.vault_copy_path).open("r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    grid_timestamps.append(row["timestamp_ist"])
+                    grid_freqs.append(float(row["grid_freq_hz"]))
+
+        # Stage 2A: Bank CSV
+        if "bank_statement.csv" in evidence_map:
+            ef = evidence_map["bank_statement.csv"]
+            with Path(ef.vault_copy_path).open("r", encoding="utf-8") as f:
+                for row_num, row in enumerate(csv.DictReader(f), start=2):
+                    ts_utc = datetime.fromisoformat(row["timestamp_utc"].replace("Z", "+00:00"))
+                    amt = float(row["amount_inr"])
+                    utr = row["utr_ref"].upper()
+                    excerpt = f"{row['timestamp_utc']} | {utr} | {row['txn_type']} | INR {amt:.2f} | {row['counterparty']}"
+                    ev = TimelineEvent(
+                        event_id=f"EV-BANK-{row_num}",
+                        file_id=ef.file_id,
+                        source_type=ef.source_type,
+                        source_locator=f"row:{row_num}",
+                        raw_excerpt=excerpt,
+                        ts_raw=row["timestamp_utc"],
+                        ts_utc=ts_utc.isoformat(),
+                        tz_confidence="EXACT",
+                        actor_to=row["counterparty"],
+                        amount_inr=amt,
+                        utr_ref=utr,
+                        event_type=f"BANK_{row['txn_type']}",
+                    )
+                    events.append(ev)
+                    bank_by_utr[utr] = (amt, ev, ef)
+
+        # Stage 2B: Telecom CDR CSV
+        cdr_events: List[TimelineEvent] = []
+        if "telecom_cdr.csv" in evidence_map:
+            ef = evidence_map["telecom_cdr.csv"]
+            with Path(ef.vault_copy_path).open("r", encoding="utf-8") as f:
+                for row_num, row in enumerate(csv.DictReader(f), start=2):
+                    tz_str = (row["timezone"] or "").strip()
+                    ts_raw = row["call_timestamp"].strip()
+                    excerpt = f"{ts_raw} (tz='{tz_str}') | {row['calling_party']} -> {row['called_party']} | {row['duration_sec']}s"
+                    if not tz_str:
+                        ev = TimelineEvent(
+                            event_id=f"EV-CDR-{row_num}",
+                            file_id=ef.file_id,
+                            source_type=ef.source_type,
+                            source_locator=f"row:{row_num}",
+                            raw_excerpt=excerpt,
+                            ts_raw=ts_raw,
+                            ts_utc=None,
+                            tz_confidence="AMBIGUOUS",
+                            actor_from=row["calling_party"],
+                            actor_to=row["called_party"],
+                            event_type=row["call_type"],
+                        )
+                        events.append(ev)
+                        naive_dt = datetime.fromisoformat(ts_raw)
+                        cand_if_utc = naive_dt.replace(tzinfo=timezone.utc).astimezone(IST).isoformat()
+                        cand_if_ist = naive_dt.replace(tzinfo=IST).isoformat()
+                        findings.append(
+                            Finding(
+                                finding_id=f"FND-TZ-{row_num}",
+                                category="AMBIGUOUS_TZ",
+                                is_alert=True,
+                                confidence="UNCERTAIN",
+                                uncertainty_reason="Missing timezone header in CDR export; timestamp cannot be uniquely placed without IO confirmation.",
+                                summary=(
+                                    f"CDR row {row_num} ({ts_raw}) lacks timezone metadata. "
+                                    f"Candidate IST times: {cand_if_utc} (if source was UTC) or {cand_if_ist} (if source was IST)."
+                                ),
+                                evidence_pointers=[
+                                    EvidencePointer(
+                                        file_id=ef.file_id,
+                                        original_name=ef.original_name,
+                                        sha256=ef.sha256_hash,
+                                        locator=f"row:{row_num}",
+                                        raw_excerpt=excerpt,
+                                    )
+                                ],
+                                metadata={"candidate_if_utc_to_ist": cand_if_utc, "candidate_if_ist": cand_if_ist},
+                            )
+                        )
+                    else:
+                        dt = datetime.fromisoformat(f"{ts_raw}{tz_str}")
+                        ev = TimelineEvent(
+                            event_id=f"EV-CDR-{row_num}",
+                            file_id=ef.file_id,
+                            source_type=ef.source_type,
+                            source_locator=f"row:{row_num}",
+                            raw_excerpt=excerpt,
+                            ts_raw=f"{ts_raw}{tz_str}",
+                            ts_utc=dt.astimezone(timezone.utc).isoformat(),
+                            tz_confidence="EXACT",
+                            actor_from=row["calling_party"],
+                            actor_to=row["called_party"],
+                            event_type=row["call_type"],
+                        )
+                        events.append(ev)
+                        cdr_events.append(ev)
+
+        # Stage 2C: Hinglish WhatsApp TXT (deterministic IDs/INR; intentionally no coded slang like 'peti')
+        if "whatsapp_chat.txt" in evidence_map:
+            ef = evidence_map["whatsapp_chat.txt"]
+            lines = Path(ef.vault_copy_path).read_text(encoding="utf-8").splitlines()
+            for line_num, raw_line in enumerate(lines, start=1):
+                m = WA_LINE_RE.match(raw_line.strip())
+                if not m:
+                    continue
+                date_s, time_s, sender, body = m.groups()
+                dt_ist = datetime.strptime(f"{date_s} {time_s}", "%d/%m/%Y %I:%M %p").replace(tzinfo=IST)
+                dt_utc = dt_ist.astimezone(timezone.utc)
+                utr = _extract_utr(body)
+                amt = _extract_inr(body)
+                ev = TimelineEvent(
+                    event_id=f"EV-WA-{line_num}",
+                    file_id=ef.file_id,
+                    source_type=ef.source_type,
+                    source_locator=f"line:{line_num}",
+                    raw_excerpt=raw_line.strip(),
+                    ts_raw=f"{date_s} {time_s} IST",
+                    ts_utc=dt_utc.isoformat(),
+                    tz_confidence="IST_ASSUMED",
+                    actor_from=sender.strip(),
+                    amount_inr=amt,
+                    utr_ref=utr,
+                    event_type="CHAT_MSG",
+                )
+                events.append(ev)
+                whatsapp_times_utc.append((dt_utc, line_num, raw_line.strip(), ef))
+
+                # Cross-source UTR amount contradiction check
+                if utr and amt is not None and utr in bank_by_utr:
+                    bank_amt, bank_ev, bank_ef = bank_by_utr[utr]
+                    if abs(bank_amt - amt) > 1.0:
+                        findings.append(
+                            Finding(
+                                finding_id=f"FND-CONTRA-{utr}",
+                                category="CONTRADICTION",
+                                is_alert=True,
+                                confidence="HIGH",
+                                summary=(
+                                    f"Amount contradiction for {utr}: chat line {line_num} claims INR {amt:,.2f}, "
+                                    f"while bank ledger {bank_ev.source_locator} records INR {bank_amt:,.2f}."
+                                ),
+                                evidence_pointers=[
+                                    EvidencePointer(
+                                        file_id=ef.file_id,
+                                        original_name=ef.original_name,
+                                        sha256=ef.sha256_hash,
+                                        locator=f"line:{line_num}",
+                                        raw_excerpt=raw_line.strip(),
+                                    ),
+                                    EvidencePointer(
+                                        file_id=bank_ef.file_id,
+                                        original_name=bank_ef.original_name,
+                                        sha256=bank_ef.sha256_hash,
+                                        locator=bank_ev.source_locator,
+                                        raw_excerpt=bank_ev.raw_excerpt,
+                                    ),
+                                ],
+                                metadata={"utr_ref": utr, "claimed_inr": amt, "ledger_inr": bank_amt},
+                            )
+                        )
+
+        # Stage 2D: Timeline Gap Analysis (WhatsApp silence spanning CDR calls + high-value bank txn)
+        whatsapp_times_utc.sort(key=lambda x: x[0])
+        for i in range(len(whatsapp_times_utc) - 1):
+            t_start, ln_start, txt_start, ef_wa = whatsapp_times_utc[i]
+            t_end, ln_end, txt_end, _ = whatsapp_times_utc[i + 1]
+            gap_hours = (t_end - t_start).total_seconds() / 3600.0
+            if gap_hours >= 3.0:
+                hidden_calls = [
+                    c for c in cdr_events if c.ts_utc and t_start < datetime.fromisoformat(c.ts_utc) < t_end
+                ]
+                hidden_txns = [
+                    ev
+                    for _, ev, _ in bank_by_utr.values()
+                    if ev.ts_utc and t_start < datetime.fromisoformat(ev.ts_utc) < t_end and (ev.amount_inr or 0) >= 10000
+                ]
+                if hidden_calls or hidden_txns:
+                    ptrs = [
+                        EvidencePointer(
+                            file_id=ef_wa.file_id,
+                            original_name=ef_wa.original_name,
+                            sha256=ef_wa.sha256_hash,
+                            locator=f"line:{ln_start}-{ln_end}",
+                            raw_excerpt=f"{txt_start}  [...]  {txt_end}",
+                        )
+                    ]
+                    for c in hidden_calls[:2]:
+                        cdr_ef = evidence_map["telecom_cdr.csv"]
+                        ptrs.append(
+                            EvidencePointer(
+                                file_id=cdr_ef.file_id,
+                                original_name=cdr_ef.original_name,
+                                sha256=cdr_ef.sha256_hash,
+                                locator=c.source_locator,
+                                raw_excerpt=c.raw_excerpt,
+                            )
+                        )
+                    for tx in hidden_txns[:1]:
+                        b_ef = evidence_map["bank_statement.csv"]
+                        ptrs.append(
+                            EvidencePointer(
+                                file_id=b_ef.file_id,
+                                original_name=b_ef.original_name,
+                                sha256=b_ef.sha256_hash,
+                                locator=tx.source_locator,
+                                raw_excerpt=tx.raw_excerpt,
+                            )
+                        )
+                    findings.append(
+                        Finding(
+                            finding_id=f"FND-GAP-{ln_start}-{ln_end}",
+                            category="TIMELINE_GAP",
+                            is_alert=True,
+                            confidence="MEDIUM",
+                            uncertainty_reason="Chat gap may reflect deleted messages or off-app voice coordination; requires IO review.",
+                            summary=(
+                                f"{gap_hours:.1f}-hour WhatsApp silence (lines {ln_start}-{ln_end}) spans "
+                                f"{len(hidden_calls)} voice CDR calls and {len(hidden_txns)} high-value bank transfer(s)."
+                            ),
+                            evidence_pointers=ptrs,
+                            metadata={"gap_hours": round(gap_hours, 2), "hidden_cdr_count": len(hidden_calls)},
+                        )
+                    )
+
+        # Stage 2E: PDF Metadata & Font-Layer Forensics
+        for ef in evidence_map.values():
+            if ef.source_type != "PDF_DOC":
+                continue
+            doc = fitz.open(ef.vault_copy_path)
+            meta = doc.metadata or {}
+            producer = meta.get("producer", "") or ""
+            c_date = meta.get("creationDate", "") or ""
+            m_date = meta.get("modDate", "") or ""
+            delta_hrs = _parse_pdf_date_delta_hours(c_date, m_date)
+
+            fonts = set()
+            full_text_parts = []
+            for page in doc:
+                full_text_parts.append(page.get_text("text"))
+                for b in page.get_text("dict").get("blocks", []):
+                    for l in b.get("lines", []):
+                        for s in l.get("spans", []):
+                            if s.get("font"):
+                                fonts.add(s["font"])
+            doc.close()
+
+            full_text = " ".join(full_text_parts)
+            pdf_utr = _extract_utr(full_text)
+            pdf_amt = _extract_inr(full_text)
+            suspicious_prod = any(k in producer.lower() for k in ("canva", "photoshop", "illustrator", "foxit", "edit"))
+            has_courier_overlay = any("courier" in f.lower() for f in fonts) and len(fonts) >= 2
+
+            if suspicious_prod or (delta_hrs is not None and delta_hrs > 1.0) or has_courier_overlay:
+                ptrs = [
+                    EvidencePointer(
+                        file_id=ef.file_id,
+                        original_name=ef.original_name,
+                        sha256=ef.sha256_hash,
+                        locator="page:1,metadata+font_tree",
+                        raw_excerpt=f"Producer='{producer}', ModDelta={delta_hrs}h, Fonts={sorted(fonts)}, Claim={pdf_utr}/INR {pdf_amt}",
+                    )
+                ]
+                if pdf_utr and pdf_utr in bank_by_utr:
+                    b_amt, b_ev, b_ef = bank_by_utr[pdf_utr]
+                    ptrs.append(
+                        EvidencePointer(
+                            file_id=b_ef.file_id,
+                            original_name=b_ef.original_name,
+                            sha256=b_ef.sha256_hash,
+                            locator=b_ev.source_locator,
+                            raw_excerpt=b_ev.raw_excerpt,
+                        )
+                    )
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-PDF-{ef.file_id}",
+                        category="METADATA_TAMPER",
+                        is_alert=True,
+                        confidence="HIGH",
+                        summary=(
+                            f"PDF metadata & font-layer tamper signals in {ef.original_name}: "
+                            f"Producer='{producer}', ModDate +{delta_hrs}h after CreationDate, mixed fonts {sorted(fonts)}."
+                        ),
+                        evidence_pointers=ptrs,
+                        metadata={"producer": producer, "mod_delta_hours": delta_hrs, "fonts": sorted(fonts)},
+                    )
+                )
+
+        # Stage 2F: Image EXIF + WhatsApp Re-compression False-Alarm Control
+        for ef in evidence_map.values():
+            if ef.source_type != "IMAGE":
+                continue
+            with Image.open(ef.vault_copy_path) as img:
+                w, h = img.size
+                exif_len = len(img.getexif())
+            is_wa_sig = bool(re.search(r"-wa\d+", ef.original_name, re.IGNORECASE)) or (exif_len == 0 and max(w, h) <= 1600)
+            if exif_len == 0 and is_wa_sig:
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-IMG-{ef.file_id}",
+                        category="BENIGN_REENCODE_WARNING",
+                        is_alert=False,
+                        confidence="INCONCLUSIVE",
+                        uncertainty_reason="WhatsApp automatically strips EXIF metadata and re-compresses images; absence of EXIF is NOT proof of tampering.",
+                        summary=(
+                            f"{ef.original_name} ({w}x{h}, EXIF tags=0) matches benign messaging-app re-compression. "
+                            "Classified Inconclusive — verify transaction against Bank Statement CSV."
+                        ),
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator="image:exif_header",
+                                raw_excerpt=f"Dimensions={w}x{h}, EXIF_count={exif_len}, FilenamePattern=WA_FORWARD",
+                            )
+                        ],
+                        metadata={"width": w, "height": h, "exif_count": exif_len},
+                    )
+                )
+
+        # Stage 2G: 50 Hz ENF Audio Timestamp Recovery & Splice Detection
+        for ef in evidence_map.values():
+            if ef.source_type != "AUDIO_WAV":
+                continue
+            trace = extract_enf_trace(Path(ef.vault_copy_path))
+            if not trace.has_reliable_enf:
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-ENF-LOW-{ef.file_id}",
+                        category="ENF_LOW_SNR_INCONCLUSIVE",
+                        is_alert=False,
+                        confidence="INCONCLUSIVE",
+                        uncertainty_reason="Outdoor/noisy audio lacks reliable 50/100/150 Hz mains hum; timestamp recovery suppressed to avoid guessing.",
+                        summary=(
+                            f"{ef.original_name}: ENF signal buried/absent (best harmonic {trace.harmonic_used_hz} Hz, "
+                            f"median SNR={trace.snr_db_median:.1f} dB < 6.5 dB threshold). Marked Inconclusive."
+                        ),
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator="audio:0s-end",
+                                raw_excerpt=f"BestHarmonic={trace.harmonic_used_hz}Hz, Median_SNR={trace.snr_db_median:.2f}dB, Reliable=False",
+                            )
+                        ],
+                        metadata={"snr_db_median": trace.snr_db_median, "harmonic_used_hz": trace.harmonic_used_hz},
+                    )
+                )
+                enf_details[ef.original_name] = {
+                    "snr_db_median": trace.snr_db_median,
+                    "harmonic_used_hz": trace.harmonic_used_hz,
+                    "reliable": False,
+                }
+                continue
+
+            splices = detect_enf_splices(trace.times_sec, trace.freqs_hz)
+            seg_end = len(trace.freqs_hz) - 2
+            if splices:
+                first_cut_idx = min(
+                    range(len(trace.times_sec)),
+                    key=lambda idx: abs(trace.times_sec[idx] - splices[0].cut_sec),
+                )
+                seg_end = max(20, first_cut_idx - 4)
+
+            match = (
+                match_enf_to_grid(trace.times_sec, trace.freqs_hz, grid_freqs, grid_timestamps, 2, seg_end, min_corr_r=0.75)
+                if grid_freqs
+                else None
+            )
+
+            enf_details[ef.original_name] = {
+                "snr_db_median": trace.snr_db_median,
+                "harmonic_used_hz": trace.harmonic_used_hz,
+                "reliable": True,
+                "times_sec": trace.times_sec,
+                "freqs_hz": trace.freqs_hz,
+                "splices": [{"cut_sec": s.cut_sec, "delta_hz": s.delta_hz} for s in splices],
+                "match": {
+                    "matched": match.matched if match else False,
+                    "matched_start_iso": match.matched_start_iso if match else None,
+                    "correlation_r": match.correlation_r if match else 0.0,
+                    "offset_sec": match.offset_sec if match else None,
+                },
+            }
+
+            if grid_freqs and not (match and match.matched):
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-ENF-NOCORR-{ef.file_id}",
+                        category="ENF_LOW_SNR_INCONCLUSIVE",
+                        is_alert=False,
+                        confidence="INCONCLUSIVE",
+                        uncertainty_reason="ENF correlation with reference grid fell below r=0.75 threshold; timestamp suppressed.",
+                        summary=(
+                            f"{ef.original_name}: Grid correlation inconclusive (r={match.correlation_r if match else 0.0:.3f} < 0.75)."
+                        ),
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator="audio:0s-end",
+                                raw_excerpt=f"Harmonic={trace.harmonic_used_hz}Hz, Best_r={match.correlation_r if match else 0.0:.4f}",
+                            )
+                        ],
+                        metadata={"snr_db_median": trace.snr_db_median, "harmonic_used_hz": trace.harmonic_used_hz},
+                    )
+                )
+                continue
+
+            if match and match.matched and match.matched_start_iso:
+                rec_ist = datetime.fromisoformat(match.matched_start_iso)
+                rec_utc = rec_ist.astimezone(timezone.utc)
+                ev = TimelineEvent(
+                    event_id=f"EV-ENF-{ef.file_id}",
+                    file_id=ef.file_id,
+                    source_type=ef.source_type,
+                    source_locator=f"audio:0s-{int(trace.times_sec[-1])}s",
+                    raw_excerpt=f"{trace.harmonic_used_hz}Hz ENF match r={match.correlation_r:.4f} -> {match.matched_start_iso}",
+                    ts_raw="METADATA_STRIPPED",
+                    ts_utc=rec_utc.isoformat(),
+                    tz_confidence="ENF_VERIFIED",
+                    event_type="AUDIO_ENF_RECOVERED",
+                )
+                events.append(ev)
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-ENF-TS-{ef.file_id}",
+                        category="ENF_TIMESTAMP_RECOVERED",
+                        is_alert=True,
+                        confidence="HIGH",
+                        summary=(
+                            f"{ef.original_name} lacked file timestamps, but {trace.harmonic_used_hz} Hz ENF matched reference mains log "
+                            f"at {match.matched_start_iso} (Pearson r={match.correlation_r:.4f}, SNR={trace.snr_db_median:.1f} dB)."
+                        ),
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator=f"audio:sec_2-{seg_end}@{trace.harmonic_used_hz}Hz",
+                                raw_excerpt=f"ENF_Harmonic={trace.harmonic_used_hz}Hz, SNR={trace.snr_db_median:.1f}dB, Grid_r={match.correlation_r:.4f}, Match={match.matched_start_iso}",
+                            )
+                        ],
+                        metadata={
+                            "matched_start_iso": match.matched_start_iso,
+                            "correlation_r": match.correlation_r,
+                            "harmonic_used_hz": trace.harmonic_used_hz,
+                        },
+                    )
+                )
+
+            for sp_idx, sp in enumerate(splices, start=1):
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-ENF-CUT-{ef.file_id}-{sp_idx}",
+                        category="ENF_SPLICE_DETECTED",
+                        is_alert=True,
+                        confidence="HIGH",
+                        summary=(
+                            f"Audio splice/cut detected in {ef.original_name} near t={sp.cut_sec:.1f}s "
+                            f"(abrupt 50 Hz grid jump Δf={sp.delta_hz:.4f} Hz: {sp.freq_before:.3f} -> {sp.freq_after:.3f} Hz)."
+                        ),
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator=f"audio:sec_{sp.cut_sec:.1f}",
+                                raw_excerpt=f"ENF discontinuity at {sp.cut_sec:.1f}s: {sp.freq_before:.4f}Hz -> {sp.freq_after:.4f}Hz (delta={sp.delta_hz:.4f}Hz)",
+                            )
+                        ],
+                        metadata={"cut_sec": sp.cut_sec, "delta_hz": sp.delta_hz},
+                    )
+                )
+
+        # Persist timeline & findings
+        for ev in events:
+            conn.execute(
+                "INSERT INTO timeline_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    ev.event_id,
+                    ev.file_id,
+                    ev.source_type,
+                    ev.source_locator,
+                    ev.raw_excerpt,
+                    ev.ts_raw,
+                    ev.ts_utc,
+                    ev.tz_confidence,
+                    ev.actor_from,
+                    ev.actor_to,
+                    ev.amount_inr,
+                    ev.utr_ref,
+                    ev.event_type,
+                ),
+            )
+        for fnd in findings:
+            conn.execute(
+                "INSERT INTO findings VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    fnd.finding_id,
+                    fnd.category,
+                    1 if fnd.is_alert else 0,
+                    fnd.confidence,
+                    fnd.uncertainty_reason,
+                    fnd.summary,
+                    json.dumps([p.model_dump() for p in fnd.evidence_pointers]),
+                    json.dumps(fnd.metadata),
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {
+        "case_id": case_id,
+        "evidence_files": [ef.model_dump() for ef in evidence_map.values()],
+        "events": [ev.model_dump() for ev in events],
+        "findings": [f.model_dump() for f in findings],
+        "enf_details": enf_details,
+    }
+
+
+def record_review_decision(
+    db_path: Path,
+    finding_id: str,
+    reviewer_id: str,
+    action: Literal["CONFIRMED", "EDITED", "REJECTED_FALSE_ALARM", "DISMISSED_BENIGN", "MARKED_INCONCLUSIVE"],
+    note: str,
+) -> ReviewDecision:
+    """Append a SHA-256 hash-chained human verification decision to SQLite."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        cur = conn.execute("SELECT entry_hash FROM review_decisions ORDER BY seq DESC LIMIT 1")
+        row = cur.fetchone()
+        prev_hash = row[0] if row else "GENESIS_00000000"
+        decided_at = datetime.now(timezone.utc).isoformat()
+        decision_id = f"DEC-{hashlib.sha256(f'{finding_id}:{decided_at}'.encode()).hexdigest()[:10]}"
+        payload = f"{decision_id}|{finding_id}|{reviewer_id}|{action}|{note}|{decided_at}|{prev_hash}"
+        entry_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        conn.execute(
+            """
+            INSERT INTO review_decisions (decision_id, finding_id, reviewer_id, action, note, decided_at_utc, prev_hash, entry_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (decision_id, finding_id, reviewer_id, action, note, decided_at, prev_hash, entry_hash),
+        )
+        conn.commit()
+        return ReviewDecision(
+            decision_id=decision_id,
+            finding_id=finding_id,
+            reviewer_id=reviewer_id,
+            action=action,
+            note=note,
+            decided_at_utc=decided_at,
+            prev_hash=prev_hash,
+            entry_hash=entry_hash,
+        )
+    finally:
+        conn.close()
+
+
+def verify_audit_chain(db_path: Path) -> bool:
+    """Recompute and verify integrity of the entire append-only review audit chain."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        rows = conn.execute(
+            "SELECT decision_id, finding_id, reviewer_id, action, note, decided_at_utc, prev_hash, entry_hash "
+            "FROM review_decisions ORDER BY seq ASC"
+        ).fetchall()
+        expected_prev = "GENESIS_00000000"
+        for decision_id, finding_id, reviewer_id, action, note, decided_at, prev_hash, entry_hash in rows:
+            if prev_hash != expected_prev:
+                return False
+            payload = f"{decision_id}|{finding_id}|{reviewer_id}|{action}|{note}|{decided_at}|{prev_hash}"
+            recomputed = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            if recomputed != entry_hash:
+                return False
+            expected_prev = entry_hash
+        return True
+    finally:
+        conn.close()
