@@ -11,6 +11,7 @@ import {
   Lock,
   MessageSquareText,
   Radio,
+  Video,
 } from "lucide-react";
 import type { CaseMetrics, EnfPlotData, EvidenceFile } from "@/lib/types";
 
@@ -29,6 +30,7 @@ const SOURCE_ICON: Record<EvidenceFile["source_type"], React.ReactNode> = {
   PDF_DOC: <FileText className="h-4 w-4 text-slate-600" strokeWidth={1.75} />,
   IMAGE: <ImageIcon className="h-4 w-4 text-slate-600" strokeWidth={1.75} />,
   AUDIO_WAV: <AudioLines className="h-4 w-4 text-teal-700" strokeWidth={1.75} />,
+  VIDEO_MP4: <Video className="h-4 w-4 text-[#1F497D]" strokeWidth={1.75} />,
   GRID_LOG: <Radio className="h-4 w-4 text-slate-600" strokeWidth={1.75} />,
 };
 

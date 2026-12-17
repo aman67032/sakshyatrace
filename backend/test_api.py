@@ -36,7 +36,7 @@ def test_health_and_case_payload(client: TestClient):
     assert data["case_id"] == "CASE-SYN-001"
     assert data["metrics"]["files_count"] == 8
     assert data["metrics"]["events_count"] == 37
-    assert data["metrics"]["findings_count"] == 8
+    assert data["metrics"]["findings_count"] == 9
     assert data["metrics"]["source_linkage_pct"] == 100.0
     assert data["enf_plot"]["correlation_r"] >= 0.90
 
@@ -77,3 +77,14 @@ def test_raw_file_serving_and_404(client: TestClient):
 
     missing = client.get("/api/files/UNKNOWN/raw")
     assert missing.status_code == 404
+
+
+def test_upload_arbitrary_whatsapp_and_mp4(client: TestClient):
+    wa_bytes = "14/10/2026, 06:10 pm - Scammer: Bhai 3 peti bhej de turant\n".encode("utf-8")
+    up = client.post("/api/case/upload", files={"file": ("scam_export_custom.txt", wa_bytes, "text/plain")})
+    assert up.status_code == 200
+    payload = up.json()
+    assert any(f["original_name"] == "scam_export_custom.txt" for f in payload["evidence_files"])
+    assert any(
+        f["category"] == "CODED_SLANG_CLAIM" and "3 peti" in f["summary"] for f in payload["findings"]
+    )

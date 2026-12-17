@@ -1,16 +1,19 @@
 "use client";
 
-import React from "react";
-import { Download, Printer, RefreshCw, ShieldCheck, ShieldAlert } from "lucide-react";
-import type { CaseMetrics, Finding, ReviewDecision } from "@/lib/types";
+import React, { useState } from "react";
+import { Download, FileCheck2, RefreshCw, ShieldCheck, ShieldAlert } from "lucide-react";
+import type { CaseMetrics, EvidenceFile, Finding, ReviewDecision } from "@/lib/types";
 import { formatReviewAction, humanizeFinding } from "@/lib/humanize";
+import { BsaCertificateModal } from "@/components/BsaCertificateModal";
 
 interface AuditReportViewProps {
   caseId: string;
   auditValid: boolean;
   metrics: CaseMetrics;
+  files: EvidenceFile[];
   findings: Finding[];
   reviews: ReviewDecision[];
+  reviewerId: string;
   busy: boolean;
   onRerunClick: () => void;
 }
@@ -19,11 +22,14 @@ export function AuditReportView({
   caseId,
   auditValid,
   metrics,
+  files,
   findings,
   reviews,
+  reviewerId,
   busy,
   onRerunClick,
 }: AuditReportViewProps) {
+  const [certOpen, setCertOpen] = useState(false);
   const titleById = new Map(findings.map((f) => [f.finding_id, humanizeFinding(f).title]));
 
   return (
@@ -55,21 +61,21 @@ export function AuditReportView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="/api/audit/export"
-            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1F497D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16375F]"
-          >
-            <Download className="h-4 w-4" />
-            Download JSON dossier
-          </a>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => setCertOpen(true)}
+            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1F497D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16375F]"
+          >
+            <FileCheck2 className="h-4 w-4" />
+            BSA Sec. 63(4) Certificate (PDF)
+          </button>
+          <a
+            href="/api/audit/export"
             className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
           >
-            <Printer className="h-4 w-4" />
-            Print summary
-          </button>
+            <Download className="h-4 w-4" />
+            JSON dossier
+          </a>
           <button
             type="button"
             disabled={busy}
@@ -121,6 +127,18 @@ export function AuditReportView({
           </div>
         )}
       </div>
+
+      <BsaCertificateModal
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        mode="POLICE_IO"
+        caseId={caseId}
+        files={files}
+        findings={findings}
+        reviews={reviews}
+        auditValid={auditValid}
+        defaultReviewerId={reviewerId}
+      />
     </div>
   );
 }

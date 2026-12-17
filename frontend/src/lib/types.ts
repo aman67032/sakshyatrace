@@ -10,6 +10,7 @@ export interface EvidenceFile {
     | "PDF_DOC"
     | "IMAGE"
     | "AUDIO_WAV"
+    | "VIDEO_MP4"
     | "GRID_LOG";
 }
 
@@ -47,7 +48,9 @@ export interface Finding {
     | "ENF_TIMESTAMP_RECOVERED"
     | "ENF_SPLICE_DETECTED"
     | "BENIGN_REENCODE_WARNING"
-    | "ENF_LOW_SNR_INCONCLUSIVE";
+    | "ENF_LOW_SNR_INCONCLUSIVE"
+    | "CODED_SLANG_CLAIM"
+    | "VIDEO_GRID_PRIVACY_AUDIT";
   is_alert: boolean;
   confidence: "HIGH" | "MEDIUM" | "UNCERTAIN" | "INCONCLUSIVE";
   uncertainty_reason?: string | null;

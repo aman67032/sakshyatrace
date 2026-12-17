@@ -3,9 +3,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, CheckCircle2, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Shield, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
 import type { CasePayload, ReviewDecision } from "@/lib/types";
 import { EASE_OUT } from "@/lib/motion";
+import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry } from "@/lib/forensicScanner";
 import { IssueWorkspace } from "@/components/IssueWorkspace";
 import { FullTimelineView } from "@/components/FullTimelineView";
 import { FilesVaultView } from "@/components/FilesVaultView";
@@ -24,6 +25,8 @@ export default function WorkbenchPage() {
   const [activeTab, setActiveTab] = useState<TopTab>("ISSUES");
   const [reviewerId, setReviewerId] = useState("IO_ANALYST_01");
   const [editingBadge, setEditingBadge] = useState(false);
+  const [localPrivacyMode, setLocalPrivacyMode] = useState(false);
+  const [localFindingIds, setLocalFindingIds] = useState<Set<string>>(new Set());
 
   const rerunDialogRef = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -111,21 +114,83 @@ export default function WorkbenchPage() {
     }
   };
 
-  const handleUploadFile = async (file: File) => {
+  const handleUploadFiles = async (filesToUpload: File[]) => {
     setBusy(true);
     setError(null);
-    setStatusMessage("Vaulting and analyzing file…");
+    setStatusMessage(
+      localPrivacyMode
+        ? "Scanning locally in browser RAM (0 bytes uploaded)…"
+        : "Vaulting and analyzing file(s)…"
+    );
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/case/upload", { method: "POST", body: fd });
-      if (!res.ok) {
-        const msg = await res.text();
-        throw new Error(msg || `HTTP ${res.status}`);
+      if (localPrivacyMode && data) {
+        const existingBank = new Map<string, BankLedgerEntry>();
+        const fileMap = new Map(data.evidence_files.map((f) => [f.file_id, f]));
+        for (const ev of data.events) {
+          if (ev.source_type === "BANK_CSV" && ev.utr_ref && typeof ev.amount_inr === "number") {
+            const bf = fileMap.get(ev.file_id);
+            if (!bf) continue;
+            existingBank.set(ev.utr_ref.toUpperCase(), {
+              utr: ev.utr_ref.toUpperCase(),
+              amountInr: ev.amount_inr,
+              fileId: bf.file_id,
+              fileName: bf.original_name,
+              sha256: bf.sha256_hash,
+              locator: ev.source_locator,
+              rawExcerpt: ev.raw_excerpt,
+            });
+          }
+        }
+
+        const rawInputs = await Promise.all(
+          filesToUpload.map(async (f) => ({
+            name: f.name,
+            bytes: new Uint8Array(await f.arrayBuffer()),
+            objectUrl: URL.createObjectURL(f),
+          }))
+        );
+        const batch = await scanArtifactBatch(rawInputs, existingBank);
+        const newIds = new Set(localFindingIds);
+        batch.findings.forEach((f) => newIds.add(f.finding_id));
+        setLocalFindingIds(newIds);
+
+        const nextFiles = [...data.evidence_files, ...batch.files];
+        const nextEvents = [...data.events, ...batch.events];
+        const nextFindings = [...batch.findings, ...data.findings];
+        const alertsCount = nextFindings.filter((f) => f.is_alert).length;
+
+        setData({
+          ...data,
+          evidence_files: nextFiles,
+          events: nextEvents,
+          findings: nextFindings,
+          metrics: {
+            ...data.metrics,
+            files_count: nextFiles.length,
+            events_count: nextEvents.length,
+            findings_count: nextFindings.length,
+            alerts_count: alertsCount,
+            controls_count: nextFindings.length - alertsCount,
+          },
+        });
+        setStatusMessage(`Scanned ${batch.files.length} file(s) locally (0 cloud bytes).`);
+        if (batch.findings.length > 0) setActiveTab("ISSUES");
+        return;
       }
-      const json: CasePayload = await res.json();
-      setData(json);
-      setStatusMessage("File added and analyzed.");
+
+      let latestJson: CasePayload | null = null;
+      for (const file of filesToUpload) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/case/upload", { method: "POST", body: fd });
+        if (!res.ok) {
+          const msg = await res.text();
+          throw new Error(msg || `HTTP ${res.status}`);
+        }
+        latestJson = await res.json();
+      }
+      if (latestJson) setData(latestJson);
+      setStatusMessage("File(s) added and analyzed.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
       setStatusMessage("");
@@ -140,6 +205,46 @@ export default function WorkbenchPage() {
     note: string
   ) => {
     setStatusMessage("Saving decision…");
+    if (localFindingIds.has(findingId) && data) {
+      const prevHash =
+        data.reviews.length > 0
+          ? data.reviews[data.reviews.length - 1].entry_hash
+          : "GENESIS_00000000";
+      const decidedAt = new Date().toISOString();
+      const idSeed = await sha256Bytes(new TextEncoder().encode(`${findingId}:${decidedAt}`));
+      const decisionId = `DEC-${idSeed.slice(0, 10)}`;
+      const cleanNote = note.trim() || `${action} (Local Zero-PII Session)`;
+      const badge = reviewerId.trim() || "IO_ANALYST_01";
+      const entryHash = await sha256Bytes(
+        new TextEncoder().encode(
+          `${decisionId}|${findingId}|${badge}|${action}|${cleanNote}|${decidedAt}|${prevHash}`
+        )
+      );
+      const dec: ReviewDecision = {
+        decision_id: decisionId,
+        finding_id: findingId,
+        reviewer_id: badge,
+        action,
+        note: cleanNote,
+        decided_at_utc: decidedAt,
+        prev_hash: prevHash,
+        entry_hash: entryHash,
+      };
+      const nextFindings = data.findings.map((f) =>
+        f.finding_id === findingId ? { ...f, review_decision: dec } : f
+      );
+      const nextReviews = [...data.reviews, dec];
+      const reviewedCount = nextFindings.filter((f) => f.review_decision).length;
+      setData({
+        ...data,
+        findings: nextFindings,
+        reviews: nextReviews,
+        metrics: { ...data.metrics, reviewed_count: reviewedCount },
+      });
+      setStatusMessage("Decision chained locally in browser RAM.");
+      return;
+    }
+
     const res = await fetch(`/api/findings/${encodeURIComponent(findingId)}/review`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -181,6 +286,13 @@ export default function WorkbenchPage() {
             >
               <ArrowLeft className="h-3 w-3" />
               Overview
+            </Link>
+            <Link
+              href="/verify"
+              className="pressable inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+            >
+              <Shield className="h-3 w-3 text-emerald-700" />
+              Citizen 1930 Check
             </Link>
             {data && (
               <span className="rounded-md border border-slate-200 bg-slate-50/80 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
@@ -269,6 +381,13 @@ export default function WorkbenchPage() {
               </button>
             )}
 
+            <Link
+              href="/verify"
+              className="pressable inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+            >
+              <Shield className="h-3 w-3 text-emerald-700" />
+              Citizen 1930 Check
+            </Link>
             {data && (
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold ${
@@ -360,7 +479,9 @@ export default function WorkbenchPage() {
                 <FilesVaultView
                   files={data.evidence_files}
                   busy={busy}
-                  onUploadFile={handleUploadFile}
+                  localPrivacyMode={localPrivacyMode}
+                  onToggleLocalPrivacyMode={setLocalPrivacyMode}
+                  onUploadFiles={handleUploadFiles}
                 />
               )}
               {activeTab === "AUDIT" && (
@@ -368,8 +489,10 @@ export default function WorkbenchPage() {
                   caseId={data.case_id}
                   auditValid={data.audit_chain_valid}
                   metrics={data.metrics}
+                  files={data.evidence_files}
                   findings={data.findings}
                   reviews={data.reviews}
+                  reviewerId={reviewerId}
                   busy={busy}
                   onRerunClick={handleRerunClick}
                 />

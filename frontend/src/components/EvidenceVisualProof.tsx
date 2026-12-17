@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { EnfPlotData, EvidenceFile, Finding } from "@/lib/types";
 import { EnfChart, type EnfChartHandle } from "@/components/EnfChart";
+import { VideoForensicInspector } from "@/components/VideoForensicInspector";
 
 interface EvidenceVisualProofProps {
   finding: Finding;
@@ -33,7 +34,12 @@ export function EvidenceVisualProof({
   const quickLookRef = useRef<HTMLDialogElement>(null);
 
   const firstFileId = finding.evidence_pointers[0]?.file_id;
-  const rawUrl = firstFileId ? `/api/files/${encodeURIComponent(firstFileId)}/raw` : null;
+  const matchedFile = files.find((f) => f.file_id === firstFileId);
+  const rawUrl = matchedFile?.vault_copy_path.startsWith("blob:")
+    ? matchedFile.vault_copy_path
+    : firstFileId
+      ? `/api/files/${encodeURIComponent(firstFileId)}/raw`
+      : null;
 
   const seekAndPlayAudio = (sec: number) => {
     const el = audioRef.current;
@@ -325,6 +331,58 @@ export function EvidenceVisualProof({
           <span>Confirm the telecom operator&apos;s export timezone before relying on this row.</span>
         </div>
       </div>
+    );
+  }
+
+  if (finding.category === "CODED_SLANG_CLAIM") {
+    const slang = String(finding.metadata?.slang_term ?? "2 peti");
+    const cand = Number(finding.metadata?.candidate_inr ?? 200000);
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-amber-300 bg-white p-3.5">
+            <div className="text-xs font-semibold text-amber-900">Raw Hinglish chat phrase</div>
+            <div className="mt-1 font-mono text-lg font-bold text-slate-900">&ldquo;{slang}&rdquo;</div>
+            <p className="mt-1 text-xs text-slate-600">
+              Kept out of automated ledger totals until human dialect confirmation.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5">
+            <div className="text-xs font-semibold text-slate-700">Candidate dialect value</div>
+            <div className="mt-1 font-mono text-lg font-bold text-[#1F497D] tabular-nums">
+              ~₹{cand.toLocaleString("en-IN")}
+            </div>
+            <p className="mt-1 text-xs text-slate-600">
+              Common colloquial scale: 1 peti = ₹1,00,000 · 1 khoka = ₹1,00,00,000.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (finding.category === "VIDEO_GRID_PRIVACY_AUDIT") {
+    const videoSrc = rawUrl ?? "/sakshyatrace-demo.mp4";
+    const gps = finding.metadata?.gps_coordinates ? String(finding.metadata.gps_coordinates) : null;
+    const encs = Array.isArray(finding.metadata?.encoder_signatures)
+      ? (finding.metadata.encoder_signatures as string[])
+      : ["Inspected Container"];
+    return (
+      <VideoForensicInspector
+        videoUrl={videoSrc}
+        fileName={finding.evidence_pointers[0]?.original_name ?? "video_evidence.mp4"}
+        mode="POLICE_TRIAGE"
+        containerReport={{
+          gpsCoordinates: gps,
+          gpsByteOffset:
+            typeof finding.metadata?.gps_byte_offset === "number"
+              ? finding.metadata.gps_byte_offset
+              : null,
+          hasGpsAtom: Boolean(gps),
+          encoderSignatures: encs,
+          gpsStrippedByPlatform: Boolean(finding.metadata?.gps_stripped_by_platform),
+        }}
+      />
     );
   }
 

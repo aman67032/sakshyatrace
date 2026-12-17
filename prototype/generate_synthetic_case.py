@@ -236,21 +236,15 @@ def generate_case(out_dir: Path = DATA_DIR) -> Path:
             "AMBIGUOUS_TZ",
             "ENF_TIMESTAMP_RECOVERED",
             "ENF_SPLICE_DETECTED",
+            "CODED_SLANG_CLAIM",
         ],
         **enf_meta,
         "benign_controls": {
             "IMG-20261014-WA0004.jpg": "BENIGN_REENCODE_WARNING",
             "real_whu_h0_no_enf.wav": "ENF_LOW_SNR_INCONCLUSIVE",
         },
-        "documented_limitations": [
-            {
-                "category": "SLANG_AMOUNT_CLAIM",
-                "file": "whatsapp_chat.txt",
-                "line": 13,
-                "text": "Bhai 2 peti ka intezam kar diya hai shaam tak",
-                "note": "Coded Hinglish slang ('2 peti' = INR 2,00,000) intentionally outside deterministic regex scope.",
-            }
-        ],
+        "documented_limitations": [],
+        "documented_scope_boundary": "Encrypted E2EE media blobs without exported text/audio require device extraction; coded slang ('2 peti') is surfaced as UNCERTAIN requiring human confirmation.",
     }
     (out_dir / "ground_truth.json").write_text(
         json.dumps(ground_truth, indent=2), encoding="utf-8"

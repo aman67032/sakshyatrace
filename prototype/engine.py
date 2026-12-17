@@ -20,10 +20,20 @@ from enf import detect_enf_splices, extract_enf_trace, match_enf_to_grid
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
-UTR_RE = re.compile(r"\b(UTR\d{8,14})\b", re.IGNORECASE)
-INR_RE = re.compile(r"(?:₹|INR|Rs\.?)\s*([0-9][0-9,]*(?:\.\d{1,2})?)", re.IGNORECASE)
+UTR_RE = re.compile(r"\b(UTR[A-Z0-9]{6,16})\b", re.IGNORECASE)
+INR_RE = re.compile(
+    r"(?:₹|INR|Rs\.?)\s*([0-9][0-9,]*(?:\.\d{1,2})?)\s*(k|hazar|hazaar|lakh|lac|crore|cr)?\b",
+    re.IGNORECASE,
+)
+SHORTHAND_INR_RE = re.compile(
+    r"\b([0-9]+(?:\.[0-9]+)?)\s*(hazar|hazaar|lakh|lac|crore|cr)\b",
+    re.IGNORECASE,
+)
+SLANG_MULTIPLIERS: Dict[str, float] = {"peti": 100_000.0, "khoka": 10_000_000.0}
+SLANG_RE = re.compile(r"\b([0-9]+(?:\.[0-9]+)?)\s*(peti|khoka)\b", re.IGNORECASE)
+ISO6709_RE = re.compile(rb"([+-]\d{2,3}\.\d{3,8})([+-]\d{2,3}\.\d{3,8})")
 WA_LINE_RE = re.compile(
-    r"^(\d{2}/\d{2}/\d{4}),\s+(\d{1,2}:\d{2}\s+[ap]m)\s+-\s+([^:]+):\s+(.*)$",
+    r"^\[?(\d{1,2}/\d{1,2}/\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?)\]?\s*(?:-\s*)?([^:]+):\s+(.*)$",
     re.IGNORECASE,
 )
 
@@ -33,7 +43,16 @@ class EvidenceFile(BaseModel):
     original_name: str
     vault_copy_path: str
     sha256_hash: str
-    source_type: Literal["BANK_CSV", "CDR_CSV", "WHATSAPP_TXT", "PDF_DOC", "IMAGE", "AUDIO_WAV", "GRID_LOG"]
+    source_type: Literal[
+        "BANK_CSV",
+        "CDR_CSV",
+        "WHATSAPP_TXT",
+        "PDF_DOC",
+        "IMAGE",
+        "AUDIO_WAV",
+        "VIDEO_MP4",
+        "GRID_LOG",
+    ]
 
 
 class EvidencePointer(BaseModel):
@@ -78,6 +97,8 @@ class Finding(BaseModel):
         "ENF_SPLICE_DETECTED",
         "BENIGN_REENCODE_WARNING",
         "ENF_LOW_SNR_INCONCLUSIVE",
+        "CODED_SLANG_CLAIM",
+        "VIDEO_GRID_PRIVACY_AUDIT",
     ]
     is_alert: bool
     confidence: Literal["HIGH", "MEDIUM", "UNCERTAIN", "INCONCLUSIVE"]
@@ -170,20 +191,44 @@ def _init_db(db_path: Path) -> sqlite3.Connection:
 
 def _classify_source(path: Path) -> Optional[str]:
     name = path.name.lower()
+    ext = path.suffix.lower()
     if name == "bank_statement.csv":
         return "BANK_CSV"
     if name == "telecom_cdr.csv":
         return "CDR_CSV"
     if name == "whatsapp_chat.txt":
         return "WHATSAPP_TXT"
-    if name == "grid_frequency_log.csv" or ("grid" in name and path.suffix.lower() == ".csv"):
+    if name == "grid_frequency_log.csv" or ("grid" in name and ext == ".csv"):
         return "GRID_LOG"
-    if path.suffix.lower() == ".pdf":
+    if ext == ".csv":
+        try:
+            head = path.read_text(encoding="utf-8", errors="ignore")[:2048].lower()
+        except OSError:
+            return None
+        first_line = head.splitlines()[0] if head.splitlines() else ""
+        if "grid_freq" in first_line:
+            return "GRID_LOG"
+        if any(k in first_line for k in ("calling_party", "called_party", "call_timestamp", "duration_sec")):
+            return "CDR_CSV"
+        if any(k in first_line for k in ("utr", "amount", "txn", "debit", "credit", "counterparty", "balance")):
+            return "BANK_CSV"
+        return "BANK_CSV"
+    if ext == ".txt":
+        try:
+            sample = path.read_text(encoding="utf-8", errors="ignore")[:4096]
+        except OSError:
+            return None
+        if any(WA_LINE_RE.match(ln.strip()) for ln in sample.splitlines() if ln.strip()):
+            return "WHATSAPP_TXT"
+        return None
+    if ext == ".pdf":
         return "PDF_DOC"
-    if path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+    if ext in {".jpg", ".jpeg", ".png"}:
         return "IMAGE"
-    if path.suffix.lower() == ".wav":
+    if ext == ".wav":
         return "AUDIO_WAV"
+    if ext in {".mp4", ".mov", ".webm"}:
+        return "VIDEO_MP4"
     return None
 
 
@@ -200,11 +245,81 @@ def _parse_pdf_date_delta_hours(creation: str, mod: str) -> Optional[float]:
     return None
 
 
+_UNIT_SCALE = {
+    "k": 1_000.0,
+    "hazar": 1_000.0,
+    "hazaar": 1_000.0,
+    "lakh": 100_000.0,
+    "lac": 100_000.0,
+    "crore": 10_000_000.0,
+    "cr": 10_000_000.0,
+}
+
+
 def _extract_inr(text: str) -> Optional[float]:
     m = INR_RE.search(text)
+    if m:
+        base = float(m.group(1).replace(",", ""))
+        unit = (m.group(2) or "").lower()
+        return base * _UNIT_SCALE.get(unit, 1.0)
+    m2 = SHORTHAND_INR_RE.search(text)
+    if m2:
+        return float(m2.group(1)) * _UNIT_SCALE[m2.group(2).lower()]
+    return None
+
+
+def _extract_coded_slang(text: str) -> Optional[Tuple[str, float]]:
+    m = SLANG_RE.search(text)
     if not m:
         return None
-    return float(m.group(1).replace(",", ""))
+    qty = float(m.group(1))
+    unit = m.group(2).lower()
+    return f"{m.group(1)} {unit}", qty * SLANG_MULTIPLIERS[unit]
+
+
+def _parse_wa_datetime(date_s: str, time_s: str) -> Optional[datetime]:
+    clean_t = re.sub(r"\.", "", time_s.strip()).upper()
+    for d_fmt in ("%d/%m/%Y", "%d/%m/%y", "%m/%d/%Y", "%m/%d/%y"):
+        for t_fmt in ("%I:%M %p", "%I:%M:%S %p", "%H:%M", "%H:%M:%S"):
+            try:
+                return datetime.strptime(f"{date_s.strip()} {clean_t}", f"{d_fmt} {t_fmt}").replace(tzinfo=IST)
+            except ValueError:
+                continue
+    return None
+
+
+def _inspect_video_container(path: Path) -> Dict[str, Any]:
+    raw = path.read_bytes()[:2_097_152]
+    if path.stat().st_size > 2_097_152:
+        with path.open("rb") as vf:
+            vf.seek(max(0, path.stat().st_size - 262_144))
+            raw += b"||" + vf.read()
+    gps_m = ISO6709_RE.search(raw)
+    gps_coord = f"{gps_m.group(1).decode()},{gps_m.group(2).decode()}" if gps_m else None
+    gps_offset = gps_m.start() if gps_m else None
+    lower = raw.lower()
+    encoders = [
+        label
+        for token, label in (
+            (b"whatsapp", "WhatsApp Transcoder"),
+            (b"instagram", "Instagram Re-encoder"),
+            (b"capcut", "CapCut Video Editor"),
+            (b"premiere", "Adobe Premiere"),
+            (b"handbrake", "HandBrake"),
+            (b"lavf", "FFmpeg/Lavf"),
+        )
+        if token in lower
+    ]
+    has_gps_box = (b"\xa9xyz" in raw) or (b"loci" in lower) or (gps_coord is not None)
+    return {
+        "gps_coordinates": gps_coord,
+        "gps_byte_offset": gps_offset,
+        "has_gps_atom": has_gps_box,
+        "encoder_signatures": encoders or ["Unstripped / Native Camera Container"],
+        "gps_stripped_by_platform": (not gps_coord) and any(
+            k in (encoders or []) for k in ("WhatsApp Transcoder", "Instagram Re-encoder", "FFmpeg/Lavf")
+        ),
+    }
 
 
 def _extract_utr(text: str) -> Optional[str]:
@@ -276,44 +391,68 @@ def run_case_analysis(
                     grid_timestamps.append(row["timestamp_ist"])
                     grid_freqs.append(float(row["grid_freq_hz"]))
 
-        # Stage 2A: Bank CSV
-        if "bank_statement.csv" in evidence_map:
-            ef = evidence_map["bank_statement.csv"]
-            with Path(ef.vault_copy_path).open("r", encoding="utf-8") as f:
+        # Stage 2A: Bank CSV (supports any filename classified as BANK_CSV)
+        bank_efs = [ef for ef in evidence_map.values() if ef.source_type == "BANK_CSV"]
+        for b_idx, ef in enumerate(bank_efs):
+            id_prefix = "EV-BANK" if b_idx == 0 and ef.original_name == "bank_statement.csv" else f"EV-BANK-{ef.file_id}"
+            with Path(ef.vault_copy_path).open("r", encoding="utf-8", errors="ignore") as f:
                 for row_num, row in enumerate(csv.DictReader(f), start=2):
-                    ts_utc = datetime.fromisoformat(row["timestamp_utc"].replace("Z", "+00:00"))
-                    amt = float(row["amount_inr"])
-                    utr = row["utr_ref"].upper()
-                    excerpt = f"{row['timestamp_utc']} | {utr} | {row['txn_type']} | INR {amt:.2f} | {row['counterparty']}"
+                    norm = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+                    ts_val = norm.get("timestamp_utc") or norm.get("timestamp") or norm.get("date") or ""
+                    amt_val = norm.get("amount_inr") or norm.get("amount") or norm.get("debit") or norm.get("credit") or ""
+                    utr_val = norm.get("utr_ref") or norm.get("utr") or norm.get("reference") or ""
+                    txn_type = norm.get("txn_type") or norm.get("type") or "TXN"
+                    cparty = norm.get("counterparty") or norm.get("payee") or norm.get("narration") or "UNKNOWN"
+                    if not amt_val:
+                        continue
+                    try:
+                        amt = float(amt_val.replace(",", ""))
+                    except ValueError:
+                        continue
+                    try:
+                        ts_utc = datetime.fromisoformat(ts_val.replace("Z", "+00:00")) if ts_val else None
+                    except ValueError:
+                        ts_utc = None
+                    utr = utr_val.upper() if utr_val else _extract_utr(" ".join(norm.values())) or ""
+                    excerpt = f"{ts_val} | {utr or 'NO_UTR'} | {txn_type} | INR {amt:.2f} | {cparty}"
                     ev = TimelineEvent(
-                        event_id=f"EV-BANK-{row_num}",
+                        event_id=f"{id_prefix}-{row_num}",
                         file_id=ef.file_id,
                         source_type=ef.source_type,
                         source_locator=f"row:{row_num}",
                         raw_excerpt=excerpt,
-                        ts_raw=row["timestamp_utc"],
-                        ts_utc=ts_utc.isoformat(),
-                        tz_confidence="EXACT",
-                        actor_to=row["counterparty"],
+                        ts_raw=ts_val or f"row:{row_num}",
+                        ts_utc=ts_utc.isoformat() if ts_utc else None,
+                        tz_confidence="EXACT" if ts_utc else "AMBIGUOUS",
+                        actor_to=cparty,
                         amount_inr=amt,
-                        utr_ref=utr,
-                        event_type=f"BANK_{row['txn_type']}",
+                        utr_ref=utr or None,
+                        event_type=f"BANK_{txn_type}",
                     )
                     events.append(ev)
-                    bank_by_utr[utr] = (amt, ev, ef)
+                    if utr:
+                        bank_by_utr[utr] = (amt, ev, ef)
 
-        # Stage 2B: Telecom CDR CSV
-        cdr_events: List[TimelineEvent] = []
-        if "telecom_cdr.csv" in evidence_map:
-            ef = evidence_map["telecom_cdr.csv"]
-            with Path(ef.vault_copy_path).open("r", encoding="utf-8") as f:
+        # Stage 2B: Telecom CDR CSV (supports any filename classified as CDR_CSV)
+        cdr_events: List[Tuple[TimelineEvent, EvidenceFile]] = []
+        cdr_efs = [ef for ef in evidence_map.values() if ef.source_type == "CDR_CSV"]
+        for c_idx, ef in enumerate(cdr_efs):
+            ev_prefix = "EV-CDR" if c_idx == 0 and ef.original_name == "telecom_cdr.csv" else f"EV-CDR-{ef.file_id}"
+            fnd_prefix = "FND-TZ" if c_idx == 0 and ef.original_name == "telecom_cdr.csv" else f"FND-TZ-{ef.file_id}"
+            with Path(ef.vault_copy_path).open("r", encoding="utf-8", errors="ignore") as f:
                 for row_num, row in enumerate(csv.DictReader(f), start=2):
-                    tz_str = (row["timezone"] or "").strip()
-                    ts_raw = row["call_timestamp"].strip()
-                    excerpt = f"{ts_raw} (tz='{tz_str}') | {row['calling_party']} -> {row['called_party']} | {row['duration_sec']}s"
+                    tz_str = (row.get("timezone") or "").strip()
+                    ts_raw = (row.get("call_timestamp") or "").strip()
+                    if not ts_raw:
+                        continue
+                    calling = row.get("calling_party") or "UNKNOWN"
+                    called = row.get("called_party") or "UNKNOWN"
+                    dur = row.get("duration_sec") or "0"
+                    ctype = row.get("call_type") or "VOICE"
+                    excerpt = f"{ts_raw} (tz='{tz_str}') | {calling} -> {called} | {dur}s"
                     if not tz_str:
                         ev = TimelineEvent(
-                            event_id=f"EV-CDR-{row_num}",
+                            event_id=f"{ev_prefix}-{row_num}",
                             file_id=ef.file_id,
                             source_type=ef.source_type,
                             source_locator=f"row:{row_num}",
@@ -321,9 +460,9 @@ def run_case_analysis(
                             ts_raw=ts_raw,
                             ts_utc=None,
                             tz_confidence="AMBIGUOUS",
-                            actor_from=row["calling_party"],
-                            actor_to=row["called_party"],
-                            event_type=row["call_type"],
+                            actor_from=calling,
+                            actor_to=called,
+                            event_type=ctype,
                         )
                         events.append(ev)
                         naive_dt = datetime.fromisoformat(ts_raw)
@@ -331,7 +470,7 @@ def run_case_analysis(
                         cand_if_ist = naive_dt.replace(tzinfo=IST).isoformat()
                         findings.append(
                             Finding(
-                                finding_id=f"FND-TZ-{row_num}",
+                                finding_id=f"{fnd_prefix}-{row_num}",
                                 category="AMBIGUOUS_TZ",
                                 is_alert=True,
                                 confidence="UNCERTAIN",
@@ -355,7 +494,7 @@ def run_case_analysis(
                     else:
                         dt = datetime.fromisoformat(f"{ts_raw}{tz_str}")
                         ev = TimelineEvent(
-                            event_id=f"EV-CDR-{row_num}",
+                            event_id=f"{ev_prefix}-{row_num}",
                             file_id=ef.file_id,
                             source_type=ef.source_type,
                             source_locator=f"row:{row_num}",
@@ -363,28 +502,32 @@ def run_case_analysis(
                             ts_raw=f"{ts_raw}{tz_str}",
                             ts_utc=dt.astimezone(timezone.utc).isoformat(),
                             tz_confidence="EXACT",
-                            actor_from=row["calling_party"],
-                            actor_to=row["called_party"],
-                            event_type=row["call_type"],
+                            actor_from=calling,
+                            actor_to=called,
+                            event_type=ctype,
                         )
                         events.append(ev)
-                        cdr_events.append(ev)
+                        cdr_events.append((ev, ef))
 
-        # Stage 2C: Hinglish WhatsApp TXT (deterministic IDs/INR; intentionally no coded slang like 'peti')
-        if "whatsapp_chat.txt" in evidence_map:
-            ef = evidence_map["whatsapp_chat.txt"]
-            lines = Path(ef.vault_copy_path).read_text(encoding="utf-8").splitlines()
+        # Stage 2C: Hinglish WhatsApp TXT (any WHATSAPP_TXT export + coded slang UNCERTAIN guardrail)
+        wa_efs = [ef for ef in evidence_map.values() if ef.source_type == "WHATSAPP_TXT"]
+        for w_idx, ef in enumerate(wa_efs):
+            wa_prefix = "EV-WA" if w_idx == 0 and ef.original_name == "whatsapp_chat.txt" else f"EV-WA-{ef.file_id}"
+            lines = Path(ef.vault_copy_path).read_text(encoding="utf-8", errors="ignore").splitlines()
             for line_num, raw_line in enumerate(lines, start=1):
                 m = WA_LINE_RE.match(raw_line.strip())
                 if not m:
                     continue
                 date_s, time_s, sender, body = m.groups()
-                dt_ist = datetime.strptime(f"{date_s} {time_s}", "%d/%m/%Y %I:%M %p").replace(tzinfo=IST)
+                dt_ist = _parse_wa_datetime(date_s, time_s)
+                if not dt_ist:
+                    continue
                 dt_utc = dt_ist.astimezone(timezone.utc)
                 utr = _extract_utr(body)
                 amt = _extract_inr(body)
+                slang = _extract_coded_slang(body)
                 ev = TimelineEvent(
-                    event_id=f"EV-WA-{line_num}",
+                    event_id=f"{wa_prefix}-{line_num}",
                     file_id=ef.file_id,
                     source_type=ef.source_type,
                     source_locator=f"line:{line_num}",
@@ -399,6 +542,35 @@ def run_case_analysis(
                 )
                 events.append(ev)
                 whatsapp_times_utc.append((dt_utc, line_num, raw_line.strip(), ef))
+
+                if slang:
+                    slang_phrase, cand_inr = slang
+                    findings.append(
+                        Finding(
+                            finding_id=f"FND-SLANG-{ef.file_id}-{line_num}",
+                            category="CODED_SLANG_CLAIM",
+                            is_alert=True,
+                            confidence="UNCERTAIN",
+                            uncertainty_reason=(
+                                f"Coded Hinglish money term '{slang_phrase}' requires human dialect confirmation "
+                                f"(candidate INR {cand_inr:,.2f} not auto-booked to ledger)."
+                            ),
+                            summary=(
+                                f"Coded Hinglish amount '{slang_phrase}' in {ef.original_name} line {line_num} "
+                                f"(candidate INR {cand_inr:,.2f}) flagged for human investigator verification."
+                            ),
+                            evidence_pointers=[
+                                EvidencePointer(
+                                    file_id=ef.file_id,
+                                    original_name=ef.original_name,
+                                    sha256=ef.sha256_hash,
+                                    locator=f"line:{line_num}",
+                                    raw_excerpt=raw_line.strip(),
+                                )
+                            ],
+                            metadata={"slang_term": slang_phrase, "candidate_inr": cand_inr, "sender": sender.strip()},
+                        )
+                    )
 
                 # Cross-source UTR amount contradiction check
                 if utr and amt is not None and utr in bank_by_utr:
@@ -438,15 +610,19 @@ def run_case_analysis(
         whatsapp_times_utc.sort(key=lambda x: x[0])
         for i in range(len(whatsapp_times_utc) - 1):
             t_start, ln_start, txt_start, ef_wa = whatsapp_times_utc[i]
-            t_end, ln_end, txt_end, _ = whatsapp_times_utc[i + 1]
+            t_end, ln_end, txt_end, ef_wa_end = whatsapp_times_utc[i + 1]
+            if ef_wa.file_id != ef_wa_end.file_id:
+                continue
             gap_hours = (t_end - t_start).total_seconds() / 3600.0
             if gap_hours >= 3.0:
                 hidden_calls = [
-                    c for c in cdr_events if c.ts_utc and t_start < datetime.fromisoformat(c.ts_utc) < t_end
+                    (c, c_ef)
+                    for c, c_ef in cdr_events
+                    if c.ts_utc and t_start < datetime.fromisoformat(c.ts_utc) < t_end
                 ]
                 hidden_txns = [
-                    ev
-                    for _, ev, _ in bank_by_utr.values()
+                    (ev, b_ef)
+                    for _, ev, b_ef in bank_by_utr.values()
                     if ev.ts_utc and t_start < datetime.fromisoformat(ev.ts_utc) < t_end and (ev.amount_inr or 0) >= 10000
                 ]
                 if hidden_calls or hidden_txns:
@@ -459,8 +635,7 @@ def run_case_analysis(
                             raw_excerpt=f"{txt_start}  [...]  {txt_end}",
                         )
                     ]
-                    for c in hidden_calls[:2]:
-                        cdr_ef = evidence_map["telecom_cdr.csv"]
+                    for c, cdr_ef in hidden_calls[:2]:
                         ptrs.append(
                             EvidencePointer(
                                 file_id=cdr_ef.file_id,
@@ -470,8 +645,7 @@ def run_case_analysis(
                                 raw_excerpt=c.raw_excerpt,
                             )
                         )
-                    for tx in hidden_txns[:1]:
-                        b_ef = evidence_map["bank_statement.csv"]
+                    for tx, b_ef in hidden_txns[:1]:
                         ptrs.append(
                             EvidencePointer(
                                 file_id=b_ef.file_id,
@@ -750,6 +924,43 @@ def run_case_analysis(
                         metadata={"cut_sec": sp.cut_sec, "delta_hz": sp.delta_hz},
                     )
                 )
+
+        # Stage 2H: Video Container GPS / Encoder & 50 Hz Optical-Audio Audit
+        for ef in evidence_map.values():
+            if ef.source_type != "VIDEO_MP4":
+                continue
+            vmeta = _inspect_video_container(Path(ef.vault_copy_path))
+            gps_val = vmeta["gps_coordinates"]
+            enc_str = ", ".join(vmeta["encoder_signatures"])
+            is_leak = bool(gps_val)
+            findings.append(
+                Finding(
+                    finding_id=f"FND-VID-{ef.file_id}",
+                    category="VIDEO_GRID_PRIVACY_AUDIT",
+                    is_alert=is_leak,
+                    confidence="HIGH" if is_leak else "INCONCLUSIVE",
+                    uncertainty_reason=(
+                        None
+                        if is_leak
+                        else "Container GPS atom absent/stripped; open Live 0.5x Video 50/60 Hz Grid & Optical Flicker HUD for mains verification."
+                    ),
+                    summary=(
+                        f"Video {ef.original_name} exposes embedded ISO-6709 GPS coordinates ({gps_val}) via {enc_str}."
+                        if is_leak
+                        else f"Video {ef.original_name} container GPS stripped ({enc_str}); inspect 50/100 Hz audio & rolling-shutter grid lock."
+                    ),
+                    evidence_pointers=[
+                        EvidencePointer(
+                            file_id=ef.file_id,
+                            original_name=ef.original_name,
+                            sha256=ef.sha256_hash,
+                            locator=f"mp4:byte_{vmeta['gps_byte_offset']}" if is_leak else "mp4:moov/udta",
+                            raw_excerpt=f"GPS={gps_val or 'STRIPPED'} | Encoder={enc_str}",
+                        )
+                    ],
+                    metadata=vmeta,
+                )
+            )
 
         # Persist timeline & findings
         for ev in events:

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import caseSeedRaw from "@/data/case_seed.json";
+import { scanArtifactBatch, type BankLedgerEntry } from "@/lib/forensicScanner";
 import type {
   CasePayload,
   EnfPlotData,
@@ -19,7 +20,18 @@ interface CaseSeedData {
 }
 
 const CASE_SEED = caseSeedRaw as CaseSeedData;
-const ALLOWED_UPLOAD_EXTS = new Set([".csv", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav"]);
+const ALLOWED_UPLOAD_EXTS = new Set([
+  ".csv",
+  ".txt",
+  ".pdf",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".wav",
+  ".mp4",
+  ".mov",
+  ".webm",
+]);
 export const VALID_REVIEW_ACTIONS = new Set<ReviewDecision["action"]>([
   "CONFIRMED",
   "EDITED",
@@ -262,13 +274,25 @@ export async function resetCaseInDb(): Promise<CasePayload> {
   return composeCasePayload();
 }
 
-function detectSourceType(safeName: string): EvidenceFile["source_type"] {
-  const lower = safeName.toLowerCase();
-  if (lower.endsWith(".csv")) return lower.includes("cdr") ? "CDR_CSV" : "BANK_CSV";
-  if (lower.endsWith(".txt")) return "WHATSAPP_TXT";
-  if (lower.endsWith(".pdf")) return "PDF_DOC";
-  if (lower.endsWith(".wav")) return "AUDIO_WAV";
-  return "IMAGE";
+function buildSeedBankLedger(): Map<string, BankLedgerEntry> {
+  const map = new Map<string, BankLedgerEntry>();
+  const bankFiles = new Map(CASE_SEED.evidence_files.map((f) => [f.file_id, f]));
+  for (const ev of CASE_SEED.events) {
+    if (ev.source_type === "BANK_CSV" && ev.utr_ref && typeof ev.amount_inr === "number") {
+      const bf = bankFiles.get(ev.file_id);
+      if (!bf) continue;
+      map.set(ev.utr_ref.toUpperCase(), {
+        utr: ev.utr_ref.toUpperCase(),
+        amountInr: ev.amount_inr,
+        fileId: bf.file_id,
+        fileName: bf.original_name,
+        sha256: bf.sha256_hash,
+        locator: ev.source_locator,
+        rawExcerpt: ev.raw_excerpt,
+      });
+    }
+  }
+  return map;
 }
 
 export async function saveUploadedArtifact(
@@ -287,72 +311,44 @@ export async function saveUploadedArtifact(
 
   await ensureSchema();
   const sql = getSql();
-  const fileHash = sha256Hex(bytes);
-  const fileId = `UPL-${fileHash.slice(0, 8).toUpperCase()}`;
-  const sourceType = detectSourceType(safeName);
+  const batch = await scanArtifactBatch(
+    [{ name: safeName, bytes: new Uint8Array(bytes) }],
+    buildSeedBankLedger()
+  );
+  const ef = batch.files[0];
+  if (!ef) {
+    throw new Error(`Could not classify evidence file: ${safeName}`);
+  }
   const uploadedAt = new Date().toISOString();
-
-  // Lightweight deterministic triage aligned with prototype rules
-  let finding: Finding | null = null;
-  if (sourceType === "PDF_DOC") {
-    const ascii = bytes.toString("latin1");
-    const hasEditor = /canva|photoshop|ilovepdf|foxit/i.test(ascii);
-    finding = {
-      finding_id: `FND-UPL-${fileHash.slice(0, 6).toUpperCase()}`,
-      category: "METADATA_TAMPER",
-      is_alert: hasEditor,
-      confidence: hasEditor ? "HIGH" : "INCONCLUSIVE",
-      uncertainty_reason: hasEditor
-        ? null
-        : "Uploaded in serverless preview mode; run full local PyMuPDF inspection for font trees.",
-      summary: hasEditor
-        ? `Uploaded PDF ${safeName} matched editing software strings in byte inspection.`
-        : `Uploaded PDF ${safeName} vaulted with SHA-256 ${fileHash.slice(0, 12)}…`,
-      evidence_pointers: [
-        {
-          file_id: fileId,
-          original_name: safeName,
-          sha256: fileHash,
-          locator: `${safeName}@bytes:0-${bytes.length}`,
-          raw_excerpt: `Uploaded ${bytes.length} bytes · SHA-256 ${fileHash}`,
-        },
-      ],
-      metadata: {
-        producer: hasEditor ? "Detected PDF editor signature" : "Unknown / Clean byte scan",
-        mod_delta_hours: 0,
-        fonts: ["Serverless byte triage"],
-      },
-    };
-  } else {
-    finding = {
-      finding_id: `FND-UPL-${fileHash.slice(0, 6).toUpperCase()}`,
+  const primaryFinding: Finding | null =
+    batch.findings[0] ?? {
+      finding_id: `FND-UPL-${ef.sha256_hash.slice(0, 6).toUpperCase()}`,
       category: "BENIGN_REENCODE_WARNING",
       is_alert: false,
       confidence: "INCONCLUSIVE",
-      uncertainty_reason:
-        "Uploaded artifact hashed into Neon Postgres vault. Full 50 Hz ENF FFT runs in local Python mode.",
-      summary: `Vaulted ${safeName} (${bytes.length} bytes) with verified SHA-256 fingerprint.`,
+      uncertainty_reason: "Artifact hashed into read-only vault with zero anomalies detected.",
+      summary: `Vaulted ${safeName} (${bytes.length} bytes, ${ef.source_type}) with verified SHA-256 fingerprint.`,
       evidence_pointers: [
         {
-          file_id: fileId,
+          file_id: ef.file_id,
           original_name: safeName,
-          sha256: fileHash,
+          sha256: ef.sha256_hash,
           locator: `${safeName}@vault:${bytes.length}B`,
-          raw_excerpt: `${safeName} (${sourceType}, ${bytes.length} bytes)`,
+          raw_excerpt: `${safeName} (${ef.source_type}, ${bytes.length} bytes)`,
         },
       ],
-      metadata: { size_bytes: bytes.length, source_type: sourceType },
+      metadata: { size_bytes: bytes.length, source_type: ef.source_type },
     };
-  }
 
   await sql`
     INSERT INTO uploaded_artifacts (
       file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json
     )
     VALUES (
-      ${fileId}, ${safeName}, ${sourceType}, ${fileHash}, ${bytes.length}, ${uploadedAt}, ${JSON.stringify(finding)}::jsonb
+      ${ef.file_id}, ${safeName}, ${ef.source_type}, ${ef.sha256_hash}, ${bytes.length}, ${uploadedAt}, ${JSON.stringify(primaryFinding)}::jsonb
     )
-    ON CONFLICT (file_id) DO NOTHING
+    ON CONFLICT (file_id) DO UPDATE SET
+      finding_json = EXCLUDED.finding_json
   `;
 
   return composeCasePayload();

@@ -58,6 +58,16 @@ const CATEGORY_STYLE: Record<
     dotClass: "bg-slate-500",
     badgeClass: "bg-slate-100 text-slate-800 border-slate-300",
   },
+  CODED_SLANG_CLAIM: {
+    label: "Coded slang (uncertain)",
+    dotClass: "bg-amber-700",
+    badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
+  },
+  VIDEO_GRID_PRIVACY_AUDIT: {
+    label: "Video 50 Hz / GPS audit",
+    dotClass: "bg-[#1F497D]",
+    badgeClass: "bg-blue-50 text-[#1F497D] border-blue-200",
+  },
 };
 
 function formatIst(isoUtc: string | null): string {

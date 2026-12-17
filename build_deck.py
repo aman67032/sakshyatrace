@@ -25,6 +25,9 @@ OUT_PDF = ROOT / "Surakshit_Bharat_SakshyaTrace_Proposal.pdf"
 REPORT_PATH = ROOT / "prototype" / "results" / "benchmark_report.json"
 ASSETS_DIR = ROOT / "prototype" / "assets"
 
+LIVE_SITE_URL = "https://sakshyatrace.vercel.app"
+DEMO_VIDEO_URL = "https://drive.google.com/file/d/1j4mNQrOz_Jn9kHRh4fOXD7Bw8ZQzO5Xs/view?usp=sharing"
+
 NAVY = RGBColor(0x1F, 0x49, 0x7D)
 INK = RGBColor(0x0F, 0x17, 0x2A)
 SLATE = RGBColor(0x33, 0x41, 0x55)
@@ -162,6 +165,75 @@ def _remove_prompt_textbox(slide, target_name: str = "TextBox 8") -> None:
             _remove_shape(shp)
 
 
+def _add_links_bar(
+    slide,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    font_pt: float = 11.0,
+    compact: bool = False,
+) -> None:
+    bar = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h)
+    )
+    bar.adjustments[0] = 0.08
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = SOFT_BLUE
+    bar.line.color.rgb = NAVY
+    bar.line.width = Pt(0.9)
+    _strip_shadow(bar)
+
+    tf = bar.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.margin_left = Inches(0.12)
+    tf.margin_right = Inches(0.12)
+    tf.margin_top = Inches(0.03)
+    tf.margin_bottom = Inches(0.03)
+
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+
+    r_l1 = p.add_run()
+    r_l1.text = "Live Web App: " if compact else "Live Deployed Prototype: "
+    r_l1.font.name = FONT_BODY
+    r_l1.font.size = Pt(font_pt)
+    r_l1.font.bold = True
+    r_l1.font.color.rgb = INK
+
+    r_u1 = p.add_run()
+    r_u1.text = LIVE_SITE_URL
+    r_u1.hyperlink.address = LIVE_SITE_URL
+    r_u1.font.name = FONT_BODY
+    r_u1.font.size = Pt(font_pt)
+    r_u1.font.bold = True
+    r_u1.font.underline = True
+    r_u1.font.color.rgb = NAVY
+
+    r_sep = p.add_run()
+    r_sep.text = "   |   "
+    r_sep.font.name = FONT_BODY
+    r_sep.font.size = Pt(font_pt)
+    r_sep.font.color.rgb = MUTED
+
+    r_l2 = p.add_run()
+    r_l2.text = "61s Demo Video: " if compact else "61s 3D Walkthrough Video: "
+    r_l2.font.name = FONT_BODY
+    r_l2.font.size = Pt(font_pt)
+    r_l2.font.bold = True
+    r_l2.font.color.rgb = INK
+
+    r_u2 = p.add_run()
+    r_u2.text = "Watch on Google Drive" if compact else "Watch on Google Drive (1080p 3D)"
+    r_u2.hyperlink.address = DEMO_VIDEO_URL
+    r_u2.font.name = FONT_BODY
+    r_u2.font.size = Pt(font_pt)
+    r_u2.font.bold = True
+    r_u2.font.underline = True
+    r_u2.font.color.rgb = TEAL
+
+
 def build_presentation() -> Path:
     report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
     prs = Presentation(str(TEMPLATE_PPTX))
@@ -180,7 +252,7 @@ def build_presentation() -> Path:
         ("Team Leader Name", "[Enter Team Leader Full Name]"),
         ("Other Team Member Names (5–6 total, incl. ≥ 1 woman)", "[Member 2, Member 3, Member 4, Member 5, Member 6]"),
     ]
-    t2_shape = s2.shapes.add_table(len(team_rows), 2, Inches(0.55), Inches(1.48), Inches(12.23), Inches(4.45))
+    t2_shape = s2.shapes.add_table(len(team_rows), 2, Inches(0.55), Inches(1.48), Inches(12.23), Inches(3.84))
     t2 = t2_shape.table
     t2.columns[0].width = Inches(4.85)
     t2.columns[1].width = Inches(7.38)
@@ -209,6 +281,8 @@ def build_presentation() -> Path:
                 run.font.size = Pt(13.0)
                 run.font.bold = (c_idx == 0)
                 run.font.color.rgb = INK if c_idx == 0 else SLATE
+
+    _add_links_bar(s2, x=0.55, y=5.46, w=12.23, h=0.54, font_pt=11.5)
 
     banner2 = s2.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.55), Inches(6.14), Inches(12.23), Inches(0.52))
     banner2.adjustments[0] = 0.08
@@ -346,22 +420,23 @@ def build_presentation() -> Path:
         x=0.45,
         y=1.38,
         w=4.55,
-        h=2.82,
+        h=2.28,
         title="36-hour finale live demo",
         bullets=[
             ("Single-laptop offline run", "Ingest the 8-file bundle into the SHA-256 vault, build the aligned IST timeline, surface 6 alerts and 2 controls, and export the signed JSON dossier."),
-            ("Current readiness", "FastAPI backend, Next.js 3-pane workbench, real ENF-WHU pipeline, and pytest suite already run offline in 410 ms."),
+            ("Current readiness", "Deployed live on Vercel + Neon Postgres, and offline FastAPI + ENF-WHU + pytest suite (10/10 passing) run in 410 ms."),
         ],
         title_color=NAVY,
         title_pt=13.0,
-        body_pt=10.7,
+        body_pt=10.3,
     )
+    _add_links_bar(s5, x=0.45, y=3.76, w=4.55, h=0.52, font_pt=9.3, compact=True)
     _add_card(
         s5,
         x=0.45,
-        y=4.34,
+        y=4.40,
         w=4.55,
-        h=2.42,
+        h=2.36,
         title="5–6 member finale work split",
         bullets=[
             ("Backend & ENF DSP (2)", "Audio harmonic tracking, multi-source parser adapters, and audit export."),
@@ -370,7 +445,7 @@ def build_presentation() -> Path:
         ],
         title_color=TEAL,
         title_pt=13.0,
-        body_pt=10.7,
+        body_pt=10.5,
     )
 
     rows_data = [
@@ -481,7 +556,7 @@ def build_presentation() -> Path:
         x=0.45,
         y=1.38,
         w=6.05,
-        h=4.52,
+        h=4.08,
         title="Legal, forensic, and ENF standards",
         bullets=[
             ("Bharatiya Sakshya Adhiniyam (BSA), 2023 (Sec. 63)", "Electronic record hash integrity and verifiable chain-of-custody documentation."),
@@ -492,30 +567,32 @@ def build_presentation() -> Path:
         ],
         title_color=NAVY,
         fill_color=BG_SUBTLE,
-        title_pt=13.0,
-        body_pt=10.7,
+        title_pt=12.5,
+        body_pt=10.2,
     )
     _add_card(
         s7,
         x=6.72,
         y=1.38,
         w=6.16,
-        h=4.52,
+        h=4.08,
         title="Public datasets, models, and libraries used",
         bullets=[
             ("Real audio & grid dataset (MIT)", "ghua-ac/ENF-WHU-Dataset (Hua et al., IEEE TIFS 2021): real 8 kHz H1/003.wav, 400 Hz mains H1_ref/003_ref.wav, and H0/01.wav."),
             ("Local multilingual NLP", "paraphrase-multilingual-MiniLM-L12-v2 (Reimers & Gurevych) for Hinglish semantic linking; deterministic Indian regex."),
-            ("Backend & signal DSP", "Python 3.11, FastAPI, Pydantic v2, SQLite, DuckDB, NumPy, SciPy (multi-harmonic STFT), pytest (9/9 passing)."),
+            ("Backend & signal DSP", "Python 3.11, FastAPI, Pydantic v2, SQLite, NumPy, SciPy (multi-harmonic STFT), pytest (10/10 passing)."),
             ("Document & image checks", "PyMuPDF (fitz) PDF metadata/font inspection, ReportLab, Pillow EXIF and WhatsApp re-encode heuristics."),
-            ("Frontend & synthetic records", "Next.js 15, React, Tailwind CSS live 3-pane workbench; zero-PII generator (generate_synthetic_case.py)."),
+            ("Cloud & frontend stack", "Next.js 15, React, Tailwind CSS, Three.js, StageShow, Neon Postgres serverless audit chain; zero-PII Case-SYN-001."),
         ],
         title_color=TEAL,
         fill_color=BG_SUBTLE,
-        title_pt=13.0,
-        body_pt=10.5,
+        title_pt=12.5,
+        body_pt=10.0,
     )
 
-    disc = s7.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.45), Inches(6.05), Inches(12.43), Inches(0.72))
+    _add_links_bar(s7, x=0.45, y=5.56, w=12.43, h=0.42, font_pt=11.0)
+
+    disc = s7.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.45), Inches(6.08), Inches(12.43), Inches(0.68))
     disc.adjustments[0] = 0.06
     disc.fill.solid()
     disc.fill.fore_color.rgb = SOFT_BLUE
@@ -536,7 +613,7 @@ def build_presentation() -> Path:
     rd2 = pd.add_run()
     rd2.text = (
         "Audio and grid tests use real public data (ENF-WHU-Dataset, MIT). Bank, CDR, and chat files are zero-PII synthetic sample data (Case-SYN-001). "
-        "Slide 3 shows a UI mock-up; Slide 6 reports measured offline test results (benchmark.py, 9/9 pytest passing across engine and API)."
+        "Slide 3 shows a UI mock-up; Slide 6 reports measured offline test results (benchmark.py, 10/10 pytest passing across engine and API)."
     )
     rd2.font.name = FONT_BODY
     rd2.font.size = Pt(10.5)

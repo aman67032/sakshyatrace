@@ -195,13 +195,21 @@ export default function HomePage() {
             </a>
           </nav>
 
-          <Link
-            href="/workbench"
-            className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#1F497D] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16375F]"
-          >
-            Open workbench
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/verify"
+              className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              Citizen 1930 Check
+            </Link>
+            <Link
+              href="/workbench"
+              className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#1F497D] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16375F]"
+            >
+              Police Workbench
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -280,8 +288,15 @@ export default function HomePage() {
                     href="/workbench"
                     className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#1F497D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16375F]"
                   >
-                    Open Investigator Workbench
+                    Police / FSL Workbench
                     <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/verify"
+                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-emerald-700/40 bg-emerald-50/70 px-4 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-100/70"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                    Citizen 1930 Scam &amp; Video Check
                   </Link>
                   <a
                     href="#live-demo"

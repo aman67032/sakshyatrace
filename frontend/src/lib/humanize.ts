@@ -106,6 +106,32 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
         nextStepHint: "Mark as inconclusive and rely on other corroborating records.",
       };
     }
+    case "CODED_SLANG_CLAIM": {
+      const slang = String(m.slang_term ?? "coded slang");
+      const cand = formatInr(m.candidate_inr);
+      return {
+        title: `Coded money term "${slang}" (~${cand}) needs human check`,
+        subtitle: "Dialect/slang amount was flagged as uncertain rather than auto-booked to the ledger.",
+        priority: "attention",
+        badgeLabel: "Coded slang (uncertain)",
+        nextStepHint: "Read the surrounding Hinglish chat lines and confirm or dismiss the dialect meaning.",
+      };
+    }
+    case "VIDEO_GRID_PRIVACY_AUDIT": {
+      const gps = m.gps_coordinates ? String(m.gps_coordinates) : null;
+      const gridZone = m.grid_zone ? String(m.grid_zone) : null;
+      return {
+        title: gps
+          ? `Video container leaks embedded GPS (${gps})`
+          : `Video GPS stripped${gridZone ? ` · ${gridZone}` : " — open 0.5x 50 Hz Video HUD"}`,
+        subtitle: gps
+          ? "Raw ISO-6709 location tag found inside MP4 container bytes."
+          : "Container location tag was stripped by encoder; check 50/60 Hz mains hum & optical scanlines.",
+        priority: gps ? "critical" : "attention",
+        badgeLabel: gps ? "Video GPS leak" : "Video 50 Hz audit",
+        nextStepHint: "Run the 0.5x Slow-Mo Video HUD to inspect grid lock, optical flicker, and cut windows.",
+      };
+    }
   }
 }
 
@@ -123,6 +149,8 @@ export function humanizeFileType(sourceType: EvidenceFile["source_type"]): strin
       return "Image / screenshot";
     case "AUDIO_WAV":
       return "Audio recording";
+    case "VIDEO_MP4":
+      return "Video recording (MP4/MOV/WebM)";
     case "GRID_LOG":
       return "Power-grid frequency log";
   }

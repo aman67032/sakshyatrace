@@ -28,7 +28,7 @@ from engine import record_review_decision, run_case_analysis, verify_audit_chain
 from generate_synthetic_case import generate_case
 
 CASE_ID = "CASE-SYN-001"
-ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav"}
+ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav", ".mp4", ".mov", ".webm"}
 
 
 def _paths() -> Dict[str, Path]:

@@ -6,15 +6,15 @@
   "real_negative_h0": "H0/01.wav",
   "files_ingested": 8,
   "events_extracted": 37,
-  "findings_count": 8,
-  "alerts_count": 6,
+  "findings_count": 9,
+  "alerts_count": 7,
   "controls_handled_count": 2,
   "source_linkage_coverage_pct": 100.0,
-  "tp": 6,
+  "tp": 7,
   "fp": 0,
-  "fn": 1,
+  "fn": 0,
   "precision": 1.0,
-  "recall": 0.8571,
+  "recall": 1.0,
   "false_alarm_rate_pct": 0.0,
   "benign_wa_control_passed": true,
   "real_h0_control_passed": true,
@@ -25,14 +25,9 @@
   "enf_detected_splice_sec": 91.0,
   "enf_call_snr_db": 14.54,
   "enf_h0_snr_db": 4.23,
-  "documented_failure_case": {
-    "category": "SLANG_AMOUNT_CLAIM",
-    "file": "whatsapp_chat.txt",
-    "line": 13,
-    "text": "Bhai 2 peti ka intezam kar diya hai shaam tak",
-    "note": "Coded Hinglish slang ('2 peti' = INR 2,00,000) intentionally outside deterministic regex scope."
-  },
-  "runtime_ms": 410.01,
+  "documented_failure_case": null,
+  "documented_scope_boundary": "Encrypted E2EE media blobs without exported text/audio require device extraction; coded slang ('2 peti') is surfaced as UNCERTAIN requiring human confirmation.",
+  "runtime_ms": 496.84,
   "audit_chain_valid": true,
   "sample_findings": [
     {
@@ -54,6 +49,16 @@
       "locators": [
         "whatsapp_chat.txt@line:9",
         "bank_statement.csv@row:6"
+      ]
+    },
+    {
+      "finding_id": "FND-SLANG-F008-13",
+      "category": "CODED_SLANG_CLAIM",
+      "confidence": "UNCERTAIN",
+      "is_alert": true,
+      "summary": "Coded Hinglish amount '2 peti' in whatsapp_chat.txt line 13 (candidate INR 200,000.00) flagged for human investigator verification.",
+      "locators": [
+        "whatsapp_chat.txt@line:13"
       ]
     },
     {

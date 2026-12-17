@@ -49,6 +49,7 @@ def test_expected_detections_on_real_whu_enf_and_case(case_run):
         "AMBIGUOUS_TZ",
         "ENF_TIMESTAMP_RECOVERED",
         "ENF_SPLICE_DETECTED",
+        "CODED_SLANG_CLAIM",
     }
     assert expected.issubset(cats)
     assert cats == expected
@@ -82,11 +83,40 @@ def test_benign_wa_and_real_h0_controls_zero_false_positives(case_run):
             assert all("real_whu_h0_no_enf" not in p["original_name"] for p in f["evidence_pointers"])
 
 
-def test_slang_limitation_not_extracted(case_run):
+def test_slang_surfaced_as_uncertain_without_coercing_ledger_float(case_run):
     output, *_ = case_run
     wa_events = [e for e in output["events"] if e["source_type"] == "WHATSAPP_TXT"]
     slang_ev = next(e for e in wa_events if "2 peti" in e["raw_excerpt"])
     assert slang_ev["amount_inr"] is None
+
+    slang_fnd = next(f for f in output["findings"] if f["category"] == "CODED_SLANG_CLAIM")
+    assert slang_fnd["confidence"] == "UNCERTAIN"
+    assert slang_fnd["metadata"]["candidate_inr"] == 200_000.0
+    assert slang_fnd["evidence_pointers"][0]["locator"] == "line:13"
+
+
+def test_arbitrary_filenames_and_mp4_gps_ingested(tmp_path: Path):
+    in_dir = tmp_path / "custom_in"
+    in_dir.mkdir()
+    (in_dir / "sbi_export_custom.csv").write_text(
+        "timestamp_utc,utr_ref,txn_type,amount_inr,counterparty\n"
+        "2026-10-14T05:37:12Z,UTR9998887771,DEBIT,5000.00,SCAM_DESK\n",
+        encoding="utf-8",
+    )
+    (in_dir / "WhatsApp Chat with Seller.txt").write_text(
+        "14/10/2026, 11:05 am - Seller: Paid ₹50k on UTR9998887771 and 1 khoka pending\n",
+        encoding="utf-8",
+    )
+    (in_dir / "suspect_clip.mp4").write_bytes(
+        b"\x00\x00\x00\x18ftypmp42moovudta\xa9xyz+28.5449+077.3331/CapCut"
+    )
+    out = run_case_analysis("CASE-CUSTOM", in_dir, tmp_path / "v", tmp_path / "c.db")
+    cats = {f["category"] for f in out["findings"]}
+    assert "CONTRADICTION" in cats
+    assert "CODED_SLANG_CLAIM" in cats
+    assert "VIDEO_GRID_PRIVACY_AUDIT" in cats
+    vid_f = next(f for f in out["findings"] if f["category"] == "VIDEO_GRID_PRIVACY_AUDIT")
+    assert vid_f["metadata"]["gps_coordinates"] == "+28.5449,+077.3331"
 
 
 def test_zero_hallucination_validator_rejects_empty_pointers():

@@ -125,7 +125,8 @@ def run_benchmark() -> dict:
         "enf_detected_splice_sec": enf_call["splices"][0]["cut_sec"] if enf_call.get("splices") else None,
         "enf_call_snr_db": enf_call.get("snr_db_median"),
         "enf_h0_snr_db": enf_h0.get("snr_db_median"),
-        "documented_failure_case": gt["documented_limitations"][0],
+        "documented_failure_case": gt["documented_limitations"][0] if gt.get("documented_limitations") else None,
+        "documented_scope_boundary": gt.get("documented_scope_boundary"),
         "runtime_ms": runtime_ms,
         "audit_chain_valid": audit_ok,
         "sample_findings": [

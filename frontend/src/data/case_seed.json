@@ -40,7 +40,7 @@
       "file_id": "F006",
       "original_name": "receipt_forged_45k.pdf",
       "vault_copy_path": "/case_data/receipt_forged_45k.pdf",
-      "sha256_hash": "ce8ef61f2499fac1baa1dc0701a02570bb74026ef56c7188086b896fdf9ec9a3",
+      "sha256_hash": "3c228273e7dce3f1995149a495bbc2f90648d880da892d32b1bfa2327bba9d25",
       "source_type": "PDF_DOC"
     },
     {
@@ -667,6 +667,28 @@
       }
     },
     {
+      "finding_id": "FND-SLANG-F008-13",
+      "category": "CODED_SLANG_CLAIM",
+      "is_alert": true,
+      "confidence": "UNCERTAIN",
+      "uncertainty_reason": "Coded Hinglish money term '2 peti' requires human dialect confirmation (candidate INR 200,000.00 not auto-booked to ledger).",
+      "summary": "Coded Hinglish amount '2 peti' in whatsapp_chat.txt line 13 (candidate INR 200,000.00) flagged for human investigator verification.",
+      "evidence_pointers": [
+        {
+          "file_id": "F008",
+          "original_name": "whatsapp_chat.txt",
+          "sha256": "d82718af8d201cc020cd97704aa44761ce306937da0da2eece779df588ea7c8c",
+          "locator": "line:13",
+          "raw_excerpt": "14/10/2026, 05:20 pm - Suspect_Syn: Bhai 2 peti ka intezam kar diya hai shaam tak"
+        }
+      ],
+      "metadata": {
+        "slang_term": "2 peti",
+        "candidate_inr": 200000.0,
+        "sender": "Suspect_Syn"
+      }
+    },
+    {
       "finding_id": "FND-GAP-10-11",
       "category": "TIMELINE_GAP",
       "is_alert": true,
@@ -719,7 +741,7 @@
         {
           "file_id": "F006",
           "original_name": "receipt_forged_45k.pdf",
-          "sha256": "ce8ef61f2499fac1baa1dc0701a02570bb74026ef56c7188086b896fdf9ec9a3",
+          "sha256": "3c228273e7dce3f1995149a495bbc2f90648d880da892d32b1bfa2327bba9d25",
           "locator": "page:1,metadata+font_tree",
           "raw_excerpt": "Producer='Canva PDF Editor 2.4 (Synthetic Tamper)', ModDelta=79.62h, Fonts=['Courier-Bold', 'Helvetica', 'Helvetica-Bold'], Claim=UTR4288109921/INR 45000.0"
         },
