@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, CheckCircle2, Shield, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
+import { CheckCircle2, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
 import type { CasePayload, ReviewDecision } from "@/lib/types";
 import { EASE_OUT } from "@/lib/motion";
 import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry } from "@/lib/forensicScanner";
@@ -275,30 +275,22 @@ export default function WorkbenchPage() {
             <Link
               href="/"
               className="pressable inline-flex items-center gap-2 rounded-md px-1 py-0.5 text-slate-900 hover:bg-slate-100/80"
-              title="Back to SakshyaTrace Home"
+              title="Back to Home"
             >
               <ShieldCheck className="h-5 w-5 text-[#1F497D]" strokeWidth={2} />
               <span className="text-base font-bold tracking-tight">SakshyaTrace</span>
-            </Link>
-            <Link
-              href="/"
-              className="pressable inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/75 px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              Overview
-            </Link>
-            <Link
-              href="/verify"
-              className="pressable inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-            >
-              <Shield className="h-3 w-3 text-emerald-700" />
-              Citizen 1930 Check
             </Link>
             {data && (
               <span className="rounded-md border border-slate-200 bg-slate-50/80 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
                 {data.case_id}
               </span>
             )}
+            <Link
+              href="/verify"
+              className="text-xs font-semibold text-emerald-800 hover:underline"
+            >
+              Citizen Check
+            </Link>
           </div>
 
           <nav
@@ -314,10 +306,10 @@ export default function WorkbenchPage() {
             />
             {(
               [
-                ["ISSUES", `Issues${data ? ` (${data.metrics.findings_count})` : ""}`],
-                ["TIMELINE", `Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
-                ["FILES", `Evidence files${data ? ` (${data.metrics.files_count})` : ""}`],
-                ["AUDIT", `Audit report${data ? ` (${data.reviews.length})` : ""}`],
+                ["ISSUES", `1. Issues${data ? ` (${data.metrics.findings_count})` : ""}`],
+                ["TIMELINE", `2. Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
+                ["FILES", `3. Files & Upload${data ? ` (${data.metrics.files_count})` : ""}`],
+                ["AUDIT", `4. Certificate${data ? ` (${data.reviews.length})` : ""}`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -381,13 +373,6 @@ export default function WorkbenchPage() {
               </button>
             )}
 
-            <Link
-              href="/verify"
-              className="pressable inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-            >
-              <Shield className="h-3 w-3 text-emerald-700" />
-              Citizen 1930 Check
-            </Link>
             {data && (
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold ${
@@ -466,13 +451,20 @@ export default function WorkbenchPage() {
               transition={{ duration: prefersReducedMotion ? 0.01 : 0.12, ease: EASE_OUT }}
             >
               {activeTab === "ISSUES" && (
-                <IssueWorkspace
-                  findings={data.findings}
-                  files={data.evidence_files}
-                  enfPlot={data.enf_plot}
-                  reviewerId={reviewerId}
-                  onSubmitReview={handleSubmitReview}
-                />
+                <div className="flex flex-col gap-3">
+                  <div className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
+                    <strong className="text-slate-900">How to review:</strong> Pick an issue on the
+                    left → inspect the proof on the right → confirm or dismiss at the bottom, then
+                    open <strong>4. Certificate</strong>.
+                  </div>
+                  <IssueWorkspace
+                    findings={data.findings}
+                    files={data.evidence_files}
+                    enfPlot={data.enf_plot}
+                    reviewerId={reviewerId}
+                    onSubmitReview={handleSubmitReview}
+                  />
+                </div>
               )}
               {activeTab === "TIMELINE" && <FullTimelineView events={data.events} />}
               {activeTab === "FILES" && (
