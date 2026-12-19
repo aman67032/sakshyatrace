@@ -46,16 +46,55 @@ export default function CitizenVerifyPage() {
   const [result, setResult] = useState<BatchScanResult | null>(null);
   const [certOpen, setCertOpen] = useState(false);
   const [showHashes, setShowHashes] = useState(false);
+  const [showLimits, setShowLimits] = useState(false);
+  const [networkAudit, setNetworkAudit] = useState<{
+    mode: "LOCAL_DEVICE_DROP" | "SAMPLE_FETCH";
+    requestsDuringScan: number;
+    externalOriginsCount: number;
+    scanMs: number;
+  } | null>(null);
   const [packetId] = useState(
     () => `NCRP-1930-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`
   );
 
-  const runLocalScan = async (inputs: RawArtifactInput[]) => {
+  const countExternalOrigins = (): number => {
+    if (typeof window === "undefined" || typeof performance === "undefined") return 0;
+    const selfOrigin = window.location.origin;
+    const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const external = entries.filter((e) => {
+      try {
+        const u = new URL(e.name, selfOrigin);
+        return u.origin !== selfOrigin && u.protocol !== "blob:" && u.protocol !== "data:";
+      } catch {
+        return false;
+      }
+    });
+    return external.length;
+  };
+
+  const runLocalScan = async (
+    inputs: RawArtifactInput[],
+    scanSource: "LOCAL_DEVICE_DROP" | "SAMPLE_FETCH" = "LOCAL_DEVICE_DROP"
+  ) => {
     setScanning(true);
     setError(null);
+    const beforeCount =
+      typeof performance !== "undefined" ? performance.getEntriesByType("resource").length : 0;
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     try {
       const batch = await scanArtifactBatch(inputs);
+      const elapsed = Math.round(
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0
+      );
+      const afterCount =
+        typeof performance !== "undefined" ? performance.getEntriesByType("resource").length : 0;
       setResult(batch);
+      setNetworkAudit({
+        mode: scanSource,
+        requestsDuringScan: Math.max(0, afterCount - beforeCount),
+        externalOriginsCount: countExternalOrigins(),
+        scanMs: elapsed,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not scan files locally.");
     } finally {
@@ -107,7 +146,7 @@ export default function CitizenVerifyPage() {
           };
         })
       );
-      await runLocalScan(inputs);
+      await runLocalScan(inputs, "SAMPLE_FETCH");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load sample scam bundle.");
       setScanning(false);
@@ -127,7 +166,7 @@ export default function CitizenVerifyPage() {
           bytes: new Uint8Array(buf),
           objectUrl: "/sakshyatrace-demo.mp4",
         },
-      ]);
+      ], "SAMPLE_FETCH");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load sample video.");
       setScanning(false);
@@ -204,13 +243,21 @@ export default function CitizenVerifyPage() {
 
         {/* Step 1: Upload Card */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
-            <Lock className="h-3.5 w-3.5 text-emerald-700" />
-            100% Private — Files stay on your device (nothing is uploaded)
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
+              <Lock className="h-3.5 w-3.5 text-emerald-700" />
+              CSP-Enforced Browser Scan — 0 external scripts, 0 file uploads
+            </div>
+            {networkAudit && (
+              <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-700">
+                Net audit: {networkAudit.externalOriginsCount} external origins ·{" "}
+                {networkAudit.requestsDuringScan} requests during scan ({networkAudit.scanMs} ms)
+              </span>
+            )}
           </div>
 
           <h1 className="mt-3 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
-            Check if a file is fake or leaks your location
+            Triage suspicious receipts, chats, audio &amp; video privacy leaks locally
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
             Drop your payment receipt (PDF/photo), WhatsApp chat (.txt), bank statement (.csv), call
@@ -313,7 +360,7 @@ export default function CitizenVerifyPage() {
                   className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-[#1F497D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16375F]"
                 >
                   <FileCheck2 className="h-4 w-4" />
-                  Print 1930 &amp; BSA Certificate (PDF)
+                  1930 &amp; BSA Part-A Worksheet (PDF)
                 </button>
                 <button
                   type="button"
@@ -412,6 +459,52 @@ export default function CitizenVerifyPage() {
                       </code>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+
+            {/* Collapsible Forensic Limits, Legal Scope & Independent Privacy Test */}
+            <div className="rounded-xl border border-slate-200 bg-white">
+              <button
+                type="button"
+                onClick={() => setShowLimits((v) => !v)}
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <span>
+                  Forensic boundaries, BSA Sec. 63(4) legal scope &amp; how to verify 0-upload
+                  privacy
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${showLimits ? "rotate-180" : ""}`}
+                />
+              </button>
+              {showLimits && (
+                <div className="space-y-2 border-t border-slate-200 px-4 py-3 text-xs leading-relaxed text-slate-700">
+                  <p>
+                    <strong>1. Legal Validity (BSA 2023 Sec. 63(4)):</strong> Software hashing is
+                    not self-admitting. The generated PDF is a prescribed Part-A Schedule worksheet
+                    that must be completed with device particulars and signed by the device
+                    custodian (Part A) and certifying expert (Part B).
+                  </p>
+                  <p>
+                    <strong>2. Pre-Intake Origin vs. Post-Intake Integrity:</strong> SHA-256 proves
+                    a file was not altered <em>after</em> hashing here; it cannot prove an untrusted
+                    sender&apos;s file was authentic before you received it. Corroborate UTRs with
+                    official bank statements.
+                  </p>
+                  <p>
+                    <strong>3. ENF Audio/Video Limits:</strong> 50/60 Hz analysis requires indoor AC
+                    hum/lighting above 6.5 dB SNR. A detected frequency discontinuity flags a{" "}
+                    <em>candidate</em> splice, recorder pause, or VoIP packet drop — not automatic
+                    proof of tampering.
+                  </p>
+                  <p>
+                    <strong>4. Independent Zero-Upload Test:</strong> Open Browser DevTools (
+                    <code>F12 → Network</code>), switch Network throttling to{" "}
+                    <strong>Offline</strong>, and drop any file from your computer — hashing and
+                    triage execute with <code>0</code> outbound requests and strict{" "}
+                    <code>Content-Security-Policy: form-action &apos;none&apos;; connect-src &apos;self&apos;</code>.
+                  </p>
                 </div>
               )}
             </div>

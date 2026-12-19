@@ -57,11 +57,12 @@ export default function HomePage() {
         <section className="grid grid-cols-1 items-center gap-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 lg:grid-cols-[1.08fr_1fr]">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-4xl lg:leading-[1.15]">
-              Check if a payment receipt, chat, audio, or video is fake.
+              Triage digital evidence discrepancies with every alert linked to its raw source.
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              SakshyaTrace compares files side by side, catches edited receipts and cut recordings,
-              and prints a court-ready hash certificate. Choose how you want to use it:
+              SakshyaTrace cross-checks receipts, chats, bank CSVs, and 50 Hz audio/video hum,
+              separates post-intake SHA-256 integrity from origin verification, and prepares a BSA
+              2023 Sec. 63(4) Schedule worksheet. Choose your workflow:
             </p>
 
             {/* Two Clear Role Cards (Eliminates 4-button confusion) */}
@@ -129,7 +130,8 @@ export default function HomePage() {
           <div className="flex flex-col gap-2">
             <ForensicScene3D />
             <p className="text-center text-xs text-slate-500">
-              Example: real call audio cut at 1m 31s — detected from background 50 Hz power hum.
+              Example: 50 Hz mains-hum discontinuity near 1m 31s — candidate splice or pause flagged
+              for examiner corroboration.
             </p>
           </div>
         </section>
@@ -157,13 +159,13 @@ export default function HomePage() {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="text-xs font-bold text-[#1F497D]">STEP 3 · EXPORT FOR COURT / 1930</div>
+            <div className="text-xs font-bold text-[#1F497D]">STEP 3 · PREPARE BSA SEC. 63(4) DRAFT</div>
             <h2 className="mt-1 text-sm font-bold text-slate-950">
-              One-click BSA Sec. 63(4) PDF certificate
+              Prescribed Part A &amp; Part B Schedule worksheet
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-              Generates a printable Indian Evidence Act (BSA 2023) Sec. 63(4) hash certificate for
-              1930 complaints or police filing.
+              Pre-fills SHA-256 digests and device/custody fields for execution and signature by the
+              device custodian (Part A) and certifying expert (Part B).
             </p>
           </div>
         </section>

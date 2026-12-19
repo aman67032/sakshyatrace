@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import wave
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -129,10 +130,10 @@ def extract_enf_trace(
     """Extract normalized 50 Hz ENF trace by selecting the strongest harmonic (50/100/150 Hz)."""
     fs, samples = _read_wav_mono_float(Path(wav_path))
 
-    # Downsample high-rate audio (e.g., 8000 Hz -> 800 Hz) for sharp sub-0.015 Hz FFT bins
-    if fs >= 1600 and fs % 800 == 0:
-        factor = fs // 800
-        samples = resample_poly(samples, 1, factor)
+    # Downsample any high-rate audio (8 kHz, 16 kHz, 22.05 kHz, 44.1 kHz, 48 kHz) to 800 Hz
+    if fs > 1200:
+        g = math.gcd(800, fs)
+        samples = resample_poly(samples, 800 // g, fs // g)
         fs = 800
 
     if len(samples) < int(round(win_sec * fs)):

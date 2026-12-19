@@ -112,8 +112,8 @@ export function FilesVaultView({
                 : "Vault Intake Mode (Persists to local FastAPI / Neon DB)"}
             </div>
             <p className="text-[11.5px] text-slate-600">
-              Supports arbitrary filenames for bank CSV, telecom CDR, Hinglish WhatsApp TXT, PDF, WAV,
-              and MP4/MOV video.
+              SHA-256 locks <strong>post-intake byte integrity</strong>; pre-intake origin
+              authenticity must still be corroborated via bank/telecom records and seizure custody.
             </p>
           </div>
         </div>
@@ -258,7 +258,7 @@ export function FilesVaultView({
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
                     <Lock className="h-3 w-3 text-emerald-700" />
-                    {isLocalBlob ? "Local RAM" : "Hashed"}
+                    {isLocalBlob ? "Local RAM SHA-256" : "Post-intake SHA-256"}
                   </span>
                 </div>
 

@@ -576,9 +576,14 @@ def run_case_analysis(
                 if utr and amt is not None and utr in bank_by_utr:
                     bank_amt, bank_ev, bank_ef = bank_by_utr[utr]
                     if abs(bank_amt - amt) > 1.0:
+                        contra_id = (
+                            f"FND-CONTRA-{utr}"
+                            if ef.original_name == "whatsapp_chat.txt"
+                            else f"FND-CONTRA-{ef.file_id}-{line_num}-{utr}"
+                        )
                         findings.append(
                             Finding(
-                                finding_id=f"FND-CONTRA-{utr}",
+                                finding_id=contra_id,
                                 category="CONTRADICTION",
                                 is_alert=True,
                                 confidence="HIGH",
@@ -655,9 +660,14 @@ def run_case_analysis(
                                 raw_excerpt=tx.raw_excerpt,
                             )
                         )
+                    gap_id = (
+                        f"FND-GAP-{ln_start}-{ln_end}"
+                        if ef_wa.original_name == "whatsapp_chat.txt"
+                        else f"FND-GAP-{ef_wa.file_id}-{ln_start}-{ln_end}"
+                    )
                     findings.append(
                         Finding(
-                            finding_id=f"FND-GAP-{ln_start}-{ln_end}",
+                            finding_id=gap_id,
                             category="TIMELINE_GAP",
                             is_alert=True,
                             confidence="MEDIUM",
@@ -907,10 +917,14 @@ def run_case_analysis(
                         finding_id=f"FND-ENF-CUT-{ef.file_id}-{sp_idx}",
                         category="ENF_SPLICE_DETECTED",
                         is_alert=True,
-                        confidence="HIGH",
+                        confidence="MEDIUM",
+                        uncertainty_reason=(
+                            "An ENF step discontinuity can stem from audio splicing, recorder pause-resume, VoIP/codec frame drop, "
+                            "or local grid transient; corroborate with waveform phase and container metadata."
+                        ),
                         summary=(
-                            f"Audio splice/cut detected in {ef.original_name} near t={sp.cut_sec:.1f}s "
-                            f"(abrupt 50 Hz grid jump Δf={sp.delta_hz:.4f} Hz: {sp.freq_before:.3f} -> {sp.freq_after:.3f} Hz)."
+                            f"Candidate ENF discontinuity in {ef.original_name} near t={sp.cut_sec:.1f}s "
+                            f"(50 Hz grid jump Δf={sp.delta_hz:.4f} Hz: {sp.freq_before:.3f} -> {sp.freq_after:.3f} Hz; corroborate before attributing tamper)."
                         ),
                         evidence_pointers=[
                             EvidencePointer(

@@ -50,11 +50,13 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
     case "ENF_SPLICE_DETECTED": {
       const cutStr = formatMinutesSeconds(m.cut_sec);
       return {
-        title: `Audio recording was cut at ${cutStr}`,
-        subtitle: "Power-grid 50 Hz background hum jumps abruptly, showing two separate clips were joined.",
+        title: `50 Hz ENF discontinuity detected near ${cutStr}`,
+        subtitle:
+          "Abrupt mains-hum jump suggests a candidate splice/cut, recorder pause, or codec frame drop — corroborate with waveform & container.",
         priority: "critical",
-        badgeLabel: "Edited audio",
-        nextStepHint: "Listen to the recording and inspect the sudden jump on the frequency graph.",
+        badgeLabel: "ENF discontinuity",
+        nextStepHint:
+          "Listen across the timestamp and corroborate with waveform phase, codec frames, and call logs before concluding tampering.",
       };
     }
     case "ENF_TIMESTAMP_RECOVERED": {

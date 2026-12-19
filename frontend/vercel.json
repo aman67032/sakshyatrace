@@ -1,0 +1,58 @@
+{
+  "functions": {
+    "src/app/api/**/*.ts": {
+      "maxDuration": 60
+    }
+  },
+  "env": {
+    "DATABASE_URL": "@sakshyatrace-database-url",
+    "SAKSHYA_DATA_DIR": "/tmp/sakshya_data",
+    "SAKSHYA_VAULT_DIR": "/tmp/sakshya_vault",
+    "SAKSHYA_RESULTS_DIR": "/tmp/sakshya_results"
+  },
+  "headers": [
+    {
+      "source": "/verify",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/api/case",
+      "destination": "/api/case"
+    },
+    {
+      "source": "/api/case/reanalyze",
+      "destination": "/api/case/reanalyze"
+    },
+    {
+      "source": "/api/case/upload",
+      "destination": "/api/case/upload"
+    },
+    {
+      "source": "/api/files/:fileId/raw",
+      "destination": "/api/files/:fileId/raw"
+    },
+    {
+      "source": "/api/findings/:findingId/review",
+      "destination": "/api/findings/:findingId/review"
+    },
+    {
+      "source": "/api/audit/export",
+      "destination": "/api/audit/export"
+    }
+  ]
+}

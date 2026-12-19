@@ -1,0 +1,78 @@
+{
+  "host_environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.3",
+    "cpu_logical_cores": 22
+  },
+  "baseline_case_syn_001": {
+    "workload": "baseline_8_files",
+    "files_ingested": 8,
+    "total_input_mb": 3.736,
+    "events_extracted": 37,
+    "findings_emitted": 9,
+    "wall_time_ms": 1783.95,
+    "peak_python_heap_mb": 25.81,
+    "files_breakdown_bytes": {
+      "bank_statement.csv": 979,
+      "IMG-20261014-WA0004.jpg": 26694,
+      "real_grid_ref_whu.csv": 45838,
+      "real_whu_h0_no_enf.wav": 960044,
+      "real_whu_spliced_call.wav": 2880044,
+      "receipt_forged_45k.pdf": 2004,
+      "telecom_cdr.csv": 652,
+      "whatsapp_chat.txt": 1243
+    }
+  },
+  "high_volume_200_files": {
+    "workload": "stress_200_files",
+    "files_ingested": 200,
+    "total_input_mb": 3.957,
+    "events_extracted": 2997,
+    "findings_emitted": 336,
+    "wall_time_ms": 3383.25,
+    "peak_python_heap_mb": 31.28,
+    "files_breakdown_bytes": null
+  },
+  "long_audio_benchmarks": [
+    {
+      "duration_sec": 600,
+      "duration_min": 10.0,
+      "sample_rate_hz": 8000,
+      "wav_size_mb": 9.16,
+      "wall_time_ms": 1398.11,
+      "peak_python_heap_mb": 82.4,
+      "snr_db_median": 38.6,
+      "splices_detected": 1,
+      "detected_cut_sec": 300.0
+    },
+    {
+      "duration_sec": 1800,
+      "duration_min": 30.0,
+      "sample_rate_hz": 8000,
+      "wav_size_mb": 27.47,
+      "wall_time_ms": 3902.8,
+      "peak_python_heap_mb": 247.19,
+      "snr_db_median": 38.44,
+      "splices_detected": 1,
+      "detected_cut_sec": 900.0
+    },
+    {
+      "duration_sec": 600,
+      "duration_min": 10.0,
+      "sample_rate_hz": 44100,
+      "wav_size_mb": 50.47,
+      "wall_time_ms": 4051.14,
+      "peak_python_heap_mb": 454.22,
+      "snr_db_median": 45.86,
+      "splices_detected": 1,
+      "detected_cut_sec": 300.0
+    }
+  ],
+  "architectural_ceilings": {
+    "vercel_serverless_post_limit_mb": 4.5,
+    "browser_local_verify_practical_ram_limit_mb": 200,
+    "browser_enf_default_window_cap_sec": 220,
+    "python_offline_tested_audio_duration_min": 30.0,
+    "low_end_4gb_ram_guidance": "Keep browser /verify video drops <= 150 MB (Web Audio decodeAudioData expands compressed AAC/MP4 into 32-bit float PCM in RAM); use offline Python CLI/FastAPI for multi-hour recordings or 200+ file dockets."
+  }
+}

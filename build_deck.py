@@ -302,6 +302,27 @@ def build_presentation() -> Path:
     r2.font.bold = True
     r2.font.color.rgb = AMBER
 
+    # Dev Forge shortlist stamp on Slide 2
+    forge_banner = s2.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.55), Inches(6.78), Inches(12.23), Inches(0.48))
+    forge_banner.adjustments[0] = 0.08
+    forge_banner.fill.solid()
+    forge_banner.fill.fore_color.rgb = RGBColor(0x1E, 0x29, 0x3B)
+    forge_banner.line.color.rgb = TEAL
+    forge_banner.line.width = Pt(1.2)
+    _strip_shadow(forge_banner)
+    tf_f = forge_banner.text_frame
+    tf_f.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf_f.margin_left = Inches(0.1)
+    tf_f.margin_right = Inches(0.1)
+    pf = tf_f.paragraphs[0]
+    pf.alignment = PP_ALIGN.CENTER
+    r_f1 = pf.add_run()
+    r_f1.text = "Dev Forge (Shortlisted — S.No. 29)  |  Leader: [Enter Leader Full Name]"
+    r_f1.font.name = FONT_BODY
+    r_f1.font.size = Pt(12.5)
+    r_f1.font.bold = True
+    r_f1.font.color.rgb = TEAL
+
     # --- Slide 3: IDEA TITLE ---
     s3 = prs.slides[2]
     _set_title_text(s3, "SakshyaTrace: Verifiable Timeline, Tamper & ENF Triage", size_pt=25.0)

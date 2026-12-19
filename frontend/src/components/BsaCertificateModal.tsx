@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileCheck2, Printer, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, FileCheck2, Printer, ShieldCheck, X } from "lucide-react";
 import type { EvidenceFile, Finding, ReviewDecision } from "@/lib/types";
 import { formatReviewAction, humanizeFileType, humanizeFinding } from "@/lib/humanize";
 
@@ -28,13 +28,26 @@ export function BsaCertificateModal({
   auditValid = true,
   defaultReviewerId = "IO_ANALYST_01",
 }: BsaCertificateModalProps) {
-  const [declarantName, setDeclarantName] = useState(
-    mode === "CITIZEN_1930" ? "" : defaultReviewerId
-  );
-  const [deviceDescription, setDeviceDescription] = useState(
+  const [custodianName, setCustodianName] = useState("");
+  const [custodianRole, setCustodianRole] = useState(
     mode === "CITIZEN_1930"
-      ? "Personal Smartphone / Web Portal Export (Lawful Owner & Custodian)"
-      : "Forensic Workstation — Read-Only SHA-256 Vault Intake"
+      ? "Complainant / Lawful Device Owner"
+      : "Seizing Officer / Evidence Custodian"
+  );
+  const [deviceMakeModel, setDeviceMakeModel] = useState(
+    mode === "CITIZEN_1930"
+      ? "Personal Smartphone / Bank Web Portal"
+      : "Forensic Acquisition Workstation (Write-Protected Intake)"
+  );
+  const [deviceSerialImei, setDeviceSerialImei] = useState("");
+  const [acquisitionSource, setAcquisitionSource] = useState(
+    mode === "CITIZEN_1930"
+      ? "Direct Export from Complainant Device / Official Bank Portal"
+      : "Seized Media / Complainant Submission Logged on Intake"
+  );
+  const [expertName, setExpertName] = useState(mode === "POLICE_IO" ? defaultReviewerId : "");
+  const [expertQualification, setExpertQualification] = useState(
+    mode === "POLICE_IO" ? "Digital Forensics Examiner / Investigating Officer" : ""
   );
   const [incidentSummary, setIncidentSummary] = useState("");
 
@@ -56,7 +69,7 @@ export function BsaCertificateModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="BSA 2023 Section 63(4) Statutory Certificate"
+      aria-label="BSA 2023 Section 63(4) Statutory Schedule Worksheet"
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 sm:p-6"
     >
       <style>{`
@@ -75,7 +88,7 @@ export function BsaCertificateModal({
             width: 100% !important;
             max-width: none !important;
             margin: 0 !important;
-            padding: 12mm !important;
+            padding: 10mm !important;
             border: none !important;
             box-shadow: none !important;
             background: #ffffff !important;
@@ -90,14 +103,14 @@ export function BsaCertificateModal({
         id="bsa-statutory-print-root"
         className="relative my-4 w-full max-w-4xl rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-2xl sm:p-8"
       >
-        {/* Action Top Bar (hidden on print) */}
-        <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        {/* Action Bar */}
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div className="flex items-center gap-2">
             <FileCheck2 className="h-5 w-5 text-[#1F497D]" />
             <span className="text-sm font-bold text-slate-900">
               {mode === "CITIZEN_1930"
-                ? "1930 Cybercrime Packet & BSA Sec. 63(4) Part-A Hash Certificate"
-                : "BSA 2023 Sec. 63(4) Statutory Certificate (Part A & Part B)"}
+                ? "1930 Packet & BSA Sec. 63(4) Schedule Worksheet (Part A)"
+                : "BSA 2023 Sec. 63(4) Statutory Schedule Worksheet (Part A & Part B)"}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -107,7 +120,7 @@ export function BsaCertificateModal({
               className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1F497D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16375F]"
             >
               <Printer className="h-4 w-4" />
-              Print / Save Official PDF
+              Print / Save Worksheet PDF
             </button>
             <button
               type="button"
@@ -120,108 +133,188 @@ export function BsaCertificateModal({
           </div>
         </div>
 
-        {/* Editable Fields Helper (hidden on print) */}
+        {/* Legal Non-Self-Admitting Warning */}
+        <div className="no-print mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <div>
+            <strong>Statutory Notice (BSA 2023 Sec. 63(4)):</strong> Software hash computation alone
+            does <strong>not</strong> make an electronic record automatically admissible, nor does
+            SHA-256 prove pre-acquisition origin authenticity. Complete the device/custody
+            particulars below and execute physical or DSC signatures for{" "}
+            <strong>Part A (Custodian)</strong> and <strong>Part B (Expert)</strong>.
+          </div>
+        </div>
+
+        {/* Prescribed Schedule Particulars Form (hidden on print) */}
         <div className="no-print mb-6 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            {mode === "CITIZEN_1930"
-              ? "Complainant / Device Owner Full Name"
-              : "Investigating Officer / Examiner Name & Badge"}
+            Part A — Custodian / Device Owner Name
             <input
               type="text"
-              value={declarantName}
-              onChange={(e) => setDeclarantName(e.target.value)}
-              placeholder={
-                mode === "CITIZEN_1930"
-                  ? "Enter your full name before printing"
-                  : "e.g. Insp. R. Sharma (Cyber Cell)"
-              }
+              value={custodianName}
+              onChange={(e) => setCustodianName(e.target.value)}
+              placeholder="Full name of person in lawful control of device"
               className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            Device / Source System Specification
+            Part A — Designation / Relation to Device
             <input
               type="text"
-              value={deviceDescription}
-              onChange={(e) => setDeviceDescription(e.target.value)}
+              value={custodianRole}
+              onChange={(e) => setCustodianRole(e.target.value)}
               className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
             />
           </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+            Device Make, Model &amp; OS (Sec. 63(2) Particulars)
+            <input
+              type="text"
+              value={deviceMakeModel}
+              onChange={(e) => setDeviceMakeModel(e.target.value)}
+              placeholder="e.g. Samsung Galaxy S23 (Android 15) / Dell Latitude Win 11"
+              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+            Device Serial / IMEI / MAC / Account Identifier
+            <input
+              type="text"
+              value={deviceSerialImei}
+              onChange={(e) => setDeviceSerialImei(e.target.value)}
+              placeholder="e.g. IMEI 35XXXXXXXXXXXXX or Host Serial"
+              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 sm:col-span-2">
+            Chain-of-Custody Acquisition Method &amp; Source Origin
+            <input
+              type="text"
+              value={acquisitionSource}
+              onChange={(e) => setAcquisitionSource(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+            />
+          </label>
+          {mode === "POLICE_IO" && (
+            <>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+                Part B — Certifying Expert / Examiner Name &amp; ID
+                <input
+                  type="text"
+                  value={expertName}
+                  onChange={(e) => setExpertName(e.target.value)}
+                  className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+                Part B — Expert Qualification / Unit / FSL Lab
+                <input
+                  type="text"
+                  value={expertQualification}
+                  onChange={(e) => setExpertQualification(e.target.value)}
+                  className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+                />
+              </label>
+            </>
+          )}
           {mode === "CITIZEN_1930" && (
             <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 sm:col-span-2">
-              Optional 1930 / cybercrime.gov.in Incident Note (Suspect phone / UPI ID / loss amount)
+              1930 / cybercrime.gov.in Incident Note (Suspect handle / UPI ID / disputed amount)
               <input
                 type="text"
                 value={incidentSummary}
                 onChange={(e) => setIncidentSummary(e.target.value)}
-                placeholder="e.g. Fake KYC refund call from +91-XXXXXXXXXX; disputed UPI receipt UTR..."
+                placeholder="e.g. Disputed UPI UTR... from +91-XXXXXXXXXX"
                 className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
               />
             </label>
           )}
         </div>
 
-        {/* Statutory Document Body */}
+        {/* Printable Statutory Schedule Document */}
         <div className="border-2 border-slate-900 p-5 sm:p-7">
           <div className="border-b-2 border-slate-900 pb-3 text-center">
             <div className="text-[11px] font-bold tracking-wider text-slate-600 uppercase">
-              THE SCHEDULE — BHARATIYA SAKSHYA ADHINIYAM (BSA), 2023
+              THE SCHEDULE — [See Section 63(4)(c) of the Bharatiya Sakshya Adhiniyam, 2023]
             </div>
             <h1 className="mt-1 font-serif text-lg font-bold text-slate-950 sm:text-xl">
-              CERTIFICATE UNDER SECTION 63(4)(c) FOR ELECTRONIC RECORD INTEGRITY
+              ELECTRONIC RECORD CERTIFICATE WORKSHEET (PART A &amp; PART B)
             </h1>
             <div className="mt-1 font-mono text-xs text-slate-700">
-              Case / Packet Ref: <strong>{caseId}</strong> · Generated: {nowIst}
+              Case / Intake Ref: <strong>{caseId}</strong> · Hash Intake Timestamp: {nowIst}
             </div>
+          </div>
+
+          {/* Scope & Authenticity Disclaimer printed directly on page */}
+          <div className="mt-3 border border-slate-400 bg-slate-50 px-3 py-2 text-[10.5px] leading-snug text-slate-800">
+            <strong>EVIDENTIARY SCOPE:</strong> (1) SHA-256 digests below prove{" "}
+            <strong>post-acquisition byte integrity</strong> (that files have not changed since
+            hashing); pre-acquisition origin authenticity must be established via bank/telecom
+            corroboration and chain-of-custody seizure logs. (2) Formal court admissibility under
+            BSA 2023 Sec. 63(4) requires physical/DSC execution of Part A and Part B below.
           </div>
 
           {/* PART A */}
           <section className="mt-4">
             <h2 className="bg-slate-900 px-2.5 py-1 text-xs font-bold tracking-wide text-white uppercase">
-              PART A — Declaration of Custodian / Device Source &amp; Hash Schedule
+              PART A — To Be Filled by the Party / Person in Charge of the Computer or Device
             </h2>
-            <p className="mt-2.5 text-xs leading-relaxed text-slate-800">
+            <p className="mt-2 text-xs leading-relaxed text-slate-800">
               I,{" "}
               <strong className="underline">
-                {declarantName.trim() || "[Name / Designation of Declarant]"}
-              </strong>
-              , affirm that the electronic record(s) listed below were produced/exported from{" "}
-              <strong>{deviceDescription}</strong> under lawful control during regular operation,
-              and their cryptographic <strong>SHA-256</strong> hash values were computed directly
-              from the unaltered byte streams prior to submission:
+                {custodianName.trim() || "___________________________"}
+              </strong>{" "}
+              ({custodianRole}), state that the electronic record(s) scheduled below were produced
+              from the computer/communication device specified hereunder, satisfying the conditions
+              of <strong>Section 63(2)(a)–(d)</strong> (regular use during the period, regular
+              feeding of information in ordinary course of activities, and proper operating order):
             </p>
 
-            {incidentSummary.trim() && (
-              <div className="mt-2 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-800">
-                <strong>Complainant Incident Summary (1930 NCRP):</strong> {incidentSummary}
+            <div className="mt-2 grid grid-cols-1 gap-1.5 border border-slate-300 bg-slate-50/70 p-2.5 text-[11px] sm:grid-cols-2">
+              <div>
+                <strong>Device Make / Model / OS:</strong>{" "}
+                {deviceMakeModel.trim() || "___________________________"}
               </div>
-            )}
+              <div>
+                <strong>Serial / IMEI / MAC ID:</strong>{" "}
+                {deviceSerialImei.trim() || "___________________________"}
+              </div>
+              <div className="sm:col-span-2">
+                <strong>Acquisition / Chain-of-Custody Origin:</strong>{" "}
+                {acquisitionSource.trim() || "___________________________"}
+              </div>
+              {incidentSummary.trim() && (
+                <div className="sm:col-span-2">
+                  <strong>1930 Complaint Particulars:</strong> {incidentSummary}
+                </div>
+              )}
+            </div>
 
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse border border-slate-400 text-left text-[11px]">
+              <table className="w-full border-collapse border border-slate-400 text-left text-[10.5px]">
                 <thead>
                   <tr className="bg-slate-100 text-slate-900">
                     <th className="border border-slate-400 px-2 py-1.5 font-bold">ID</th>
                     <th className="border border-slate-400 px-2 py-1.5 font-bold">Artifact Name</th>
                     <th className="border border-slate-400 px-2 py-1.5 font-bold">Record Class</th>
                     <th className="border border-slate-400 px-2 py-1.5 font-bold">
-                      Cryptographic Hash (SHA-256)
+                      Post-Intake Integrity Digest (SHA-256)
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {files.map((ef) => (
                     <tr key={ef.file_id} className="odd:bg-white even:bg-slate-50/60">
-                      <td className="border border-slate-300 px-2 py-1.5 font-mono font-semibold">
+                      <td className="border border-slate-300 px-2 py-1 font-mono font-semibold">
                         {ef.file_id}
                       </td>
-                      <td className="border border-slate-300 px-2 py-1.5 font-medium">
+                      <td className="border border-slate-300 px-2 py-1 font-medium">
                         {ef.original_name}
                       </td>
-                      <td className="border border-slate-300 px-2 py-1.5">
+                      <td className="border border-slate-300 px-2 py-1">
                         {humanizeFileType(ef.source_type)}
                       </td>
-                      <td className="border border-slate-300 px-2 py-1.5 break-all font-mono text-[10px]">
+                      <td className="border border-slate-300 px-2 py-1 break-all font-mono text-[9.5px]">
                         {ef.sha256_hash}
                       </td>
                     </tr>
@@ -231,41 +324,50 @@ export function BsaCertificateModal({
             </div>
           </section>
 
-          {/* Automated Triage & Source-Linked Findings */}
-          <section className="mt-5">
+          {/* PART B */}
+          <section className="mt-4">
             <h2 className="bg-slate-900 px-2.5 py-1 text-xs font-bold tracking-wide text-white uppercase">
-              {mode === "CITIZEN_1930"
-                ? "Automated Pre-Filing Discrepancy & Tamper Summary (For 1930 / Police IO)"
-                : "PART B — Forensic Cross-Modal Findings & Hash-Chained Examiner Log"}
+              PART B — To Be Filled by the Expert &amp; Technical Triage Annex [Sec. 63(4)(c)]
             </h2>
 
-            <div className="mt-2.5 space-y-2 text-xs">
+            <p className="mt-2 text-[11.5px] leading-relaxed text-slate-800">
+              I,{" "}
+              <strong className="underline">
+                {expertName.trim() || "___________________________"}
+              </strong>{" "}
+              ({expertQualification.trim() || "Expert / Forensic Examiner Designation"}), certify
+              that the cryptographic <strong>FIPS 180-4 SHA-256</strong> hash values scheduled in
+              Part A were generated from the received electronic record copies and verified as
+              follows:
+            </p>
+
+            <div className="mt-2.5 space-y-1.5 text-[11px]">
               {alertFindings.length === 0 ? (
                 <p className="text-slate-700">
-                  No high-risk tamper or ledger contradiction flags triggered across the hashed files.
+                  No automated cross-source discrepancy or metadata alerts triggered.
                 </p>
               ) : (
                 alertFindings.map((f) => {
                   const h = humanizeFinding(f);
                   return (
-                    <div key={f.finding_id} className="border border-slate-300 p-2.5">
+                    <div key={f.finding_id} className="border border-slate-300 p-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold text-slate-900">
                           [{f.finding_id}] {h.title}
                         </span>
-                        <span className="font-mono text-[10.5px] font-semibold text-slate-700">
-                          Confidence: {f.confidence}
+                        <span className="font-mono text-[10px] font-semibold text-slate-700">
+                          Triage: {f.confidence}
                           {f.review_decision
-                            ? ` · IO Action: ${formatReviewAction(f.review_decision.action)}`
-                            : ""}
+                            ? ` · Examiner: ${formatReviewAction(f.review_decision.action)}`
+                            : " · Pending Examiner Sign-off"}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11.5px] text-slate-700">{f.summary}</p>
-                      <div className="mt-1 font-mono text-[10px] text-slate-600">
-                        Cited Proof:{" "}
+                      <p className="mt-0.5 text-[10.5px] text-slate-700">{f.summary}</p>
+                      <div className="mt-0.5 font-mono text-[9.5px] text-slate-600">
+                        Source Pointer:{" "}
                         {f.evidence_pointers
                           .map((p) => `${p.original_name}@${p.locator} [SHA256:${p.sha256.slice(0, 12)}…]`)
-                          .join("  |  ")}
+                          .join(" | ")}
                       </div>
                     </div>
                   );
@@ -273,62 +375,46 @@ export function BsaCertificateModal({
               )}
 
               {controlFindings.length > 0 && (
-                <div className="border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-700">
-                  <strong>Benign / Inconclusive Guardrails Preserved ({controlFindings.length}):</strong>{" "}
-                  {controlFindings.map((c) => `${c.finding_id} (${c.category})`).join(", ")} — not
-                  escalated as false positives.
+                <div className="border border-slate-200 bg-slate-50 p-2 text-[10.5px] text-slate-700">
+                  <strong>Non-Escalated Controls / Inconclusive Checks ({controlFindings.length}):</strong>{" "}
+                  {controlFindings.map((c) => `${c.finding_id} (${c.category})`).join(", ")}.
                 </div>
               )}
             </div>
 
             {mode === "POLICE_IO" && (
-              <div className="mt-3 rounded border border-slate-400 bg-slate-50 p-2.5 text-[11px]">
+              <div className="mt-2.5 rounded border border-slate-400 bg-slate-50 p-2 text-[10.5px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 font-bold text-slate-900">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                    Append-Only Review Chain Integrity:{" "}
-                    {auditValid ? "VERIFIED (UNBROKEN)" : "TAMPER DETECTED"}
+                    Examiner Decision Hash-Chain:{" "}
+                    {auditValid ? "INTACT" : "BROKEN / TAMPER DETECTED"}
                   </span>
-                  <span className="font-mono text-[10.5px] text-slate-700">
-                    Decisions Logged: {reviews.length}
-                  </span>
+                  <span className="font-mono text-slate-700">Logged Decisions: {reviews.length}</span>
                 </div>
-                <div className="mt-1 break-all font-mono text-[10px] text-slate-600">
-                  Chain Root: GENESIS_00000000 → Latest Entry Hash: {latestChainHash}
+                <div className="mt-0.5 break-all font-mono text-[9.5px] text-slate-600">
+                  GENESIS_00000000 → {latestChainHash}
                 </div>
-              </div>
-            )}
-
-            {mode === "CITIZEN_1930" && (
-              <div className="mt-3 rounded border border-slate-400 bg-slate-50 p-2.5 text-[11px] text-slate-800">
-                <strong>Next Step for Cyber Fraud Reporting (India):</strong> Call{" "}
-                <strong>1930</strong> immediately within the golden hour and upload this PDF packet +
-                original unedited files at <strong>https://cybercrime.gov.in</strong> so the
-                Investigating Officer can verify the Part-A SHA-256 hashes above.
               </div>
             )}
           </section>
 
-          {/* Signature Block */}
-          <div className="mt-6 grid grid-cols-2 gap-6 border-t border-slate-400 pt-4 text-xs">
+          {/* Dual Statutory Signatures */}
+          <div className="mt-5 grid grid-cols-2 gap-6 border-t border-slate-400 pt-3 text-xs">
             <div>
               <div className="font-bold text-slate-900">
-                {mode === "CITIZEN_1930"
-                  ? "Signature of Complainant / Device Custodian (Part A)"
-                  : "Signature of Investigating Officer / Custodian"}
+                Part A Signature — Person in Charge of Device
               </div>
-              <div className="mt-6 border-t border-dashed border-slate-400 pt-1 text-[11px] text-slate-600">
-                {declarantName.trim() || "Name & Date"}
+              <div className="mt-6 border-t border-dashed border-slate-400 pt-1 text-[10.5px] text-slate-600">
+                {custodianName.trim() || "Name"}, Place &amp; Date
               </div>
             </div>
             <div>
               <div className="font-bold text-slate-900">
-                {mode === "CITIZEN_1930"
-                  ? "Receiving Police Station / Cyber Cell Verification (Part B)"
-                  : "Forensic Examiner / BSA Sec. 63(4) Hash Verification"}
+                Part B Signature — Certifying Expert [Sec. 63(4)(c)]
               </div>
-              <div className="mt-6 border-t border-dashed border-slate-400 pt-1 text-[11px] text-slate-600">
-                Hash Method: FIPS 180-4 SHA-256 · SakshyaTrace Forensic Engine
+              <div className="mt-6 border-t border-dashed border-slate-400 pt-1 text-[10.5px] text-slate-600">
+                {expertName.trim() || "Expert Name / Seal"}, Qualification &amp; Date
               </div>
             </div>
           </div>

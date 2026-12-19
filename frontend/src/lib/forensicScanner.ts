@@ -782,8 +782,10 @@ export async function scanArtifactBatch(
           finding_id: `FND-ENF-CUT-${ef.file_id}`,
           category: "ENF_SPLICE_DETECTED",
           is_alert: true,
-          confidence: "HIGH",
-          summary: `Audio splice cut detected in ${ef.original_name} near ${sp.cutSec}s (${enf.gridFamilyHz} Hz grid step jump Δf=${sp.deltaHz} Hz).`,
+          confidence: "MEDIUM",
+          uncertainty_reason:
+            "ENF discontinuity may indicate a splice/cut, recorder pause-resume, or codec packet drop; corroborate with waveform & container.",
+          summary: `Candidate ENF discontinuity in ${ef.original_name} near ${sp.cutSec}s (${enf.gridFamilyHz} Hz grid jump Δf=${sp.deltaHz} Hz; corroborate with waveform).`,
           evidence_pointers: [
             {
               file_id: ef.file_id,
