@@ -4,12 +4,6 @@
       "maxDuration": 60
     }
   },
-  "env": {
-    "DATABASE_URL": "@sakshyatrace-database-url",
-    "SAKSHYA_DATA_DIR": "/tmp/sakshya_data",
-    "SAKSHYA_VAULT_DIR": "/tmp/sakshya_vault",
-    "SAKSHYA_RESULTS_DIR": "/tmp/sakshya_results"
-  },
   "headers": [
     {
       "source": "/verify",
