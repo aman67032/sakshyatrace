@@ -271,3 +271,87 @@ def match_enf_to_grid(
         correlation_r=round(best_r, 4),
         offset_sec=rec_start_idx,
     )
+
+
+# ---------------------------------------------------------------------------
+# Reliability layer: significance + verdict taxonomy (no new dependencies)
+# ---------------------------------------------------------------------------
+MIN_RELIABLE_SNR_DB = 10.0
+MIN_RELIABLE_TRACE_SEC = 30
+
+
+def grid_match_significance(
+    trace_freqs: List[float],
+    grid_freqs: List[float],
+    segment_start_idx: int = 2,
+    segment_end_idx: Optional[int] = None,
+) -> dict:
+    """Empirical significance of the best grid correlation.
+
+    p = (1 + #non-overlapping grid windows with r >= best) / (1 + #windows).
+    Resolution is limited by grid length, so the minimum reportable p is
+    1/(N+1); the returned `n_windows` makes that limit explicit.
+    """
+    if segment_end_idx is None:
+        segment_end_idx = len(trace_freqs) - 2
+    seg = np.asarray(trace_freqs[segment_start_idx:segment_end_idx], dtype=np.float64)
+    grid = np.asarray(grid_freqs, dtype=np.float64)
+    m = len(seg)
+    if m < 15 or len(grid) < m + 5:
+        return {"best_r": None, "p_value": None, "n_windows": 0, "z": None}
+    sc = seg - seg.mean()
+    sn = float(np.linalg.norm(sc))
+    if sn < 1e-9:
+        return {"best_r": None, "p_value": None, "n_windows": 0, "z": None}
+    wins = np.lib.stride_tricks.sliding_window_view(grid, m)
+    wc = wins - wins.mean(axis=1, keepdims=True)
+    wn = np.linalg.norm(wc, axis=1)
+    ok = wn > 1e-9
+    r = np.full(len(wins), -1.0)
+    r[ok] = (wc[ok] @ sc) / (wn[ok] * sn)
+    best = int(np.argmax(r))
+    best_r = float(r[best])
+    # exclude windows overlapping the best one, then compare
+    idx = np.arange(len(r))
+    others = r[np.abs(idx - best) >= m]
+    n = int(len(others))
+    if n < 10:
+        return {"best_r": round(best_r, 4), "p_value": None, "n_windows": n, "z": None}
+    p = (1 + int(np.sum(others >= best_r))) / (1 + n)
+    sd = float(np.std(others)) + 1e-9
+    z = (best_r - float(np.mean(others))) / sd
+    return {"best_r": round(best_r, 4), "p_value": round(p, 5), "n_windows": n, "z": round(z, 2)}
+
+
+def assess_enf(trace: ENFTraceResult, splices: List[ENFSpliceEvent]) -> dict:
+    """Verdict taxonomy. A candidate splice is never reported as proof.
+
+    CONSISTENT      - reliable ENF, no discontinuity found (NOT proof of authenticity)
+    CANDIDATE_SPLICE- reliable ENF and >=1 discontinuity; needs examiner review
+    UNCERTAIN       - ENF unusable (low SNR / too short / no hum): no conclusion either way
+    """
+    dur = float(trace.times_sec[-1] - trace.times_sec[0]) if len(trace.times_sec) > 1 else 0.0
+    reasons = []
+    if not trace.has_reliable_enf:
+        reasons.append("no reliable mains hum detected")
+    if trace.snr_db_median < MIN_RELIABLE_SNR_DB:
+        reasons.append(f"median SNR {trace.snr_db_median:.1f} dB < {MIN_RELIABLE_SNR_DB:.0f} dB")
+    if dur < MIN_RELIABLE_TRACE_SEC:
+        reasons.append(f"trace {dur:.0f}s < {MIN_RELIABLE_TRACE_SEC}s")
+    if reasons:
+        return {"verdict": "UNCERTAIN", "reasons": reasons, "splices": [], "duration_sec": round(dur, 1)}
+
+    arr = np.asarray(trace.freqs_hz, dtype=np.float64)
+    span = 4
+    diffs = np.abs(arr[span:] - arr[:-span]) if len(arr) > span else np.array([0.0])
+    out = []
+    for s in splices:
+        tail = float(np.mean(diffs >= s.delta_hz))
+        out.append({"cut_sec": s.cut_sec, "delta_hz": s.delta_hz, "tail_prob_within_recording": round(tail, 4)})
+    return {
+        "verdict": "CANDIDATE_SPLICE" if out else "CONSISTENT",
+        "reasons": [] if out else ["no discontinuity above threshold (absence is not proof of authenticity)"],
+        "splices": out,
+        "duration_sec": round(dur, 1),
+        "snr_db_median": trace.snr_db_median,
+    }

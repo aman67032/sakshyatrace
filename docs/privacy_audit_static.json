@@ -1,0 +1,26 @@
+{
+  "files_scanned": [
+    "frontend/src/app/verify/page.tsx",
+    "frontend/src/components/BsaCertificateModal.tsx",
+    "frontend/src/lib/humanize.ts",
+    "frontend/src/lib/types.ts",
+    "frontend/src/components/VideoForensicInspector.tsx",
+    "frontend/src/lib/forensicScanner.ts"
+  ],
+  "findings": [],
+  "fetch_targets": [
+    {
+      "file": "frontend/src/app/verify/page.tsx",
+      "target": "`/case_data/${name}"
+    },
+    {
+      "file": "frontend/src/app/verify/page.tsx",
+      "target": "\"/sakshyatrace-demo.mp4"
+    }
+  ],
+  "fetch_targets_all_same_origin_static_samples": true,
+  "layout_script_tags": [],
+  "csp_connect_src_self_no_unsafe_eval": true,
+  "analytics_dependencies": [],
+  "PASS": true
+}

@@ -1,9 +1,35 @@
 "use client";
 
-import React, { useState } from "react";
-import { AlertTriangle, FileCheck2, Printer, ShieldCheck, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Download, FileCheck2, Plus, Printer, ShieldCheck, X } from "lucide-react";
 import type { EvidenceFile, Finding, ReviewDecision } from "@/lib/types";
 import { formatReviewAction, humanizeFileType, humanizeFinding } from "@/lib/humanize";
+
+interface CustodyEvent {
+  at: string;
+  actor: string;
+  action: string;
+  location: string;
+  prev_hash: string;
+  entry_hash: string;
+}
+
+const GENESIS = "GENESIS_00000000";
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+const ACQUISITION_METHODS = [
+  "",
+  "Logical export by device owner (screenshot / app export / bank portal download)",
+  "Forensic logical acquisition (ADB / vendor tool) with source hash",
+  "Physical / full file-system image behind hardware write-blocker",
+  "Received via email / messaging from third party (origin unverified)",
+];
 
 interface BsaCertificateModalProps {
   open: boolean;
@@ -50,6 +76,85 @@ export function BsaCertificateModal({
     mode === "POLICE_IO" ? "Digital Forensics Examiner / Investigating Officer" : ""
   );
   const [incidentSummary, setIncidentSummary] = useState("");
+  const [acquiredAt, setAcquiredAt] = useState("");
+  const [acquiredBy, setAcquiredBy] = useState("");
+  const [acquisitionMethod, setAcquisitionMethod] = useState("");
+  const [sourceHashNote, setSourceHashNote] = useState("");
+  const [custody, setCustody] = useState<CustodyEvent[]>([]);
+  const [evActor, setEvActor] = useState("");
+  const [evAction, setEvAction] = useState("Sealed and handed over");
+  const [evLocation, setEvLocation] = useState("");
+  const [digest, setDigest] = useState("");
+
+  const particulars = {
+    schema: "sakshyatrace.bsa63.particulars/1",
+    case_id: caseId,
+    mode,
+    hash_algorithm: "SHA-256 (FIPS 180-4)",
+    part_a: {
+      custodian_name: custodianName.trim(),
+      custodian_role: custodianRole.trim(),
+      device_make_model_os: deviceMakeModel.trim(),
+      device_serial_imei: deviceSerialImei.trim(),
+      acquisition_origin: acquisitionSource.trim(),
+      acquired_at: acquiredAt,
+      acquired_by: acquiredBy.trim(),
+      acquisition_method: acquisitionMethod,
+      source_side_hash_note: sourceHashNote.trim(),
+    },
+    part_b: { expert_name: expertName.trim(), expert_qualification: expertQualification.trim() },
+    records: files.map((f) => ({ id: f.file_id, name: f.original_name, sha256: f.sha256_hash })),
+    custody_chain: custody,
+    examiner_chain_head: reviews.length > 0 ? reviews[reviews.length - 1].entry_hash : GENESIS,
+  };
+  const particularsJson = JSON.stringify(particulars);
+
+  useEffect(() => {
+    let live = true;
+    sha256Hex(particularsJson).then((h) => {
+      if (live) setDigest(h);
+    });
+    return () => {
+      live = false;
+    };
+  }, [particularsJson]);
+
+  const missing: string[] = [];
+  if (!custodianName.trim()) missing.push("Part A: custodian name");
+  if (!deviceMakeModel.trim()) missing.push("Sec. 63(2): device make/model/OS");
+  if (!deviceSerialImei.trim()) missing.push("Device serial / IMEI");
+  if (!acquiredAt) missing.push("Acquisition date/time");
+  if (!acquiredBy.trim()) missing.push("Acquired by (person)");
+  if (!acquisitionMethod) missing.push("Acquisition method");
+  if (files.length === 0) missing.push("At least one scheduled record");
+  if (mode === "POLICE_IO") {
+    if (!expertName.trim()) missing.push("Part B: expert name");
+    if (!expertQualification.trim()) missing.push("Part B: expert qualification");
+    if (custody.length === 0) missing.push("Custody chain: at least one transfer/seal entry");
+  }
+  const weakOrigin = acquisitionMethod.startsWith("Received via");
+
+  const addCustody = async () => {
+    if (!evActor.trim()) return;
+    const prev = custody.length ? custody[custody.length - 1].entry_hash : GENESIS;
+    const at = new Date().toISOString();
+    const body = { at, actor: evActor.trim(), action: evAction.trim(), location: evLocation.trim(), prev_hash: prev };
+    const entry_hash = await sha256Hex(JSON.stringify(body));
+    setCustody([...custody, { ...body, entry_hash }]);
+    setEvActor("");
+    setEvLocation("");
+  };
+
+  const downloadParticulars = () => {
+    const blob = new Blob([JSON.stringify({ ...particulars, particulars_sha256: digest }, null, 2)], {
+      type: "application/json",
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${caseId}_bsa63_particulars_${digest.slice(0, 12)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
 
   if (!open) return null;
 
@@ -145,6 +250,12 @@ export function BsaCertificateModal({
           </div>
         </div>
 
+        <div className="no-print mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-950">
+          <strong>STATUS: UNSIGNED DRAFT.</strong> This worksheet is not a Sec. 63(4) certificate until
+          Part A and Part B are executed by the named persons (DSC or wet signature). SakshyaTrace does
+          not sign on anyone&apos;s behalf.
+        </div>
+
         {/* Prescribed Schedule Particulars Form (hidden on print) */}
         <div className="no-print mb-6 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
@@ -195,6 +306,48 @@ export function BsaCertificateModal({
               className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
             />
           </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+            Acquisition date &amp; time
+            <input
+              type="datetime-local"
+              value={acquiredAt}
+              onChange={(e) => setAcquiredAt(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+            Acquired by (name / badge no.)
+            <input
+              type="text"
+              value={acquiredBy}
+              onChange={(e) => setAcquiredBy(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 sm:col-span-2">
+            Acquisition method (determines how strongly origin can be defended)
+            <select
+              value={acquisitionMethod}
+              onChange={(e) => setAcquisitionMethod(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+            >
+              {ACQUISITION_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {m || "— select —"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 sm:col-span-2">
+            Source-side hash / tool note (hash taken on the device or write-blocker BEFORE copying, if any)
+            <input
+              type="text"
+              value={sourceHashNote}
+              onChange={(e) => setSourceHashNote(e.target.value)}
+              placeholder="e.g. write-blocker model, SHA-256 of image (leave blank if none exists)"
+              className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-900"
+            />
+          </label>
           {mode === "POLICE_IO" && (
             <>
               <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
@@ -229,6 +382,38 @@ export function BsaCertificateModal({
               />
             </label>
           )}
+        </div>
+
+        {/* Chain of custody + completeness (hidden on print; custody table prints below) */}
+        <div className="no-print mb-6 rounded-lg border border-slate-200 p-3.5 text-xs">
+          <div className="font-bold text-slate-900">Chain of custody (hash-linked, append-only)</div>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-4">
+            <input value={evActor} onChange={(e) => setEvActor(e.target.value)} placeholder="Person / badge" className="rounded border border-slate-300 px-2 py-1.5" />
+            <input value={evAction} onChange={(e) => setEvAction(e.target.value)} placeholder="Action" className="rounded border border-slate-300 px-2 py-1.5" />
+            <input value={evLocation} onChange={(e) => setEvLocation(e.target.value)} placeholder="Place" className="rounded border border-slate-300 px-2 py-1.5" />
+            <button type="button" onClick={addCustody} className="inline-flex items-center justify-center gap-1 rounded bg-slate-900 px-3 py-1.5 font-semibold text-white">
+              <Plus className="h-3.5 w-3.5" /> Log transfer
+            </button>
+          </div>
+          {weakOrigin && (
+            <p className="mt-2 rounded bg-amber-50 p-2 text-amber-900">
+              Origin warning: third-party-forwarded files cannot be authenticated by hashing. Obtain the
+              original from the source (bank/telecom/platform) before relying on it.
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            {missing.length === 0 ? (
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                <CheckCircle2 className="h-4 w-4" /> All particulars filled — ready for signature
+              </span>
+            ) : (
+              <span className="font-semibold text-red-800">Incomplete ({missing.length}): {missing.join(" · ")}</span>
+            )}
+            <button type="button" onClick={downloadParticulars} disabled={!digest} className="inline-flex items-center gap-1 rounded border border-slate-400 px-3 py-1.5 font-semibold text-slate-900 disabled:opacity-40">
+              <Download className="h-3.5 w-3.5" /> Download particulars JSON to sign with DSC
+            </button>
+          </div>
+          <div className="mt-1 break-all font-mono text-[10px] text-slate-600">Particulars SHA-256: {digest || "…"}</div>
         </div>
 
         {/* Printable Statutory Schedule Document */}
@@ -321,6 +506,33 @@ export function BsaCertificateModal({
                   ))}
                 </tbody>
               </table>
+            </div>
+          </section>
+
+          <section className="mt-4">
+            <h2 className="bg-slate-700 px-2.5 py-1 text-xs font-bold tracking-wide text-white uppercase">
+              Acquisition &amp; Chain of Custody
+            </h2>
+            <div className="mt-2 border border-slate-300 bg-slate-50/70 p-2.5 text-[11px]">
+              <div><strong>Acquired:</strong> {acquiredAt ? acquiredAt.replace("T", " ") : "__________"} by {acquiredBy.trim() || "__________"}</div>
+              <div><strong>Method:</strong> {acquisitionMethod || "__________"}</div>
+              <div><strong>Source-side hash / tool:</strong> {sourceHashNote.trim() || "NONE RECORDED — origin rests on custody log and corroboration only"}</div>
+              {custody.length > 0 && (
+                <table className="mt-2 w-full border-collapse text-[10px]">
+                  <tbody>
+                    {custody.map((c, i) => (
+                      <tr key={c.entry_hash}>
+                        <td className="border border-slate-300 px-1.5 py-0.5">{i + 1}</td>
+                        <td className="border border-slate-300 px-1.5 py-0.5">{c.at}</td>
+                        <td className="border border-slate-300 px-1.5 py-0.5">{c.actor}</td>
+                        <td className="border border-slate-300 px-1.5 py-0.5">{c.action} @ {c.location || "—"}</td>
+                        <td className="border border-slate-300 px-1.5 py-0.5 break-all font-mono">{c.entry_hash.slice(0, 16)}…</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <div className="mt-1 break-all font-mono text-[9.5px] text-slate-600">Particulars SHA-256 (sign this): {digest}</div>
             </div>
           </section>
 

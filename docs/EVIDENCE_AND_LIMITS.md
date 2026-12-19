@@ -1,0 +1,50 @@
+# SakshyaTrace — Evidence, Limits and Open Gaps
+
+Plain statement of what is built, what was measured, and what is NOT claimed.
+Reproduce: `python prototype/validate_enf.py`, `python prototype/scale_benchmark.py`, `node scripts/privacy_audit.mjs`.
+
+## 1. Legal validity (BSA 2023 s.63(4))
+**Built:** the certificate is an explicit **UNSIGNED DRAFT** worksheet with Part A / Part B, device particulars,
+acquisition particulars, a completeness check that lists every missing mandatory field, and a
+**particulars JSON + SHA-256 digest** to be signed externally with the signer's own Class 3 DSC.
+**Not built / not claimed:** SakshyaTrace does not sign, hold DSC keys, or obtain a licensed RFC 3161 timestamp.
+Admissibility is decided by the court; a legal opinion from Indian cyber-law counsel is still required.
+
+## 2. Evidence authenticity / chain of custody
+**Built:** acquisition method (with a warning for third-party-forwarded files), acquirer, time, a field for
+source-side hash/write-blocker, and a hash-linked append-only custody log (each entry includes previous hash),
+printed in the certificate and included in the signed particulars.
+**Limit:** this *records* custody; it cannot *prove* it. SHA-256 only proves post-intake integrity.
+No hardware write-blocker or mobile acquisition integration exists.
+
+## 3. ENF reliability (`prototype/results/enf_validation_report.json`, SYNTHETIC corpus, n=15/cell, 120 s clips)
+| SNR | genuine → false "splice" | 25 s deletion detected | foreign-insert detected |
+|-----|---|---|---|
+| 30 dB | 0% | 0% | 73% |
+| 20 dB | 0% | 0% | 60% |
+| 10 dB | 0% | 0% | 53% |
+| 0 dB | 0% | 0% | 87% |
+
+No-hum control → `UNCERTAIN` 100%.
+**Reading this honestly:** no false alarms on genuine clips, and no-hum audio is correctly refused. But the detector
+**misses deletion splices whose frequency step is below its 0.06 Hz threshold (0% here)** and catches foreign inserts
+only 53–87%. An *absence* of a detected splice is therefore **not** evidence of authenticity; the UI/verdict
+says `CONSISTENT` = "no discontinuity found", never "authentic". The corpus is synthetic; real-recording error
+rates need a lab-validated corpus (open item). The 87% at 0 dB vs 53% at 10 dB is non-monotonic — noise-driven
+jumps likely inflate detection at 0 dB; do not read it as better performance.
+**Added:** `assess_enf` (CONSISTENT / CANDIDATE_SPLICE / UNCERTAIN with reasons; SNR ≥ 10 dB and ≥ 30 s required),
+`grid_match_significance` (empirical p-value + z for the grid match, with window count so the p-value floor is visible).
+
+## 4. Privacy claims (`docs/privacy_audit_static.json`)
+**Static audit PASS:** import graph of `/verify` (6 files) has no external URLs, beacons, XHR, WebSocket, analytics,
+FormData uploads; only two same-origin GETs for bundled sample files; no layout `<script>` tags; CSP
+`connect-src 'self'`, `form-action 'none'`, no `unsafe-eval`; no analytics dependencies.
+**Not yet done:** an independent runtime network capture (HAR) on the deployed site and third-party pen-test.
+Static analysis cannot see browser extensions, Vercel-injected scripts, or third-party CDN behaviour.
+
+## 5. Scalability (`prototype/results/scalability_report.json`, Python engine, 22-core Windows host)
+- Baseline case: 8 files, 3.7 MB → ~1.8 s wall (the 410 ms headline is a warm run on this small case).
+- 200 files (4 MB total) → 3.4 s, 31 MB heap.
+- Long audio: 10 min @8 kHz 1.4 s/82 MB; 30 min @8 kHz 3.9 s/247 MB; 10 min @44.1 kHz (50 MB) 4.1 s/454 MB.
+- Ceilings: Vercel serverless POST body 4.5 MB; browser `/verify` practical limit ~150–200 MB (decode expands to float PCM).
+**Not measured:** files >50 MB WAV, multi-hour audio, real 2 GB RAM device, browser-side memory profile, concurrent load.
