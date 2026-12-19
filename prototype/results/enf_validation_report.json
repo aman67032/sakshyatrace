@@ -2,39 +2,51 @@
   "corpus": "SYNTHETIC (not lab-validated)",
   "clip_sec": 120,
   "fs_hz": 8000,
-  "n_per_cell": 15,
+  "n_per_cell": 10,
   "cells": [
     {
       "snr_db": 30,
       "genuine_false_positive_rate": 0.0,
+      "genuine_false_positive_rate_freq_only": 0.0,
+      "deletion_splice_detection_rate_freq_only": 0.6,
+      "foreign_insert_detection_rate_freq_only": 0.9,
       "genuine_uncertain_rate": 0.0,
-      "deletion_splice_detection_rate": 0.0,
+      "deletion_splice_detection_rate": 0.8,
       "deletion_splice_uncertain_rate": 0.0,
-      "foreign_insert_detection_rate": 0.733
+      "foreign_insert_detection_rate": 1.0
     },
     {
       "snr_db": 20,
       "genuine_false_positive_rate": 0.0,
+      "genuine_false_positive_rate_freq_only": 0.0,
+      "deletion_splice_detection_rate_freq_only": 0.3,
+      "foreign_insert_detection_rate_freq_only": 0.9,
       "genuine_uncertain_rate": 0.0,
-      "deletion_splice_detection_rate": 0.0,
+      "deletion_splice_detection_rate": 0.4,
       "deletion_splice_uncertain_rate": 0.0,
-      "foreign_insert_detection_rate": 0.6
+      "foreign_insert_detection_rate": 0.9
     },
     {
       "snr_db": 10,
       "genuine_false_positive_rate": 0.0,
+      "genuine_false_positive_rate_freq_only": 0.0,
+      "deletion_splice_detection_rate_freq_only": 0.4,
+      "foreign_insert_detection_rate_freq_only": 1.0,
       "genuine_uncertain_rate": 0.0,
-      "deletion_splice_detection_rate": 0.0,
+      "deletion_splice_detection_rate": 0.5,
       "deletion_splice_uncertain_rate": 0.0,
-      "foreign_insert_detection_rate": 0.533
+      "foreign_insert_detection_rate": 1.0
     },
     {
       "snr_db": 0,
       "genuine_false_positive_rate": 0.0,
+      "genuine_false_positive_rate_freq_only": 0.0,
+      "deletion_splice_detection_rate_freq_only": 0.4,
+      "foreign_insert_detection_rate_freq_only": 1.0,
       "genuine_uncertain_rate": 0.0,
-      "deletion_splice_detection_rate": 0.0,
+      "deletion_splice_detection_rate": 0.4,
       "deletion_splice_uncertain_rate": 0.0,
-      "foreign_insert_detection_rate": 0.867
+      "foreign_insert_detection_rate": 1.0
     }
   ],
   "no_hum_control_uncertain_rate": 1.0

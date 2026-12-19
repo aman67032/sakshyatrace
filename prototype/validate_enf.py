@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from enf import assess_enf, detect_enf_splices, extract_enf_trace  # noqa: E402
+from enf import assess_enf, detect_enf_splices, detect_phase_breaks, extract_enf_trace  # noqa: E402
 
 FS = 8000
 DUR = 120
@@ -54,9 +54,15 @@ def _write(path: Path, x):
 
 
 def _run(path: Path):
+    """Return (freq_only_verdict, phase_only_flag, combined_verdict)."""
     tr = extract_enf_trace(path)
     sp = detect_enf_splices(tr.times_sec, tr.freqs_hz)
-    return assess_enf(tr, sp)
+    a = assess_enf(tr, sp)
+    if a["verdict"] == "UNCERTAIN":
+        return a["verdict"], False, a["verdict"]
+    pb = detect_phase_breaks(path, tr.harmonic_used_hz // 50, float(np.median(tr.freqs_hz)))
+    comb = "CANDIDATE_SPLICE" if (sp or pb) else "CONSISTENT"
+    return a["verdict"], bool(pb), comb
 
 
 def main():
@@ -72,31 +78,39 @@ def main():
         for snr in (30, 20, 10, 0):
             cell = {"snr_db": snr}
             # genuine: untouched
-            fp = unc_g = 0
+            fp = fp_f = unc_g = 0
             for _ in range(a.n):
                 _write(td / "g.wav", _synth(_freq_walk(rng, n_ctrl), snr, rng))
-                v = _run(td / "g.wav")["verdict"]
-                fp += v == "CANDIDATE_SPLICE"
-                unc_g += v == "UNCERTAIN"
+                vf, vp, vc = _run(td / "g.wav")
+                fp += vc == "CANDIDATE_SPLICE"
+                fp_f += vf == "CANDIDATE_SPLICE"
+                unc_g += vc == "UNCERTAIN"
             # spliced: 25 s deleted from middle of a longer walk (realistic cut)
-            det = unc_s = 0
+            det = det_f = unc_s = 0
             for _ in range(a.n):
-                walk = _freq_walk(rng, n_ctrl + 250)
-                cut = np.concatenate([walk[: n_ctrl // 2], walk[n_ctrl // 2 + 250 :]])
-                _write(td / "s.wav", _synth(cut, snr, rng))
-                v = _run(td / "s.wav")["verdict"]
-                det += v == "CANDIDATE_SPLICE"
-                unc_s += v == "UNCERTAIN"
+                # cut the WAVEFORM (25 s removed): phase is not preserved across the join
+                full = _synth(_freq_walk(rng, n_ctrl + 250), snr, rng)
+                a0, a1 = (n_ctrl // 2) * FS // 10, (n_ctrl // 2 + 250) * FS // 10
+                _write(td / "s.wav", np.concatenate([full[:a0], full[a1:]]))
+                vf, vp, vc = _run(td / "s.wav")
+                det += vc == "CANDIDATE_SPLICE"
+                det_f += vf == "CANDIDATE_SPLICE"
+                unc_s += vc == "UNCERTAIN"
             # foreign insert: second half from an independent recording (offset mean)
-            fdet = 0
+            fdet = fdet_f = 0
             for _ in range(a.n):
                 w1 = _freq_walk(rng, n_ctrl // 2, 49.98)
                 w2 = _freq_walk(rng, n_ctrl // 2, 50.06)
-                _write(td / "f.wav", _synth(np.concatenate([w1, w2]), snr, rng))
-                fdet += _run(td / "f.wav")["verdict"] == "CANDIDATE_SPLICE"
+                _write(td / "f.wav", np.concatenate([_synth(w1, snr, rng), _synth(w2, snr, rng)]))
+                vf, vp, vc = _run(td / "f.wav")
+                fdet += vc == "CANDIDATE_SPLICE"
+                fdet_f += vf == "CANDIDATE_SPLICE"
             n = a.n
             cell.update(
                 genuine_false_positive_rate=round(fp / n, 3),
+                genuine_false_positive_rate_freq_only=round(fp_f / n, 3),
+                deletion_splice_detection_rate_freq_only=round(det_f / n, 3),
+                foreign_insert_detection_rate_freq_only=round(fdet_f / n, 3),
                 genuine_uncertain_rate=round(unc_g / n, 3),
                 deletion_splice_detection_rate=round(det / n, 3),
                 deletion_splice_uncertain_rate=round(unc_s / n, 3),
@@ -108,7 +122,7 @@ def main():
         nh = 0
         for _ in range(a.n):
             _write(td / "n.wav", _synth(np.zeros(n_ctrl), None, rng))
-            nh += _run(td / "n.wav")["verdict"] == "UNCERTAIN"
+            nh += _run(td / "n.wav")[2] == "UNCERTAIN"
         report["no_hum_control_uncertain_rate"] = round(nh / a.n, 3)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(report, indent=2), encoding="utf-8")

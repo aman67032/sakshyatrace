@@ -17,23 +17,24 @@ printed in the certificate and included in the signed particulars.
 **Limit:** this *records* custody; it cannot *prove* it. SHA-256 only proves post-intake integrity.
 No hardware write-blocker or mobile acquisition integration exists.
 
-## 3. ENF reliability (`prototype/results/enf_validation_report.json`, SYNTHETIC corpus, n=15/cell, 120 s clips)
-| SNR | genuine → false "splice" | 25 s deletion detected | foreign-insert detected |
+## 3. ENF reliability (`prototype/results/enf_validation_report.json`, SYNTHETIC corpus, n=10/cell, 120 s clips)
+Detector = frequency-step cue + new **phase-continuity cue** (`detect_phase_breaks`). Cuts are made on the *waveform*.
+| SNR | genuine → false "splice" | 25 s deletion detected (freq-only → combined) | foreign insert detected (freq-only → combined) |
 |-----|---|---|---|
-| 30 dB | 0% | 0% | 73% |
-| 20 dB | 0% | 0% | 60% |
-| 10 dB | 0% | 0% | 53% |
-| 0 dB | 0% | 0% | 87% |
+| 30 dB | 0% | 60% → 80% | 90% → 100% |
+| 20 dB | 0% | 30% → 40% | 90% → 90% |
+| 10 dB | 0% | 40% → 50% | 100% → 100% |
+| 0 dB | 0% | 40% → 40% | 100% → 100% |
 
-No-hum control → `UNCERTAIN` 100%.
-**Reading this honestly:** no false alarms on genuine clips, and no-hum audio is correctly refused. But the detector
-**misses deletion splices whose frequency step is below its 0.06 Hz threshold (0% here)** and catches foreign inserts
-only 53–87%. An *absence* of a detected splice is therefore **not** evidence of authenticity; the UI/verdict
-says `CONSISTENT` = "no discontinuity found", never "authentic". The corpus is synthetic; real-recording error
-rates need a lab-validated corpus (open item). The 87% at 0 dB vs 53% at 10 dB is non-monotonic — noise-driven
-jumps likely inflate detection at 0 dB; do not read it as better performance.
-**Added:** `assess_enf` (CONSISTENT / CANDIDATE_SPLICE / UNCERTAIN with reasons; SNR ≥ 10 dB and ≥ 30 s required),
-`grid_match_significance` (empirical p-value + z for the grid match, with window count so the p-value floor is visible).
+No-hum control → `UNCERTAIN` 100%. Real WHU recording, 4 genuine stretches (0–60, 0–80, 100–180, 110–170 s): 0 flags.
+**Correction:** my first validation run reported 0% deletion detection. That was a **harness bug** (the synthesizer kept phase
+continuous across the "cut"), not a true measurement. After fixing it, deletions are caught 40–80%, not 0%.
+**Honest reading:** no false alarms observed, but a 25 s deletion is still missed in roughly 20–60% of synthetic cases,
+and the phase cue adds only +0–20 points. n=10 per cell means ±15–30 points of sampling error; do not quote these as
+precise rates. `CONSISTENT` = "no discontinuity found", never "authentic". Phase breaks also fire on recorder pauses/codec
+drops, so they are candidates for examiner review. The corpus is synthetic; real-recording rates need a lab-validated corpus.
+**Added:** `assess_enf` (CONSISTENT / CANDIDATE_SPLICE / UNCERTAIN with reasons; SNR >= 10 dB and >= 30 s required),
+`grid_match_significance` (empirical p-value + z, window count shown so the p-value floor is visible).
 
 ## 4. Privacy claims (`docs/privacy_audit_static.json`)
 **Static audit PASS:** import graph of `/verify` (6 files) has no external URLs, beacons, XHR, WebSocket, analytics,

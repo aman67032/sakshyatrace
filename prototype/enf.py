@@ -323,7 +323,7 @@ def grid_match_significance(
     return {"best_r": round(best_r, 4), "p_value": round(p, 5), "n_windows": n, "z": round(z, 2)}
 
 
-def assess_enf(trace: ENFTraceResult, splices: List[ENFSpliceEvent]) -> dict:
+def assess_enf(trace: ENFTraceResult, splices: List[ENFSpliceEvent], phase_breaks: Optional[List[dict]] = None) -> dict:
     """Verdict taxonomy. A candidate splice is never reported as proof.
 
     CONSISTENT      - reliable ENF, no discontinuity found (NOT proof of authenticity)
@@ -348,10 +348,82 @@ def assess_enf(trace: ENFTraceResult, splices: List[ENFSpliceEvent]) -> dict:
     for s in splices:
         tail = float(np.mean(diffs >= s.delta_hz))
         out.append({"cut_sec": s.cut_sec, "delta_hz": s.delta_hz, "tail_prob_within_recording": round(tail, 4)})
+    pbs = phase_breaks or []
+    flagged = bool(out or pbs)
     return {
-        "verdict": "CANDIDATE_SPLICE" if out else "CONSISTENT",
-        "reasons": [] if out else ["no discontinuity above threshold (absence is not proof of authenticity)"],
+        "verdict": "CANDIDATE_SPLICE" if flagged else "CONSISTENT",
+        "reasons": [] if flagged else ["no discontinuity above threshold (absence is not proof of authenticity)"],
         "splices": out,
+        "phase_breaks": pbs,
         "duration_sec": round(dur, 1),
         "snr_db_median": trace.snr_db_median,
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase-continuity detector: catches cuts whose *frequency* step is tiny
+# ---------------------------------------------------------------------------
+def detect_phase_breaks(
+    wav_path: Path,
+    harmonic: int,
+    center_freq_hz: float,
+    half_band_hz: float = 1.0,
+    fit_sec: float = 3.0,
+    guard_sec: float = 0.5,
+    step_sec: float = 0.25,
+    min_jump_rad: float = 1.0,
+) -> List[dict]:
+    """Detect abrupt phase jumps in the mains tone (cut / paste / deletion).
+
+    Band-passes the chosen harmonic, takes its analytic phase, fits a line on each
+    side of every candidate point (excluding a guard zone for filter smear) and
+    measures the mismatch of the two extrapolations at that point. A genuine
+    continuous recording has near-zero mismatch; a cut at an arbitrary point lands
+    at a random phase. Also fires on recorder pauses / codec frame drops, so it is
+    a *candidate* cue only.
+    """
+    from scipy.signal import butter, hilbert, sosfiltfilt
+
+    fs, x = _read_wav_mono_float(Path(wav_path))
+    if fs > 1200:
+        g = math.gcd(800, fs)
+        x = resample_poly(x, 800 // g, fs // g)
+        fs = 800
+    f0 = harmonic * center_freq_hz
+    lo, hi = max(1.0, f0 - half_band_hz), min(fs / 2 - 1.0, f0 + half_band_hz)
+    if hi <= lo or len(x) < int(2 * fit_sec * fs) + 10:
+        return []
+    sos = butter(4, [lo, hi], btype="band", fs=fs, output="sos")
+    ph = np.unwrap(np.angle(hilbert(sosfiltfilt(sos, x))))
+    n = len(ph)
+    W, G, S = int(fit_sec * fs), int(guard_sec * fs), max(1, int(step_sec * fs))
+    pos = np.arange(W + G, n - W - G, S)
+    if len(pos) < 8:
+        return []
+    jump = np.empty(len(pos))
+    tl = np.arange(W - G) / fs
+    for j, p in enumerate(pos):
+        a = ph[p - W : p - G]
+        b = ph[p + G : p + W]
+        ca = np.polyfit(tl, a, 1)
+        cb = np.polyfit(tl, b, 1)
+        # extrapolate: end of left fit -> p ; start of right fit back -> p
+        left_at_p = np.polyval(ca, tl[-1] + (G + 0) / fs)
+        right_at_p = np.polyval(cb, -(G) / fs)
+        jump[j] = abs(left_at_p - right_at_p)
+    med = float(np.median(jump))
+    mad = float(np.median(np.abs(jump - med))) * 1.4826 + 1e-6
+    thr = max(min_jump_rad, med + 8.0 * mad)
+    out: List[dict] = []
+    i = 0
+    while i < len(pos):
+        if jump[i] >= thr:
+            k = i
+            while k + 1 < len(pos) and jump[k + 1] >= thr:
+                k += 1
+            pk = i + int(np.argmax(jump[i : k + 1]))
+            out.append({"cut_sec": round(float(pos[pk]) / fs, 2), "phase_jump_rad": round(float(jump[pk]), 3)})
+            i = k + 1
+        else:
+            i += 1
+    return out
