@@ -39,7 +39,14 @@ jumps likely inflate detection at 0 dB; do not read it as better performance.
 **Static audit PASS:** import graph of `/verify` (6 files) has no external URLs, beacons, XHR, WebSocket, analytics,
 FormData uploads; only two same-origin GETs for bundled sample files; no layout `<script>` tags; CSP
 `connect-src 'self'`, `form-action 'none'`, no `unsafe-eval`; no analytics dependencies.
-**Not yet done:** an independent runtime network capture (HAR) on the deployed site and third-party pen-test.
+**Runtime capture (2026-12-19, Chrome DevTools network log on https://sakshyatrace.vercel.app/verify, "Try sample scam" run):**
+20 requests, all to `sakshyatrace.vercel.app`, all `GET`, 0 POST/PUT, 0 third-party origins, 0 analytics/error-reporting calls.
+They are: the page + 7 JS/CSS assets, Next.js route prefetches for `/` and `/workbench`, a 404 `favicon.ico`, and the 4 bundled
+sample files. The page's own counter read "0 external origins · 0 requests during scan (604 ms)" and the scan flagged
+4 problems (Canva edit, ₹45,000 vs ₹4,500, "2 peti" slang, ENF jump at ~1m 31s).
+**Scope of this test:** the built-in sample button, not a user-picked file (the capture tool could not read local paths outside
+its allowed roots, so a manual drag-and-drop run is still worth doing). One browser, no extensions. Not a third-party pen-test.
+**Not yet done:** independent pen-test; DPDP Act review.
 Static analysis cannot see browser extensions, Vercel-injected scripts, or third-party CDN behaviour.
 
 ## 5. Scalability (`prototype/results/scalability_report.json`, Python engine, 22-core Windows host)
