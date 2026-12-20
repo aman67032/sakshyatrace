@@ -65,26 +65,34 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "ENF_TIMESTAMP_RECOVERED": {
-      const rVal = typeof m.correlation_r === "number" ? m.correlation_r.toFixed(2) : "0.95";
+      const rVal = typeof m.correlation_r === "number" ? m.correlation_r.toFixed(2) : null;
       const iso = typeof m.matched_start_iso === "string" ? m.matched_start_iso : null;
+      if (!iso) {
+        const gridHz = typeof m.grid_family_hz === "number" ? `${m.grid_family_hz} Hz` : "50/60 Hz";
+        return {
+          title: `Continuous ${gridHz} mains hum detected (no splices)`,
+          subtitle: "Upload a reference power-grid log CSV to recover the exact recording timestamp.",
+          priority: "info",
+          badgeLabel: "Hum detected",
+          nextStepHint: "Pair this audio with a reference grid CSV for timestamp matching.",
+        };
+      }
       let formattedTime = "matched grid window";
-      if (iso) {
-        const d = new Date(iso);
-        if (!Number.isNaN(d.getTime())) {
-          formattedTime =
-            d.toLocaleString("en-IN", {
-              timeZone: "Asia/Kolkata",
-              day: "2-digit",
-              month: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: true,
-            }) + " IST";
-        }
+      const d = new Date(iso);
+      if (!Number.isNaN(d.getTime())) {
+        formattedTime =
+          d.toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            day: "2-digit",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          }) + " IST";
       }
       return {
         title: `Hidden recording time recovered: ${formattedTime}`,
-        subtitle: `Even with metadata stripped, background mains hum matched the grid log (r = ${rVal}).`,
+        subtitle: `Even with metadata stripped, background mains hum matched the grid log${rVal ? ` (r = ${rVal})` : ""}.`,
         priority: "attention",
         badgeLabel: "Time recovered",
         nextStepHint: "Confirm this timestamp matches the call log window.",
@@ -103,7 +111,12 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "AMBIGUOUS_TZ": {
-      const rawTs = typeof m.raw_ts === "string" ? m.raw_ts : null;
+      const rawTs =
+        typeof m.ts_raw === "string"
+          ? m.ts_raw
+          : typeof m.raw_ts === "string"
+            ? m.raw_ts
+            : null;
       return {
         title: "Call record is missing its timezone",
         subtitle: rawTs

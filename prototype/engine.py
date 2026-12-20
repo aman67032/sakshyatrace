@@ -706,7 +706,10 @@ def run_case_analysis(
             full_text = " ".join(full_text_parts)
             pdf_utr = _extract_utr(full_text)
             pdf_amt = _extract_inr(full_text)
-            suspicious_prod = any(k in producer.lower() for k in ("canva", "photoshop", "illustrator", "foxit", "edit"))
+            suspicious_prod = any(
+                k in producer.lower()
+                for k in ("canva", "photoshop", "illustrator", "gimp", "ilovepdf", "sejda", "foxit", "pdf editor")
+            )
             has_courier_overlay = any("courier" in f.lower() for f in fonts) and len(fonts) >= 2
 
             if suspicious_prod or (delta_hrs is not None and delta_hrs > 1.0) or has_courier_overlay:

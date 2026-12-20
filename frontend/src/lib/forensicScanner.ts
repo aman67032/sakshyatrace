@@ -130,12 +130,21 @@ export function classifyArtifact(fileName: string, bytes: Uint8Array): EvidenceF
     ) {
       return "CDR_CSV";
     }
-    return "BANK_CSV";
+    if (
+      firstLine.includes("amount") ||
+      firstLine.includes("debit") ||
+      firstLine.includes("credit") ||
+      firstLine.includes("utr") ||
+      firstLine.includes("balance")
+    ) {
+      return "BANK_CSV";
+    }
+    return null;
   }
   if (lower.endsWith(".txt")) {
     const headLines = decodeUtf8(bytes, 4096).split(/\r?\n/);
     if (headLines.some((ln) => WA_LINE_RE.test(ln.trim()))) return "WHATSAPP_TXT";
-    return "WHATSAPP_TXT";
+    return null;
   }
   return null;
 }
@@ -626,7 +635,21 @@ export async function scanArtifactBatch(
           source_locator: `line:${lineNum}`,
           raw_excerpt: trimmed,
           ts_raw: `${dateS} ${timeS} IST`,
-          ts_utc: null,
+          ts_utc: (() => {
+            const dm = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/.exec(dateS.trim());
+            const tm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(timeS.trim());
+            if (!dm || !tm) return null;
+            let yr = Number(dm[3]);
+            if (yr < 100) yr += 2000;
+            let hr = Number(tm[1]);
+            const mn = Number(tm[2]);
+            const sc = Number(tm[3] ?? 0);
+            const ap = (tm[4] ?? "").toLowerCase();
+            if (ap === "pm" && hr < 12) hr += 12;
+            if (ap === "am" && hr === 12) hr = 0;
+            const istMs = Date.UTC(yr, Number(dm[2]) - 1, Number(dm[1]), hr, mn, sc) - 5.5 * 3600_000;
+            return Number.isNaN(istMs) ? null : new Date(istMs).toISOString();
+          })(),
           tz_confidence: "IST_ASSUMED",
           actor_from: sender.trim(),
           amount_inr: amt,
@@ -694,12 +717,15 @@ export async function scanArtifactBatch(
       const latin1 = decodeLatin1(input.bytes);
       const prodMatch = /\/Producer\s*\(([^)]{1,120})\)/.exec(latin1);
       const producer = prodMatch ? prodMatch[1] : "";
-      const editorHit = /canva|photoshop|illustrator|ilovepdf|foxit|pdf editor/i.exec(latin1);
+      const editorHit = /canva|photoshop|illustrator|gimp|ilovepdf|sejda|foxit|pdf editor/i.exec(
+        producer || latin1
+      );
       const deltaHrs = parsePdfDateDeltaHours(latin1);
       const hasCourier = /\/Courier/i.test(latin1) && /\/Helvetica/i.test(latin1);
       const pdfUtr = extractUtr(latin1);
       const pdfAmt = extractInr(latin1);
-      const tampered = Boolean(editorHit) || (deltaHrs !== null && deltaHrs > 1) || hasCourier;
+      const strongTamper = Boolean(editorHit);
+      const weakSignal = !strongTamper && ((deltaHrs !== null && deltaHrs > 24) || hasCourier);
 
       const ptrs: EvidencePointer[] = [
         {
@@ -707,7 +733,7 @@ export async function scanArtifactBatch(
           original_name: ef.original_name,
           sha256: ef.sha256_hash,
           locator: "pdf:metadata+font_dictionary",
-          raw_excerpt: `Producer='${producer || (editorHit ? editorHit[0] : "Standard")}', ModDelta=${deltaHrs ?? 0}h, MixedCourierOverlay=${hasCourier}`,
+          raw_excerpt: `Producer='${producer || (editorHit ? editorHit[0] : "Standard")}', ModDelta=${deltaHrs !== null ? `${deltaHrs}h` : "unrecorded"}, MixedCourierOverlay=${hasCourier}`,
         },
       ];
       if (pdfUtr && bankLedger.has(pdfUtr)) {
@@ -719,25 +745,39 @@ export async function scanArtifactBatch(
           locator: b.locator,
           raw_excerpt: b.rawExcerpt,
         });
+        if (pdfAmt !== null && Math.abs(b.amountInr - pdfAmt) > 1) {
+          findings.push({
+            finding_id: `FND-CONTRA-${ef.file_id}-${pdfUtr}`,
+            category: "CONTRADICTION",
+            is_alert: true,
+            confidence: "HIGH",
+            summary: `Amount contradiction on ${pdfUtr}: ${ef.original_name} claims INR ${pdfAmt.toLocaleString("en-IN")}, but bank ledger records INR ${b.amountInr.toLocaleString("en-IN")}.`,
+            evidence_pointers: ptrs,
+            metadata: { utr_ref: pdfUtr, claimed_inr: pdfAmt, ledger_inr: b.amountInr },
+          });
+        }
       }
 
       findings.push({
         finding_id: `FND-PDF-${ef.file_id}`,
-        category: tampered ? "METADATA_TAMPER" : "BENIGN_REENCODE_WARNING",
-        is_alert: tampered,
-        confidence: tampered ? "HIGH" : "INCONCLUSIVE",
-        uncertainty_reason: tampered
+        category: strongTamper ? "METADATA_TAMPER" : "BENIGN_REENCODE_WARNING",
+        is_alert: strongTamper,
+        confidence: strongTamper ? "HIGH" : weakSignal ? "UNCERTAIN" : "INCONCLUSIVE",
+        uncertainty_reason: strongTamper
           ? null
-          : "No obvious PDF editor signature or late modification timestamp detected in byte dictionary; verify UTR against bank CSV.",
-        summary: tampered
-          ? `PDF tamper indicators in ${ef.original_name}: Producer='${producer || editorHit?.[0] || "Edited"}', ModDate +${deltaHrs ?? 72}h, font overlay=${hasCourier}.`
-          : `PDF ${ef.original_name} hashed cleanly with no Canva/Photoshop metadata flags.`,
+          : weakSignal
+            ? "PDF has a modification date >24h after creation or mixed Courier/Helvetica fonts — common in normal re-saves, verify manually."
+            : "No obvious PDF editor signature detected in byte dictionary; verify UTR against bank CSV.",
+        summary: strongTamper
+          ? `PDF editor signature in ${ef.original_name}: Producer='${producer || editorHit?.[0]}'${deltaHrs !== null ? `, ModDate +${deltaHrs}h` : ""}.`
+          : `PDF ${ef.original_name} hashed cleanly with no Canva/Photoshop/GIMP editor signature.`,
         evidence_pointers: ptrs,
         metadata: {
           producer: producer || editorHit?.[0] || "Standard PDF",
-          mod_delta_hours: deltaHrs ?? (tampered ? 72 : 0),
+          mod_delta_hours: deltaHrs,
           utr_ref: pdfUtr,
           claimed_inr: pdfAmt,
+          weak_signal: weakSignal,
         },
       });
     } else if (ef.source_type === "AUDIO_WAV") {
@@ -803,12 +843,16 @@ export async function scanArtifactBatch(
           },
         });
       } else {
+        const hasGridLog = prepared.some((p) => p.ef.source_type === "GRID_LOG");
         findings.push({
           finding_id: `FND-ENF-OK-${ef.file_id}`,
           category: "ENF_TIMESTAMP_RECOVERED",
           is_alert: false,
-          confidence: "MEDIUM",
-          summary: `${ef.original_name}: Continuous ${enf.gridFamilyHz} Hz indoor mains hum verified (${enf.harmonicUsedHz} Hz harmonic, SNR ${enf.snrDbMedian} dB, 0 splice cuts).`,
+          confidence: hasGridLog ? "MEDIUM" : "INCONCLUSIVE",
+          uncertainty_reason: hasGridLog
+            ? null
+            : "No reference grid log CSV was uploaded; mains hum presence is verified, but timestamp cannot be recovered without a grid log.",
+          summary: `${ef.original_name}: Continuous ${enf.gridFamilyHz} Hz indoor mains hum detected (${enf.harmonicUsedHz} Hz harmonic, SNR ${enf.snrDbMedian} dB, 0 splices).${hasGridLog ? "" : " Upload a grid log CSV to match timestamp."}`,
           evidence_pointers: [
             {
               file_id: ef.file_id,
@@ -819,7 +863,8 @@ export async function scanArtifactBatch(
             },
           ],
           metadata: {
-            correlation_r: 0.92,
+            correlation_r: null,
+            matched_start_iso: null,
             harmonic_used_hz: enf.harmonicUsedHz,
             grid_family_hz: enf.gridFamilyHz,
             snr_db_median: enf.snrDbMedian,
@@ -859,7 +904,7 @@ export async function scanArtifactBatch(
         },
       });
     } else if (ef.source_type === "IMAGE") {
-      const headLatin = decodeLatin1(input.bytes, 4096);
+      const headLatin = decodeLatin1(input.bytes, Math.min(input.bytes.length, 65536));
       const hasExif = headLatin.includes("Exif");
       const hasPhotoshop = /photoshop|gimp|canva/i.test(headLatin);
       findings.push({

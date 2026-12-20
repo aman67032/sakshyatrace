@@ -71,7 +71,7 @@ export function FullTimelineView({ events }: FullTimelineViewProps) {
             onClick={() => setTzAssumeUtc((v) => !v)}
             className="pressable min-h-[32px] rounded border border-amber-400 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
           >
-            {tzAssumeUtc ? "Preview as UTC (11:07 IST)" : "Preview as IST (05:37 IST)"}
+            {tzAssumeUtc ? "Previewing as UTC (+05:30 IST)" : "Previewing as local IST"}
           </button>
         </div>
       </div>
@@ -131,9 +131,16 @@ export function FullTimelineView({ events }: FullTimelineViewProps) {
             {rows.map((ev) => {
               const isAmb = ev.tz_confidence === "AMBIGUOUS";
               const displayTime = isAmb
-                ? tzAssumeUtc
-                  ? "14 Oct, 11:07:00 IST (?)"
-                  : "14 Oct, 05:37:00 IST (?)"
+                ? (() => {
+                    const ms = Date.parse(
+                      tzAssumeUtc
+                        ? ev.ts_raw.endsWith("Z")
+                          ? ev.ts_raw
+                          : `${ev.ts_raw}Z`
+                        : `${ev.ts_raw}+05:30`
+                    );
+                    return Number.isNaN(ms) ? `${ev.ts_raw} (?)` : `${formatIst(new Date(ms).toISOString())} (?)`;
+                  })()
                 : formatIst(ev.ts_utc);
               return (
                 <tr key={ev.event_id} className={isAmb ? "bg-amber-50/70" : "hover-surface"}>
