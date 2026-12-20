@@ -196,10 +196,14 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
+    import shutil
+
     state = _ensure_initialized(force_reanalyze=False)
     p = _paths()
     return {
         "status": "ok",
+        "engine_mode": "LOCAL_PYTHON_FSL",
+        "ocr_available": shutil.which("tesseract") is not None,
         "case_id": state["case_id"],
         "offline_mode": True,
         "audit_chain_valid": verify_audit_chain(p["db_path"]),

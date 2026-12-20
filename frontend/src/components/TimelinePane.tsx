@@ -63,6 +63,21 @@ const CATEGORY_STYLE: Record<
     dotClass: "bg-amber-700",
     badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
   },
+  UNVERIFIED_UTR: {
+    label: "Missing UTR",
+    dotClass: "bg-red-700",
+    badgeClass: "bg-red-50 text-red-900 border-red-200",
+  },
+  INVOICE_MATH_MISMATCH: {
+    label: "Invoice math mismatch",
+    dotClass: "bg-red-700",
+    badgeClass: "bg-red-50 text-red-900 border-red-200",
+  },
+  PIXEL_FORENSIC_ANOMALY: {
+    label: "Pixel indicator",
+    dotClass: "bg-amber-700",
+    badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
+  },
   VIDEO_GRID_PRIVACY_AUDIT: {
     label: "Video 50 Hz / GPS audit",
     dotClass: "bg-[#1F497D]",

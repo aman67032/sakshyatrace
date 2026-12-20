@@ -181,6 +181,55 @@ function parseCsvRows(text: string): Array<Record<string, string>> {
   });
 }
 
+function extractPdfOperatorsText(raw: string): string {
+  const parts: string[] = [];
+  for (const m of raw.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*(?:Tj|'|")/g)) {
+    parts.push(m[1].replace(/\\([()\\])/g, "$1"));
+  }
+  for (const m of raw.matchAll(/\[([\s\S]*?)\]\s*TJ/g)) {
+    for (const s of m[1].matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g)) {
+      parts.push(s[1].replace(/\\([()\\])/g, "$1"));
+    }
+  }
+  return parts.join(" ");
+}
+
+/** Inflate /FlateDecode PDF streams using built-in Web/Node DecompressionStream (0 deps). */
+export async function extractPdfTextNative(bytes: Uint8Array): Promise<string> {
+  const latin1 = decodeLatin1(bytes);
+  const chunks: string[] = [extractPdfOperatorsText(latin1)];
+  if (typeof DecompressionStream === "undefined") return chunks.join(" ");
+
+  let idx = 0;
+  let streams = 0;
+  while (idx < latin1.length && streams < 24) {
+    const sStart = latin1.indexOf("stream", idx);
+    if (sStart < 0) break;
+    const header = latin1.slice(Math.max(0, sStart - 220), sStart);
+    let dataStart = sStart + 6;
+    if (latin1[dataStart] === "\r" && latin1[dataStart + 1] === "\n") dataStart += 2;
+    else if (latin1[dataStart] === "\n" || latin1[dataStart] === "\r") dataStart += 1;
+    const sEnd = latin1.indexOf("endstream", dataStart);
+    if (sEnd < 0) break;
+    idx = sEnd + 9;
+    if (!/\/FlateDecode/i.test(header)) continue;
+    streams++;
+    try {
+      const slice = bytes.subarray(dataStart, sEnd);
+      const ab = slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) as ArrayBuffer;
+      const ds = new DecompressionStream("deflate");
+      const stream = new Blob([ab]).stream().pipeThrough(ds);
+      const outBuf = await new Response(stream).arrayBuffer();
+      const inflated = decodeLatin1(new Uint8Array(outBuf));
+      const txt = extractPdfOperatorsText(inflated);
+      if (txt.trim()) chunks.push(txt);
+    } catch {
+      // Skip non-standard or corrupted compressed stream safely
+    }
+  }
+  return chunks.join(" ");
+}
+
 function parsePdfDateDeltaHours(latin1: string): number | null {
   const cMatch = /\/CreationDate\s*\(D:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(latin1);
   const mMatch = /\/ModDate\s*\(D:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(latin1);
@@ -682,7 +731,25 @@ export async function scanArtifactBatch(
           });
         }
 
-        if (utr && amt !== null && bankLedger.has(utr)) {
+        if (utr && bankLedger.size > 0 && !bankLedger.has(utr)) {
+          findings.push({
+            finding_id: `FND-UNV-UTR-${ef.file_id}-${utr}`,
+            category: "UNVERIFIED_UTR",
+            is_alert: true,
+            confidence: "HIGH",
+            summary: `Unverified UTR ${utr}: referenced in ${ef.original_name} line ${lineNum}, but absent from all uploaded bank statement CSV entries (${bankLedger.size} checked).`,
+            evidence_pointers: [
+              {
+                file_id: ef.file_id,
+                original_name: ef.original_name,
+                sha256: ef.sha256_hash,
+                locator: `line:${lineNum}`,
+                raw_excerpt: trimmed,
+              },
+            ],
+            metadata: { utr_ref: utr, claimed_inr: amt, ledger_entries_checked: bankLedger.size },
+          });
+        } else if (utr && amt !== null && bankLedger.has(utr)) {
           const b = bankLedger.get(utr)!;
           if (Math.abs(b.amountInr - amt) > 1) {
             findings.push({
@@ -715,6 +782,7 @@ export async function scanArtifactBatch(
       });
     } else if (ef.source_type === "PDF_DOC") {
       const latin1 = decodeLatin1(input.bytes);
+      const extractedText = await extractPdfTextNative(input.bytes);
       const prodMatch = /\/Producer\s*\(([^)]{1,120})\)/.exec(latin1);
       const producer = prodMatch ? prodMatch[1] : "";
       const editorHit = /canva|photoshop|illustrator|gimp|ilovepdf|sejda|foxit|pdf editor/i.exec(
@@ -722,8 +790,8 @@ export async function scanArtifactBatch(
       );
       const deltaHrs = parsePdfDateDeltaHours(latin1);
       const hasCourier = /\/Courier/i.test(latin1) && /\/Helvetica/i.test(latin1);
-      const pdfUtr = extractUtr(latin1);
-      const pdfAmt = extractInr(latin1);
+      const pdfUtr = extractUtr(extractedText) ?? extractUtr(latin1);
+      const pdfAmt = extractInr(extractedText) ?? extractInr(latin1);
       const strongTamper = Boolean(editorHit);
       const weakSignal = !strongTamper && ((deltaHrs !== null && deltaHrs > 24) || hasCourier);
 
@@ -736,7 +804,17 @@ export async function scanArtifactBatch(
           raw_excerpt: `Producer='${producer || (editorHit ? editorHit[0] : "Standard")}', ModDelta=${deltaHrs !== null ? `${deltaHrs}h` : "unrecorded"}, MixedCourierOverlay=${hasCourier}`,
         },
       ];
-      if (pdfUtr && bankLedger.has(pdfUtr)) {
+      if (pdfUtr && bankLedger.size > 0 && !bankLedger.has(pdfUtr)) {
+        findings.push({
+          finding_id: `FND-UNV-UTR-${ef.file_id}-${pdfUtr}`,
+          category: "UNVERIFIED_UTR",
+          is_alert: true,
+          confidence: "HIGH",
+          summary: `Unverified UTR ${pdfUtr}: extracted from ${ef.original_name}, but absent from all uploaded bank statement CSV entries (${bankLedger.size} checked).`,
+          evidence_pointers: ptrs,
+          metadata: { utr_ref: pdfUtr, claimed_inr: pdfAmt, ledger_entries_checked: bankLedger.size },
+        });
+      } else if (pdfUtr && bankLedger.has(pdfUtr)) {
         const b = bankLedger.get(pdfUtr)!;
         ptrs.push({
           file_id: b.fileId,

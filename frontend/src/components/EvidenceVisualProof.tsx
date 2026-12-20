@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -17,6 +17,7 @@ import {
 import type { EnfPlotData, EvidenceFile, Finding } from "@/lib/types";
 import { EnfChart, type EnfChartHandle } from "@/components/EnfChart";
 import { VideoForensicInspector } from "@/components/VideoForensicInspector";
+import { analyzeImagePixels, type PixelForensicReport } from "@/lib/pixelForensics";
 
 interface EvidenceVisualProofProps {
   finding: Finding;
@@ -32,6 +33,28 @@ export function EvidenceVisualProof({
   const audioRef = useRef<HTMLAudioElement>(null);
   const chartRef = useRef<EnfChartHandle>(null);
   const quickLookRef = useRef<HTMLDialogElement>(null);
+  const [showEla, setShowEla] = useState(false);
+  const [pixelReport, setPixelReport] = useState<PixelForensicReport | null>(null);
+  const [pixelBusy, setPixelBusy] = useState(false);
+
+  const runElaToggle = async (imgUrl: string) => {
+    if (showEla) {
+      setShowEla(false);
+      return;
+    }
+    if (!pixelReport && !pixelBusy) {
+      setPixelBusy(true);
+      try {
+        const rep = await analyzeImagePixels(imgUrl);
+        setPixelReport(rep);
+      } catch {
+        setPixelReport(null);
+      } finally {
+        setPixelBusy(false);
+      }
+    }
+    setShowEla(true);
+  };
 
   const firstFileId = finding.evidence_pointers[0]?.file_id;
   const matchedFile = files.find((f) => f.file_id === firstFileId);
@@ -299,6 +322,34 @@ export function EvidenceVisualProof({
               before dismissing.
             </span>
           </div>
+          {!isPdf && rawUrl && (
+            <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-slate-800">
+                  Pixel forensics (Edge-Normalized ELA + Copy-Move)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => runElaToggle(rawUrl)}
+                  disabled={pixelBusy}
+                  className="pressable rounded border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-[#1F497D] hover:bg-slate-100 disabled:opacity-50"
+                >
+                  {pixelBusy ? "Analyzing…" : showEla ? "Hide ELA heatmap" : "Show ELA heatmap"}
+                </button>
+              </div>
+              {showEla && pixelReport && (
+                <div className="flex flex-col gap-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={pixelReport.elaHeatmapDataUrl}
+                    alt="Edge-normalized ELA heatmap"
+                    className="max-h-56 w-auto rounded border border-slate-200 object-contain"
+                  />
+                  <p className="text-[11px] text-slate-600">{pixelReport.summary}</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );

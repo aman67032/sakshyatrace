@@ -87,9 +87,13 @@ export async function ensureSchema(): Promise<void> {
           sha256_hash TEXT NOT NULL,
           size_bytes INTEGER NOT NULL,
           uploaded_at_utc TEXT NOT NULL,
-          finding_json JSONB
+          finding_json JSONB,
+          findings_json JSONB,
+          events_json JSONB
         )
       `;
+      await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS findings_json JSONB`;
+      await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS events_json JSONB`;
     })().catch((err) => {
       schemaPromise = null;
       throw err;
@@ -293,6 +297,35 @@ function buildSeedBankLedger(): Map<string, BankLedgerEntry> {
     }
   }
   return map;
+}
+
+export async function saveClientManifest(manifest: {
+  file: EvidenceFile;
+  sizeBytes: number;
+  findings: Finding[];
+  events: TimelineEvent[];
+}): Promise<CasePayload> {
+  await ensureSchema();
+  const sql = getSql();
+  const uploadedAt = new Date().toISOString();
+  const primary = manifest.findings[0] ?? null;
+  await sql`
+    INSERT INTO uploaded_artifacts (
+      file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json, findings_json, events_json
+    )
+    VALUES (
+      ${manifest.file.file_id}, ${manifest.file.original_name}, ${manifest.file.source_type},
+      ${manifest.file.sha256_hash}, ${manifest.sizeBytes}, ${uploadedAt},
+      ${primary ? JSON.stringify(primary) : null}::jsonb,
+      ${JSON.stringify(manifest.findings)}::jsonb,
+      ${JSON.stringify(manifest.events)}::jsonb
+    )
+    ON CONFLICT (file_id) DO UPDATE SET
+      finding_json = EXCLUDED.finding_json,
+      findings_json = EXCLUDED.findings_json,
+      events_json = EXCLUDED.events_json
+  `;
+  return composeCasePayload();
 }
 
 export async function saveUploadedArtifact(

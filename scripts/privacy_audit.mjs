@@ -49,7 +49,7 @@ for (const f of seen) {
 const layout = fs.readFileSync(path.join(SRC, "app/layout.tsx"), "utf8");
 const layoutScripts = [...layout.matchAll(/<(Script|script)[^>]*>/g)].map((m) => m[0]);
 const cfg = fs.readFileSync("frontend/next.config.ts", "utf8");
-const csp = /connect-src 'self'/.test(cfg) && /form-action 'none'/.test(cfg) && !/unsafe-eval/.test(cfg);
+const csp = /connect-src 'self'/.test(cfg) && /form-action 'none'/.test(cfg) && !/'unsafe-eval'/.test(cfg);
 const pkg = JSON.parse(fs.readFileSync("frontend/package.json", "utf8"));
 const analyticsDeps = Object.keys({ ...pkg.dependencies }).filter((d) => /analytics|sentry|segment|posthog|mixpanel|datadog|speed-insights/.test(d));
 

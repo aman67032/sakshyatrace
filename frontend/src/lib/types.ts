@@ -50,7 +50,10 @@ export interface Finding {
     | "BENIGN_REENCODE_WARNING"
     | "ENF_LOW_SNR_INCONCLUSIVE"
     | "CODED_SLANG_CLAIM"
-    | "VIDEO_GRID_PRIVACY_AUDIT";
+    | "VIDEO_GRID_PRIVACY_AUDIT"
+    | "UNVERIFIED_UTR"
+    | "INVOICE_MATH_MISMATCH"
+    | "PIXEL_FORENSIC_ANOMALY";
   is_alert: boolean;
   confidence: "HIGH" | "MEDIUM" | "UNCERTAIN" | "INCONCLUSIVE";
   uncertainty_reason?: string | null;

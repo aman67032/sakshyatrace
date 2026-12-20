@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { saveUploadedArtifact } from "@/lib/neon";
+import { saveClientManifest, saveUploadedArtifact } from "@/lib/neon";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +7,21 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
+    const ct = req.headers.get("content-type") ?? "";
+    if (ct.includes("application/json")) {
+      const body = await req.json();
+      if (!body?.file?.file_id || !body?.file?.sha256_hash) {
+        return NextResponse.json({ detail: "Invalid artifact manifest." }, { status: 400 });
+      }
+      const payload = await saveClientManifest({
+        file: body.file,
+        sizeBytes: Number(body.sizeBytes ?? 0),
+        findings: Array.isArray(body.findings) ? body.findings : [],
+        events: Array.isArray(body.events) ? body.events : [],
+      });
+      return NextResponse.json(payload);
+    }
+
     const form = await req.formData();
     const file = form.get("file");
     if (!file || !(file instanceof File)) {

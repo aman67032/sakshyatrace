@@ -190,6 +190,41 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
         nextStepHint: "Run the 0.5x Slow-Mo Video HUD to inspect grid lock, optical flicker, and cut windows.",
       };
     }
+    case "UNVERIFIED_UTR": {
+      const utr = String(m.utr_ref ?? "UTR");
+      return {
+        title: `UTR ${utr} not found in uploaded bank statement`,
+        subtitle:
+          "The claim references a transaction ID that does not appear in any uploaded bank CSV row — possible fabricated receipt.",
+        priority: "critical",
+        badgeLabel: "Missing UTR",
+        nextStepHint: "Verify this reference directly on the official bank portal or statement.",
+      };
+    }
+    case "INVOICE_MATH_MISMATCH": {
+      const detail = typeof m.detail === "string" ? m.detail : "Line-item subtotal/discount/tax does not equal the printed total.";
+      return {
+        title: "Invoice arithmetic mismatch detected (via local OCR)",
+        subtitle: detail,
+        priority: "critical",
+        badgeLabel: "Math mismatch",
+        nextStepHint: "Compare the printed total against the original merchant invoice and bank debit.",
+      };
+    }
+    case "PIXEL_FORENSIC_ANOMALY": {
+      const clones = typeof m.clone_count === "number" ? m.clone_count : 0;
+      return {
+        title:
+          clones > 0
+            ? `Candidate pixel/clone anomaly detected (${clones} cluster${clones === 1 ? "" : "s"})`
+            : "Localized ELA pixel compression outlier detected",
+        subtitle:
+          "Toggle the ELA heatmap inside Quick Look to inspect suspicious regions. Indicator only — not standalone proof of forgery.",
+        priority: "attention",
+        badgeLabel: "Pixel indicator",
+        nextStepHint: "Inspect the highlighted region visually and corroborate with bank/source records.",
+      };
+    }
   }
 }
 

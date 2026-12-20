@@ -10,6 +10,7 @@ export async function GET() {
     const reviews = await fetchReviews();
     return NextResponse.json({
       status: "ok",
+      engine_mode: "VERCEL_NEON_SERVERLESS",
       case_id: caseSeed.case_id,
       database: "neon-postgres",
       audit_chain_valid: verifyAuditChain(reviews),
