@@ -37,14 +37,19 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "METADATA_TAMPER": {
-      const prod = String(m.producer ?? "an external editor");
-      const hrs = typeof m.mod_delta_hours === "number" ? Math.round(m.mod_delta_hours / 24) : 3;
+      const isImage = f.finding_id.startsWith("FND-IMG-") || f.evidence_pointers.some((p) => p.locator.startsWith("image:"));
+      const prod = m.producer ? String(m.producer) : isImage ? "an image editor" : "an external editor";
+      const hrs = typeof m.mod_delta_hours === "number" ? Math.round(m.mod_delta_hours / 24) : null;
       return {
-        title: `PDF receipt edited in ${prod.split(" ")[0]} ~${hrs} days later`,
-        subtitle: "File metadata and font layers indicate the amount text was overlaid after creation.",
+        title: isImage
+          ? `Image metadata contains ${prod.split(" ")[0]} edit signature`
+          : `PDF receipt edited in ${prod.split(" ")[0]}${hrs !== null ? ` ~${hrs} days later` : ""}`,
+        subtitle: isImage
+          ? "Header XMP/EXIF bytes show an editing tool signature (Photoshop, GIMP, or Canva)."
+          : "File metadata and font layers indicate the document was modified after creation.",
         priority: "critical",
-        badgeLabel: "Edited PDF",
-        nextStepHint: "Review the metadata red flags and open the PDF receipt to verify.",
+        badgeLabel: isImage ? "Edited image" : "Edited PDF",
+        nextStepHint: "Review the metadata red flags and inspect the original file to verify.",
       };
     }
     case "ENF_SPLICE_DETECTED": {
@@ -61,8 +66,24 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
     }
     case "ENF_TIMESTAMP_RECOVERED": {
       const rVal = typeof m.correlation_r === "number" ? m.correlation_r.toFixed(2) : "0.95";
+      const iso = typeof m.matched_start_iso === "string" ? m.matched_start_iso : null;
+      let formattedTime = "matched grid window";
+      if (iso) {
+        const d = new Date(iso);
+        if (!Number.isNaN(d.getTime())) {
+          formattedTime =
+            d.toLocaleString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            }) + " IST";
+        }
+      }
       return {
-        title: "Hidden recording time recovered: 14 Oct, 11:12 AM IST",
+        title: `Hidden recording time recovered: ${formattedTime}`,
         subtitle: `Even with metadata stripped, background mains hum matched the grid log (r = ${rVal}).`,
         priority: "attention",
         badgeLabel: "Time recovered",
@@ -72,30 +93,39 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
     case "TIMELINE_GAP": {
       const hrs = typeof m.gap_hours === "number" ? m.gap_hours.toFixed(1) : "6.2";
       const calls = typeof m.hidden_cdr_count === "number" ? m.hidden_cdr_count : 4;
+      const amt = typeof m.gap_amount_inr === "number" ? ` & ${formatInr(m.gap_amount_inr)} transfer` : "";
       return {
-        title: `${hrs}-hour chat silence during ${calls} calls & ₹80,000 transfer`,
-        subtitle: "No WhatsApp messages appear while voice calls and a high-value transfer occurred.",
+        title: `${hrs}-hour chat silence during ${calls} calls${amt}`,
+        subtitle: "No WhatsApp messages appear while voice calls and transfers occurred.",
         priority: "attention",
         badgeLabel: "Missing chat window",
         nextStepHint: "Check whether messages were deleted or activity shifted to voice calls.",
       };
     }
     case "AMBIGUOUS_TZ": {
+      const rawTs = typeof m.raw_ts === "string" ? m.raw_ts : null;
       return {
         title: "Call record is missing its timezone",
-        subtitle: "Without a timezone label, 05:37 could mean 05:37 AM IST or 11:07 AM IST.",
+        subtitle: rawTs
+          ? `Timestamp "${rawTs}" lacks a UTC/IST offset, creating a 5h 30m ambiguity.`
+          : "Without a timezone label, local vs. UTC interpretation shifts the call by 5h 30m.",
         priority: "attention",
         badgeLabel: "Needs timezone check",
         nextStepHint: "Compare both candidate times against nearby bank and call records.",
       };
     }
     case "BENIGN_REENCODE_WARNING": {
+      const hasExif = Boolean(m.has_exif);
       return {
-        title: "WhatsApp screenshot (likely harmless re-save)",
-        subtitle: "Missing camera EXIF tags happen automatically on WhatsApp and do not prove tampering.",
+        title: hasExif
+          ? "Image has intact camera EXIF metadata"
+          : "Image has no camera EXIF (normal for screenshots / WhatsApp)",
+        subtitle: hasExif
+          ? "Standard camera EXIF headers are present and no Photoshop/Canva/GIMP editor signature was found."
+          : "Screenshots and messaging apps (WhatsApp/Telegram) strip camera EXIF automatically; missing EXIF does not prove tampering.",
         priority: "info",
         badgeLabel: "Likely harmless",
-        nextStepHint: "Verify the ₹80,000 payment directly in the bank statement and dismiss as benign.",
+        nextStepHint: "Cross-check any payment amount or UTR in this image against your bank statement CSV.",
       };
     }
     case "ENF_LOW_SNR_INCONCLUSIVE": {
