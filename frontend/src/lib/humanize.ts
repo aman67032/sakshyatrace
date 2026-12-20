@@ -115,6 +115,19 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "BENIGN_REENCODE_WARNING": {
+      const isPdf =
+        f.finding_id.startsWith("FND-PDF-") ||
+        f.evidence_pointers.some((p) => p.locator.startsWith("pdf:"));
+      if (isPdf) {
+        return {
+          title: "PDF metadata looks clean (no editor/tamper tags)",
+          subtitle:
+            "No Photoshop, Canva, or GIMP producer signature or suspicious creation-vs-modified gap was found.",
+          priority: "info",
+          badgeLabel: "Likely harmless",
+          nextStepHint: "Cross-check any amounts or UTRs in this PDF against your bank statement CSV.",
+        };
+      }
       const hasExif = Boolean(m.has_exif);
       return {
         title: hasExif
