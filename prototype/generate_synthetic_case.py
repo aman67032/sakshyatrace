@@ -160,7 +160,22 @@ def _write_wav_pcm(wav_path: Path, fs: int, pcm: np.ndarray) -> None:
 
 
 def _prepare_real_whu_enf_artifacts(out_dir: Path) -> dict:
-    """Use real MIT-licensed ENF-WHU-Dataset 003.wav, 003_ref.wav, and H0/01.wav."""
+    """Use real MIT-licensed ENF-WHU-Dataset 003.wav, 003_ref.wav, and H0/01.wav (offline-first)."""
+    bundled_dir = ROOT.parent / "frontend" / "public" / "case_data"
+    if not (REAL_ENF_DIR / "H1" / "003.wav").exists() and (bundled_dir / "real_whu_spliced_call.wav").exists():
+        import shutil
+        for fname in ("real_grid_ref_whu.csv", "real_whu_spliced_call.wav", "real_whu_h0_no_enf.wav"):
+            shutil.copy2(bundled_dir / fname, out_dir / fname)
+        return {
+            "source_repo": "ghua-ac/ENF-WHU-Dataset (MIT License)",
+            "real_audio_h1": "H1/003.wav",
+            "real_mains_ref": "H1_ref/003_ref.wav",
+            "real_negative_h0": "H0/01.wav",
+            "t1_sec_in_003": 45,
+            "t2_sec_in_003": 455,
+            "true_ref_offset_sec": 41,
+        }
+
     if not (REAL_ENF_DIR / "H1" / "003.wav").exists():
         fetch_all(REAL_ENF_DIR)
 

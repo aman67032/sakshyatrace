@@ -5,7 +5,8 @@
     "frontend/src/lib/humanize.ts",
     "frontend/src/lib/types.ts",
     "frontend/src/components/VideoForensicInspector.tsx",
-    "frontend/src/lib/forensicScanner.ts"
+    "frontend/src/lib/forensicScanner.ts",
+    "frontend/src/lib/ocrScanner.ts"
   ],
   "findings": [],
   "fetch_targets": [

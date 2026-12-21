@@ -391,7 +391,7 @@ def build_presentation() -> Path:
         bullets=[
             ("Backend & store", "Python 3.11, FastAPI, Pydantic v2, SQLite, and DuckDB."),
             ("Forensics & ENF", "SHA-256 vault, PyMuPDF font/ModDate checks, Pillow EXIF, NumPy/SciPy multi-harmonic STFT."),
-            ("Local NLP & UI", "Indian UTR/INR regex plus MiniLM-L12-v2 ONNX (CPU); Next.js 3-pane workbench."),
+            ("Local OCR & UI", "Self-hosted Tesseract LSTM OCR + Indian UTR/INR/slang rules; Next.js 3-pane workbench."),
         ],
         title_color=NAVY,
         fill_color=BG_SUBTLE,
@@ -461,7 +461,7 @@ def build_presentation() -> Path:
         title="5–6 member finale work split",
         bullets=[
             ("Backend & ENF DSP (2)", "Audio harmonic tracking, multi-source parser adapters, and audit export."),
-            ("NLP & Doc Forensics (1)", "MiniLM Hinglish linking, PDF object tree, and receipt checks."),
+            ("OCR & Doc Forensics (1)", "Tesseract LSTM OCR, PDF FlateDecode/object tree, and invoice math checks."),
             ("Workbench & QA (2–3)", "Next.js inspector polish, failure-case testing, and jury pitch."),
         ],
         title_color=TEAL,
@@ -600,7 +600,7 @@ def build_presentation() -> Path:
         title="Public datasets, models, and libraries used",
         bullets=[
             ("Real audio & grid dataset (MIT)", "ghua-ac/ENF-WHU-Dataset (Hua et al., IEEE TIFS 2021): real 8 kHz H1/003.wav, 400 Hz mains H1_ref/003_ref.wav, and H0/01.wav."),
-            ("Local multilingual NLP", "paraphrase-multilingual-MiniLM-L12-v2 (Reimers & Gurevych) for Hinglish semantic linking; deterministic Indian regex."),
+            ("Self-hosted ML OCR & Hinglish parser", "Tesseract.js LSTM WASM OCR (same-origin offline) + deterministic Indian UTR/INR/slang rules."),
             ("Backend & signal DSP", "Python 3.11, FastAPI, Pydantic v2, SQLite, NumPy, SciPy (multi-harmonic STFT), pytest (10/10 passing)."),
             ("Document & image checks", "PyMuPDF (fitz) PDF metadata/font inspection, ReportLab, Pillow EXIF and WhatsApp re-encode heuristics."),
             ("Cloud & frontend stack", "Next.js 15, React, Tailwind CSS, Three.js, StageShow, Neon Postgres serverless audit chain; zero-PII Case-SYN-001."),

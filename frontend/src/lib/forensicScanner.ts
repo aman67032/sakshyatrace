@@ -1,4 +1,5 @@
 import type { EvidenceFile, EvidencePointer, Finding, TimelineEvent } from "@/lib/types";
+import { runLocalOcrOnImage } from "@/lib/ocrScanner";
 
 export interface RawArtifactInput {
   name: string;
@@ -1007,6 +1008,98 @@ export async function scanArtifactBatch(
         ],
         metadata: { has_exif: hasExif },
       });
+
+      if (typeof window !== "undefined" && input.objectUrl) {
+        try {
+          const ocr = await runLocalOcrOnImage(input.objectUrl);
+          if (ocr) {
+            if (ocr.invoiceMath.mismatch && ocr.invoiceMath.detail) {
+              findings.push({
+                finding_id: `FND-OCR-MATH-${ef.file_id}`,
+                category: "INVOICE_MATH_MISMATCH",
+                is_alert: true,
+                confidence: "HIGH",
+                summary: `Invoice arithmetic mismatch in ${ef.original_name} (via local Tesseract OCR): ${ocr.invoiceMath.detail}`,
+                evidence_pointers: [
+                  {
+                    file_id: ef.file_id,
+                    original_name: ef.original_name,
+                    sha256: ef.sha256_hash,
+                    locator: "image:ocr_invoice_math",
+                    raw_excerpt: ocr.invoiceMath.detail,
+                  },
+                ],
+                metadata: {
+                  detail: ocr.invoiceMath.detail,
+                  subtotal: ocr.invoiceMath.subTotal,
+                  total: ocr.invoiceMath.total,
+                  expected_total: ocr.invoiceMath.expectedTotal,
+                },
+              });
+            }
+            if (ocr.utr && bankLedger.size > 0) {
+              const b = bankLedger.get(ocr.utr);
+              if (!b) {
+                findings.push({
+                  finding_id: `FND-OCR-UNV-${ef.file_id}-${ocr.utr}`,
+                  category: "UNVERIFIED_UTR",
+                  is_alert: true,
+                  confidence: "HIGH",
+                  summary: `Unverified UTR ${ocr.utr}: extracted via local OCR from ${ef.original_name}, but absent from all uploaded bank statement CSV entries (${bankLedger.size} checked).`,
+                  evidence_pointers: [
+                    {
+                      file_id: ef.file_id,
+                      original_name: ef.original_name,
+                      sha256: ef.sha256_hash,
+                      locator: "image:ocr_utr",
+                      raw_excerpt: `OCR UTR=${ocr.utr}${ocr.claimedAmountInr !== null ? `, Amount=INR ${ocr.claimedAmountInr}` : ""}`,
+                    },
+                  ],
+                  metadata: {
+                    utr_ref: ocr.utr,
+                    claimed_inr: ocr.claimedAmountInr,
+                    ledger_entries_checked: bankLedger.size,
+                  },
+                });
+              } else if (
+                ocr.claimedAmountInr !== null &&
+                Math.abs(b.amountInr - ocr.claimedAmountInr) > 1
+              ) {
+                findings.push({
+                  finding_id: `FND-OCR-CONTRA-${ef.file_id}-${ocr.utr}`,
+                  category: "CONTRADICTION",
+                  is_alert: true,
+                  confidence: "HIGH",
+                  summary: `Amount contradiction on ${ocr.utr}: local OCR on ${ef.original_name} reads INR ${ocr.claimedAmountInr.toLocaleString("en-IN")}, but bank ledger records INR ${b.amountInr.toLocaleString("en-IN")}.`,
+                  evidence_pointers: [
+                    {
+                      file_id: ef.file_id,
+                      original_name: ef.original_name,
+                      sha256: ef.sha256_hash,
+                      locator: "image:ocr_amount",
+                      raw_excerpt: `OCR UTR=${ocr.utr}, Claimed=INR ${ocr.claimedAmountInr}`,
+                    },
+                    {
+                      file_id: b.fileId,
+                      original_name: b.fileName,
+                      sha256: b.sha256,
+                      locator: b.locator,
+                      raw_excerpt: b.rawExcerpt,
+                    },
+                  ],
+                  metadata: {
+                    utr_ref: ocr.utr,
+                    claimed_inr: ocr.claimedAmountInr,
+                    ledger_inr: b.amountInr,
+                  },
+                });
+              }
+            }
+          }
+        } catch {
+          // OCR unavailable or failed; preserve header/metadata findings safely
+        }
+      }
     }
   }
 
