@@ -78,6 +78,11 @@ const CATEGORY_STYLE: Record<
     dotClass: "bg-amber-700",
     badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
   },
+  AI_SEMANTIC_LEAD: {
+    label: "AI semantic lead",
+    dotClass: "bg-purple-700",
+    badgeClass: "bg-purple-50 text-purple-900 border-purple-200",
+  },
   VIDEO_GRID_PRIVACY_AUDIT: {
     label: "Video 50 Hz / GPS audit",
     dotClass: "bg-[#1F497D]",

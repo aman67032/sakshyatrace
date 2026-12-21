@@ -1,5 +1,6 @@
 import type { EvidenceFile, EvidencePointer, Finding, TimelineEvent } from "@/lib/types";
 import { runLocalOcrOnImage } from "@/lib/ocrScanner";
+import { classifyHinglishIntent } from "@/lib/semanticAi";
 
 export interface RawArtifactInput {
   name: string;
@@ -730,6 +731,35 @@ export async function scanArtifactBatch(
               sender: sender.trim(),
             },
           });
+        } else {
+          const aiPred = classifyHinglishIntent(body);
+          if (aiPred.isSuspiciousLead) {
+            findings.push({
+              finding_id: `FND-AI-INTENT-${ef.file_id}-${lineNum}`,
+              category: "AI_SEMANTIC_LEAD",
+              is_alert: true,
+              confidence: "UNCERTAIN",
+              uncertainty_reason: `Local Hinglish intent model (${aiPred.modelId}, 5-fold CV F1=${aiPred.cvMacroF1}) flagged '${aiPred.predictedClass}' at ${Math.round(aiPred.probability * 100)}% probability. Human verification required.`,
+              summary: `AI Semantic Lead (${aiPred.predictedClass}, ${Math.round(aiPred.probability * 100)}%) in ${ef.original_name} line ${lineNum}: "${body.slice(0, 90)}"`,
+              evidence_pointers: [
+                {
+                  file_id: ef.file_id,
+                  original_name: ef.original_name,
+                  sha256: ef.sha256_hash,
+                  locator: `line:${lineNum}`,
+                  raw_excerpt: trimmed,
+                },
+              ],
+              metadata: {
+                model_id: aiPred.modelId,
+                intent_class: aiPred.predictedClass,
+                probability: aiPred.probability,
+                matched_terms: aiPred.matchedTerms,
+                cv_macro_f1: aiPred.cvMacroF1,
+                sender: sender.trim(),
+              },
+            });
+          }
         }
 
         if (utr && bankLedger.size > 0 && !bankLedger.has(utr)) {

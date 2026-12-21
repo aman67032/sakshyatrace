@@ -6,6 +6,8 @@
     "frontend/src/lib/types.ts",
     "frontend/src/components/VideoForensicInspector.tsx",
     "frontend/src/lib/forensicScanner.ts",
+    "frontend/src/lib/semanticAi.ts",
+    "frontend/src/data/hinglish_semantic_model.json",
     "frontend/src/lib/ocrScanner.ts"
   ],
   "findings": [],

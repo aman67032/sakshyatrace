@@ -225,6 +225,18 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
         nextStepHint: "Inspect the highlighted region visually and corroborate with bank/source records.",
       };
     }
+    case "AI_SEMANTIC_LEAD": {
+      const intent = String(m.intent_class ?? "SUSPICIOUS_INTENT").replace(/_/g, " ");
+      const prob = typeof m.probability === "number" ? `${Math.round(m.probability * 100)}%` : "AI";
+      return {
+        title: `AI Semantic Lead: ${intent} (${prob} confidence)`,
+        subtitle:
+          "Flagged by the local Hinglish char/word-ngram classifier as an uncertain investigative lead — requires human verification.",
+        priority: "attention",
+        badgeLabel: "AI semantic lead",
+        nextStepHint: "Read the surrounding chat lines and confirm or dismiss as a false alarm.",
+      };
+    }
   }
 }
 

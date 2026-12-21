@@ -53,7 +53,8 @@ export interface Finding {
     | "VIDEO_GRID_PRIVACY_AUDIT"
     | "UNVERIFIED_UTR"
     | "INVOICE_MATH_MISMATCH"
-    | "PIXEL_FORENSIC_ANOMALY";
+    | "PIXEL_FORENSIC_ANOMALY"
+    | "AI_SEMANTIC_LEAD";
   is_alert: boolean;
   confidence: "HIGH" | "MEDIUM" | "UNCERTAIN" | "INCONCLUSIVE";
   uncertainty_reason?: string | null;

@@ -11,9 +11,10 @@ import { IssueWorkspace } from "@/components/IssueWorkspace";
 import { FullTimelineView } from "@/components/FullTimelineView";
 import { FilesVaultView } from "@/components/FilesVaultView";
 import { AuditReportView } from "@/components/AuditReportView";
+import { AiIntelligenceGraphView } from "@/components/AiIntelligenceGraphView";
 import { WorkbenchQuickGuide } from "@/components/WorkbenchQuickGuide";
 
-type TopTab = "ISSUES" | "TIMELINE" | "FILES" | "AUDIT";
+type TopTab = "ISSUES" | "GRAPH" | "TIMELINE" | "FILES" | "AUDIT";
 
 export default function WorkbenchPage() {
   const prefersReducedMotion = useReducedMotion();
@@ -38,6 +39,7 @@ export default function WorkbenchPage() {
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const tabBtnRefs = useRef<Record<TopTab, HTMLButtonElement | null>>({
     ISSUES: null,
+    GRAPH: null,
     TIMELINE: null,
     FILES: null,
     AUDIT: null,
@@ -361,9 +363,10 @@ export default function WorkbenchPage() {
             {(
               [
                 ["ISSUES", `1. Issues${data ? ` (${data.metrics.findings_count})` : ""}`],
-                ["TIMELINE", `2. Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
-                ["FILES", `3. Files & Upload${data ? ` (${data.metrics.files_count})` : ""}`],
-                ["AUDIT", `4. Certificate${data ? ` (${data.reviews.length})` : ""}`],
+                ["GRAPH", "2. AI Link Graph"],
+                ["TIMELINE", `3. Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
+                ["FILES", `4. Files & Upload${data ? ` (${data.metrics.files_count})` : ""}`],
+                ["AUDIT", `5. Certificate${data ? ` (${data.reviews.length})` : ""}`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -586,6 +589,13 @@ export default function WorkbenchPage() {
                     onSubmitReview={handleSubmitReview}
                   />
                 </div>
+              )}
+              {activeTab === "GRAPH" && (
+                <AiIntelligenceGraphView
+                  files={data.evidence_files}
+                  findings={data.findings}
+                  onSelectFinding={() => setActiveTab("ISSUES")}
+                />
               )}
               {activeTab === "TIMELINE" && <FullTimelineView events={data.events} />}
               {activeTab === "FILES" && (
