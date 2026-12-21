@@ -67,6 +67,7 @@ export function SakshyaParallaxStory() {
   const videoElRef = useRef<HTMLVideoElement>(null);
   const [scrollY, setScrollY] = useState(0);
   const [vh, setVh] = useState(900);
+  const [vw, setVw] = useState(1440);
   const [showChrome, setShowChrome] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [pointer, setPointer] = useState({ x: 0, y: 0 });
@@ -82,9 +83,11 @@ export function SakshyaParallaxStory() {
       raf = 0;
       const y = window.scrollY;
       const h = window.innerHeight || 900;
+      const w = window.innerWidth || 1440;
       setScrollY(y);
       setVh(h);
-      setShowChrome(y > Math.max(48, h * 0.08));
+      setVw(w);
+      setShowChrome(y > Math.max(40, h * 0.06));
     };
 
     const onScroll = () => {
@@ -92,7 +95,7 @@ export function SakshyaParallaxStory() {
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (mq.matches) return;
+      if (mq.matches || e.pointerType !== "mouse") return;
       const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
       const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
       setPointer({ x: nx, y: ny });
@@ -122,7 +125,7 @@ export function SakshyaParallaxStory() {
       {/* Bar-free corner chrome: hidden at p = 0, revealed cleanly on scroll */}
       <header
         aria-hidden={!showChrome}
-        className={`fixed inset-x-0 top-0 z-40 flex items-center justify-between px-5 py-4 transition-opacity duration-300 sm:px-8 ${
+        className={`fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 transition-opacity duration-300 sm:px-8 sm:py-4 ${
           showChrome
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none invisible opacity-0"
@@ -131,49 +134,52 @@ export function SakshyaParallaxStory() {
         <a
           href="#cover"
           tabIndex={showChrome ? 0 : -1}
-          className="inline-flex items-center gap-2 rounded-md bg-[#0b1220]/80 px-3 py-1.5 text-[#f1f5f9] backdrop-blur-sm"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#0b1220]/85 px-2.5 py-1.5 text-[#f1f5f9] backdrop-blur-sm sm:min-h-[38px] sm:px-3"
         >
-          <BrandLogo className="h-5 w-5" tone="light" />
-          <span className="text-sm font-semibold tracking-tight">SakshyaTrace</span>
+          <BrandLogo className="h-5 w-5 shrink-0" tone="light" />
+          <span className="hidden text-sm font-semibold tracking-tight sm:inline">SakshyaTrace</span>
         </a>
 
         <nav
           aria-label="Primary actions"
-          className="flex items-center gap-2"
+          className="flex items-center gap-1.5 sm:gap-2"
         >
           <Link
             href="/verify"
             tabIndex={showChrome ? 0 : -1}
-            className="pressable inline-flex min-h-[38px] items-center rounded-md border border-[#e2e8f0]/25 bg-[#0b1220]/75 px-3.5 text-xs font-medium text-[#f1f5f9] backdrop-blur-sm hover:bg-[#1a263a]"
+            className="pressable inline-flex min-h-[44px] items-center rounded-md border border-[#e2e8f0]/25 bg-[#0b1220]/85 px-2.5 text-[11px] font-medium text-[#f1f5f9] backdrop-blur-sm hover:bg-[#1a263a] sm:min-h-[38px] sm:px-3.5 sm:text-xs"
           >
-            Citizen Check
+            Citizen
+            <span className="hidden sm:inline">&nbsp;Check</span>
           </Link>
           <Link
             href="/workbench"
             tabIndex={showChrome ? 0 : -1}
-            className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#1a3e6f] px-3.5 text-xs font-medium text-[#f8fafc] hover:bg-[#23508e]"
+            className="pressable inline-flex min-h-[44px] items-center gap-1 rounded-md bg-[#1a3e6f] px-3 text-[11px] font-medium text-[#f8fafc] hover:bg-[#23508e] sm:min-h-[38px] sm:gap-1.5 sm:px-3.5 sm:text-xs"
           >
-            Police Workbench
+            Workbench
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </nav>
       </header>
 
-      {/* Five full-bleed multi-plane 2.5D parallax scenes */}
+      {/* Five full-bleed multi-plane 2.5D parallax scenes (tuned for both desktop and mobile) */}
       {SCENES.map((scene, idx) => {
+        const isMobile = vw < 640;
+        const depthScale = isMobile ? 0.58 : 1;
         const sceneTop = idx * vh;
         const progress = (scrollY - sceneTop) / Math.max(1, vh);
         const clamped = Math.max(-1, Math.min(1, progress));
 
-        // Subtle compositor-only multi-plane drift + opposing pointer parallax
-        const bgShift = reducedMotion ? 0 : clamped * -42;
-        const bgScale = reducedMotion ? 1.02 : 1.08 + Math.abs(clamped) * 0.03;
-        const pxBg = reducedMotion ? 0 : pointer.x * -10;
-        const pyBg = reducedMotion ? 0 : pointer.y * -6;
-        const pxMid = reducedMotion ? 0 : pointer.x * 8;
-        const pxNear = reducedMotion ? 0 : pointer.x * 20;
-        const midShift = reducedMotion ? 0 : clamped * -78;
-        const nearShift = reducedMotion ? 0 : clamped * -128;
+        // Compositor-only multi-plane drift (scroll on mobile + opposing pointer on desktop)
+        const bgShift = reducedMotion ? 0 : clamped * -42 * depthScale;
+        const bgScale = reducedMotion ? 1.02 : (isMobile ? 1.06 : 1.08) + Math.abs(clamped) * 0.03;
+        const pxBg = reducedMotion || isMobile ? 0 : pointer.x * -10;
+        const pyBg = reducedMotion || isMobile ? 0 : pointer.y * -6;
+        const pxMid = reducedMotion || isMobile ? 0 : pointer.x * 8;
+        const pxNear = reducedMotion || isMobile ? 0 : pointer.x * 20;
+        const midShift = reducedMotion ? 0 : clamped * -72 * depthScale;
+        const nearShift = reducedMotion ? 0 : clamped * -122 * depthScale;
         const titleOpacity =
           scene.align === "cover"
             ? reducedMotion
@@ -185,7 +191,7 @@ export function SakshyaParallaxStory() {
           <section
             key={scene.id}
             id={scene.id}
-            className="relative flex min-h-[100dvh] w-full items-center overflow-hidden border-b border-[#1e293b]/50"
+            className="relative flex min-h-[92dvh] w-full items-center overflow-hidden border-b border-[#1e293b]/50 sm:min-h-[100dvh]"
           >
             {/* z-scene: background photographic plate */}
             <div
@@ -202,7 +208,7 @@ export function SakshyaParallaxStory() {
               />
             </div>
 
-            {/* z-mid architectural calibration layer for depth parallax */}
+            {/* z-mid architectural calibration layer for multi-plane depth on desktop & mobile */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-10 opacity-30 will-change-transform"
@@ -210,24 +216,24 @@ export function SakshyaParallaxStory() {
                 transform: `translate3d(${pxMid.toFixed(1)}px, ${(midShift * 0.45).toFixed(1)}px, 0)`,
               }}
             >
-              <div className="mx-auto h-full max-w-[1280px] border-x border-[#94a3b8]/20" />
+              <div className="mx-3 h-full max-w-[1280px] border-x border-[#94a3b8]/25 sm:mx-auto" />
             </div>
 
-            {/* Subtle optical contrast scrim tailored to each copy pocket */}
+            {/* Optical contrast scrim: full vertical legibility on mobile, directional pocket on desktop */}
             <div
               aria-hidden="true"
               className={`pointer-events-none absolute inset-0 z-10 ${
                 scene.align === "left"
-                  ? "bg-gradient-to-r from-[#09101d]/90 via-[#09101d]/62 to-[#09101d]/10"
+                  ? "bg-gradient-to-b from-[#09101d]/80 via-[#09101d]/68 to-[#09101d]/85 md:bg-gradient-to-r md:from-[#09101d]/90 md:via-[#09101d]/62 md:to-[#09101d]/10"
                   : scene.align === "right"
-                    ? "bg-gradient-to-l from-[#09101d]/92 via-[#09101d]/60 to-[#09101d]/10"
-                    : "bg-gradient-to-b from-[#09101d]/62 via-[#09101d]/40 to-[#09101d]/88"
+                    ? "bg-gradient-to-b from-[#09101d]/80 via-[#09101d]/68 to-[#09101d]/85 md:bg-gradient-to-l md:from-[#09101d]/92 md:via-[#09101d]/60 md:to-[#09101d]/10"
+                    : "bg-gradient-to-b from-[#09101d]/68 via-[#09101d]/48 to-[#09101d]/90"
               }`}
             />
 
             {/* z-mid: monumental Z-sandwiched cover title OR scene narrative pocket */}
             <div
-              className="relative z-20 mx-auto w-full max-w-[1280px] px-6 py-20 will-change-transform sm:px-10"
+              className="relative z-20 mx-auto w-full max-w-[1280px] px-4 py-16 will-change-transform sm:px-10 sm:py-20"
               style={{
                 transform: `translate3d(0, ${midShift.toFixed(1)}px, 0)`,
                 opacity: titleOpacity,
@@ -235,27 +241,27 @@ export function SakshyaParallaxStory() {
             >
               {scene.align === "cover" ? (
                 <div className="flex flex-col items-center text-center">
-                  <BrandLogo className="mb-5 h-12 w-12" tone="light" />
-                  <h1 className="select-none text-[clamp(2.6rem,min(9.5vw,14dvh),8.5rem)] font-semibold leading-[0.94] tracking-[-0.04em] text-[#f1f5f9]">
+                  <BrandLogo className="mb-4 h-10 w-10 sm:mb-5 sm:h-12 sm:w-12" tone="light" />
+                  <h1 className="select-none text-[clamp(2.15rem,11vw,8.5rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-[#f1f5f9]">
                     {scene.headline}
                   </h1>
-                  <p className="mt-5 max-w-[58ch] text-base leading-relaxed text-[#dbe4f0] sm:text-lg">
+                  <p className="mt-4 max-w-[58ch] text-sm leading-relaxed text-[#dbe4f0] sm:mt-5 sm:text-lg">
                     Offline-first digital forensics triage for cybercrime cases. Cross-checks UPI
                     receipts, WhatsApp chats, bank CSVs, and 50 Hz audio/video hum, with every alert
                     linked to its raw SHA-256 source and a BSA 2023 Sec. 63(4) Schedule worksheet.
                   </p>
 
-                  <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                  <div className="mt-6 flex w-full flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
                     <Link
                       href="/verify"
-                      className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#e2e8f0]/35 bg-[#0b1220]/80 px-5 text-sm font-medium text-[#f1f5f9] hover:bg-[#162338]"
+                      className="pressable inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-[#e2e8f0]/35 bg-[#0b1220]/80 px-5 text-sm font-medium text-[#f1f5f9] hover:bg-[#162338]"
                     >
                       <Shield className="h-4 w-4 text-[#6ee7b7]" />
                       1930 Citizen Check (0 uploads)
                     </Link>
                     <Link
                       href="/workbench"
-                      className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#1a3e6f] px-5 text-sm font-medium text-[#f8fafc] hover:bg-[#23508e]"
+                      className="pressable inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md bg-[#1a3e6f] px-5 text-sm font-medium text-[#f8fafc] hover:bg-[#23508e]"
                     >
                       <UserCheck className="h-4 w-4" />
                       Investigator Workbench
@@ -264,28 +270,28 @@ export function SakshyaParallaxStory() {
                   </div>
 
                   {/* Grounded Hero Evidence Specification Strip */}
-                  <dl className="mt-10 grid w-full max-w-[920px] grid-cols-2 divide-y divide-[#94a3b8]/20 border-y border-[#94a3b8]/25 bg-[#09101d]/65 backdrop-blur-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                    <div className="px-4 py-3.5 text-left">
-                      <dt className="text-[11px] text-[#94a3b8]">Source linkage</dt>
-                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#f1f5f9] tabular-nums">
+                  <dl className="mt-8 grid w-full max-w-[920px] grid-cols-2 divide-y divide-[#94a3b8]/20 border-y border-[#94a3b8]/25 bg-[#09101d]/70 backdrop-blur-xs sm:mt-10 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                    <div className="px-3 py-2.5 text-left sm:px-4 sm:py-3.5">
+                      <dt className="text-[10.5px] text-[#94a3b8] sm:text-[11px]">Source linkage</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-semibold text-[#f1f5f9] tabular-nums sm:text-base">
                         8 / 8 (100%)
                       </dd>
                     </div>
-                    <div className="px-4 py-3.5 text-left">
-                      <dt className="text-[11px] text-[#94a3b8]">ENF-WHU 100 Hz match</dt>
-                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#5eead4] tabular-nums">
+                    <div className="px-3 py-2.5 text-left sm:px-4 sm:py-3.5">
+                      <dt className="text-[10.5px] text-[#94a3b8] sm:text-[11px]">ENF-WHU 100 Hz</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-semibold text-[#5eead4] tabular-nums sm:text-base">
                         r = 0.9489
                       </dd>
                     </div>
-                    <div className="px-4 py-3.5 text-left">
-                      <dt className="text-[11px] text-[#94a3b8]">Control false positives</dt>
-                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#f1f5f9] tabular-nums">
+                    <div className="px-3 py-2.5 text-left sm:px-4 sm:py-3.5">
+                      <dt className="text-[10.5px] text-[#94a3b8] sm:text-[11px]">False positives</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-semibold text-[#f1f5f9] tabular-nums sm:text-base">
                         0 / 2 controls
                       </dd>
                     </div>
-                    <div className="px-4 py-3.5 text-left">
-                      <dt className="text-[11px] text-[#94a3b8]">Offline CPU latency</dt>
-                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#f1f5f9] tabular-nums">
+                    <div className="px-3 py-2.5 text-left sm:px-4 sm:py-3.5">
+                      <dt className="text-[10.5px] text-[#94a3b8] sm:text-[11px]">Offline latency</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-semibold text-[#f1f5f9] tabular-nums sm:text-base">
                         410 ms
                       </dd>
                     </div>
