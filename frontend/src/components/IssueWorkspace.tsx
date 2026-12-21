@@ -265,15 +265,15 @@ export function IssueWorkspace({
   return (
     <div className="flex flex-col gap-4">
       {/* Top Progress & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-strong bg-surface px-4 py-3">
+        <div className="flex flex-wrap items-center gap-4">
           <div>
-            <div className="text-xs font-semibold text-slate-900 tabular-nums">
-              {reviewedCount} of {findings.length} issues reviewed
+            <div className="text-xs font-medium text-ink tabular-nums">
+              {reviewedCount} of {findings.length} reviewed
             </div>
-            <div className="mt-1 h-1.5 w-44 overflow-hidden rounded-full bg-slate-200">
+            <div className="mt-1.5 h-1.5 w-40 overflow-hidden rounded-full bg-canvas">
               <div
-                className="h-full w-full origin-left rounded-full bg-[#1F497D] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
                 style={{ transform: `scaleX(${progressRatio.toFixed(4)})` }}
               />
             </div>
@@ -293,10 +293,10 @@ export function IssueWorkspace({
                 type="button"
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
-                className={`pressable min-h-[36px] rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                className={`pressable min-h-[40px] rounded-md px-2.5 text-xs font-medium sm:min-h-[34px] ${
                   filter === key
-                    ? "bg-[#1F497D] text-white"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-accent text-white"
+                    : "bg-canvas text-ink-secondary hover:bg-line"
                 }`}
               >
                 {label}
@@ -309,7 +309,7 @@ export function IssueWorkspace({
           type="button"
           disabled={!nextUnreviewed && reviewedCount === findings.length}
           onClick={goToNextUnreviewed}
-          className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#1F497D] hover:bg-slate-50 disabled:opacity-45"
+          className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-xs font-medium text-accent hover:bg-subtle disabled:opacity-45 sm:min-h-[34px]"
         >
           {reviewedCount === findings.length ? "All issues reviewed" : "Next unreviewed"}
           {reviewedCount < findings.length && <ArrowRight className="h-3.5 w-3.5" />}
@@ -343,10 +343,10 @@ export function IssueWorkspace({
                     aria-current={isSelected ? "true" : undefined}
                     onClick={() => selectFindingWithDirection(f.finding_id)}
                     onKeyDown={(e) => handleKeyNav(e, idx)}
-                    className={`pressable w-full rounded-xl border p-3.5 text-left ${
+                    className={`pressable w-full rounded-md border p-3.5 text-left ${
                       isSelected
-                        ? "border-[#1F497D] bg-white ring-2 ring-[#1F497D]/20"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
+                        ? "border-accent border-l-[3px] bg-accent-soft/35"
+                        : "border-line bg-surface hover:border-line-strong hover:bg-subtle"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -387,7 +387,7 @@ export function IssueWorkspace({
           onPointerMove={onSheetPointerMove}
           onPointerUp={onSheetPointerEnd}
           onPointerCancel={onSheetPointerEnd}
-          className={`relative min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 ${
+          className={`relative min-w-0 overflow-hidden rounded-lg border border-line-strong bg-surface p-4 sm:p-5 ${
             mobileDetailOpen ? "flex flex-col gap-4" : "hidden lg:flex lg:flex-col lg:gap-4"
           }`}
         >

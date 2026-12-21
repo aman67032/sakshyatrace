@@ -39,17 +39,18 @@ export function AiIntelligenceGraphView({
   const leftNodes = files.slice(0, 12);
   const rightNodes = findings.slice(0, 14);
   const rowCount = Math.max(leftNodes.length, rightNodes.length, 4);
-  const svgHeight = Math.max(320, rowCount * 46 + 40);
+  const headerTopPad = 42;
+  const svgHeight = Math.max(360, rowCount * 46 + 76);
 
   const filePos = new Map<string, { x: number; y: number }>();
   leftNodes.forEach((f, idx) => {
-    const y = 30 + (idx / Math.max(1, leftNodes.length - 1)) * (svgHeight - 60);
+    const y = headerTopPad + 20 + (idx / Math.max(1, leftNodes.length - 1)) * (svgHeight - headerTopPad - 52);
     filePos.set(f.file_id, { x: 245, y });
   });
 
   const findingPos = new Map<string, { x: number; y: number; layer: "AI" | "LEDGER" | "SIGNAL" }>();
   rightNodes.forEach((f, idx) => {
-    const y = 30 + (idx / Math.max(1, rightNodes.length - 1)) * (svgHeight - 60);
+    const y = headerTopPad + 20 + (idx / Math.max(1, rightNodes.length - 1)) * (svgHeight - headerTopPad - 52);
     findingPos.set(f.finding_id, { x: 540, y, layer: classifyLayer(f) });
   });
 
@@ -84,84 +85,88 @@ export function AiIntelligenceGraphView({
   const signalCount = findings.filter((f) => classifyLayer(f) === "SIGNAL").length;
 
   const strokeFor = (layer: "AI" | "LEDGER" | "SIGNAL") =>
-    layer === "AI" ? "#7C3AED" : layer === "LEDGER" ? "#B91C1C" : "#0F766E";
+    layer === "AI" ? "#1A3E6F" : layer === "LEDGER" ? "#B91C1C" : "#0E6B7E";
 
   const fillFor = (layer: "AI" | "LEDGER" | "SIGNAL") =>
     layer === "AI"
-      ? "bg-purple-50 text-purple-950 border-purple-200"
+      ? "bg-accent-soft text-accent border-[#C7D5E8]"
       : layer === "LEDGER"
-        ? "bg-red-50 text-red-950 border-red-200"
-        : "bg-teal-50 text-teal-950 border-teal-200";
+        ? "bg-red-50 text-red-900 border-red-200"
+        : "bg-teal-50 text-teal-900 border-teal-200";
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Honest Hybrid AI Model Card */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-purple-950">
-            <Brain className="h-4 w-4 text-purple-700" />
-            Neural ML / AI Layer ({aiCount} leads)
+      {/* Flat Hairline-Divided Hybrid Model Legend */}
+      <div className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-lg border border-line-strong bg-surface md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+            <span className="h-2.5 w-2.5 rounded-xs bg-accent" aria-hidden="true" />
+            <Brain className="h-3.5 w-3.5 text-accent" />
+            Local ML / OCR ({aiCount})
           </div>
-          <p className="mt-1 text-[11.5px] leading-snug text-purple-900">
-            <strong>Tesseract v5 LSTM WASM OCR</strong> (text, UTR, invoice math) +{" "}
-            <strong>Hinglish Intent Classifier</strong> (char 3–5-gram + word n-gram logistic model,
-            5-fold CV macro-F1 <code>0.66</code> on synthetic corpus). Runs 100% locally — 0 API keys.
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+            Tesseract v5 LSTM WASM OCR (text, UTR, invoice math) + Hinglish intent logistic model
+            (5-fold CV macro-F1 <code className="font-mono">0.66</code> on synthetic corpus). Zero
+            API keys.
           </p>
         </div>
 
-        <div className="rounded-xl border border-red-200 bg-red-50/50 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-red-950">
-            <GitMerge className="h-4 w-4 text-red-700" />
-            Deterministic Ledger &amp; Rules ({ledgerCount})
+        <div className="p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+            <span className="h-2.5 w-2.5 rounded-xs bg-[#B91C1C]" aria-hidden="true" />
+            <GitMerge className="h-3.5 w-3.5 text-red-700" />
+            Ledger &amp; Rules ({ledgerCount})
           </div>
-          <p className="mt-1 text-[11.5px] leading-snug text-red-900">
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
             Exact UTR cross-checks, missing-UTR gate, amount contradictions, coded slang uncertainty
-            flagging, and CDR/chat timeline gaps. Zero hallucination risk.
+            flagging, and CDR/chat timeline gaps.
           </p>
         </div>
 
-        <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-teal-950">
-            <Cpu className="h-4 w-4 text-teal-700" />
+        <div className="p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+            <span className="h-2.5 w-2.5 rounded-xs bg-[#0E6B7E]" aria-hidden="true" />
+            <Cpu className="h-3.5 w-3.5 text-[#0E6B7E]" />
             Signal &amp; Byte Forensics ({signalCount})
           </div>
-          <p className="mt-1 text-[11.5px] leading-snug text-teal-900">
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
             50/100/150 Hz ENF Goertzel + phase-continuity analysis, MP4 GPS/encoder atom check, PDF
-            FlateDecode metadata, and edge-normalized ELA / copy-move pixel checks.
+            FlateDecode metadata, and edge-normalized ELA pixel checks.
           </p>
         </div>
       </div>
 
       {/* Interactive Cross-Source Evidence Correlation Graph */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="rounded-lg border border-line-strong bg-surface p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-950">
+            <h2 className="text-sm font-semibold text-ink">
               Cross-Source Evidence Correlation Graph
             </h2>
-            <p className="text-xs text-slate-600">
-              Every finding links directly to SHA-256-locked source files. Purple = AI lead · Red =
-              Ledger contradiction/rule · Teal = Signal/byte forensics.
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Every finding links directly to SHA-256-locked source files. Navy = ML/OCR · Crimson =
+              Ledger rule · Teal = Signal/byte forensics.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-ink-muted tabular-nums">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-            {edges.length} verified source links
+            {edges.length} source links
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <svg
             viewBox={`0 0 820 ${svgHeight}`}
-            className="min-w-[680px] w-full rounded-lg border border-slate-200 bg-slate-50/60"
+            className="min-w-[680px] w-full rounded-md border border-line bg-subtle"
           >
             {/* Column Headers */}
-            <text x="16" y="16" fontSize="10" fontWeight="700" fill="#475569">
+            <text x="16" y="24" fontSize="10" fontWeight="600" fill="#5B6574">
               LOCKED EVIDENCE SOURCES (SHA-256)
             </text>
-            <text x="540" y="16" fontSize="10" fontWeight="700" fill="#475569">
-              AI LEADS &amp; FORENSIC FINDINGS
+            <text x="540" y="24" fontSize="10" fontWeight="600" fill="#5B6574">
+              FINDINGS &amp; FORENSIC LEADS
             </text>
+            <line x1="16" y1="33" x2="804" y2="33" stroke="#E3E6EB" strokeWidth="1" />
 
             {/* Curved Edges */}
             {edges.map((e) => {
@@ -172,8 +177,8 @@ export function AiIntelligenceGraphView({
                   d={`M ${e.x1} ${e.y1} C ${cx} ${e.y1}, ${cx} ${e.y2}, ${e.x2} ${e.y2}`}
                   fill="none"
                   stroke={strokeFor(e.layer)}
-                  strokeWidth="1.8"
-                  strokeOpacity="0.65"
+                  strokeWidth="1.6"
+                  strokeOpacity="0.6"
                 />
               );
             })}
@@ -186,15 +191,15 @@ export function AiIntelligenceGraphView({
                   <rect
                     width="229"
                     height="32"
-                    rx="7"
+                    rx="5"
                     fill="#FFFFFF"
-                    stroke="#CBD5E1"
+                    stroke="#CDD3DC"
                     strokeWidth="1"
                   />
-                  <text x="10" y="14" fontSize="10.5" fontWeight="700" fill="#0F172A">
+                  <text x="10" y="14" fontSize="10.5" fontWeight="600" fill="#0F172A">
                     {ef.file_id} · {ef.original_name.slice(0, 26)}
                   </text>
-                  <text x="10" y="25" fontSize="9" fill="#64748B">
+                  <text x="10" y="25" fontSize="9.5" fill="#5B6574">
                     {humanizeFileType(ef.source_type)} · {ef.sha256_hash.slice(0, 10)}…
                   </text>
                 </g>
@@ -216,15 +221,15 @@ export function AiIntelligenceGraphView({
                   <rect
                     width="264"
                     height="32"
-                    rx="7"
+                    rx="5"
                     fill="#FFFFFF"
                     stroke={stroke}
-                    strokeWidth="1.4"
+                    strokeWidth="1.35"
                   />
-                  <text x="10" y="14" fontSize="10.5" fontWeight="700" fill="#0F172A">
+                  <text x="10" y="14" fontSize="10.5" fontWeight="600" fill="#0F172A">
                     {h.badgeLabel}: {h.title.slice(0, 26)}
                   </text>
-                  <text x="10" y="25" fontSize="9" fill="#475569">
+                  <text x="10" y="25" fontSize="9.5" fill="#475569">
                     {fnd.confidence} · {fnd.evidence_pointers.length} linked source(s)
                   </text>
                 </g>
@@ -233,7 +238,7 @@ export function AiIntelligenceGraphView({
           </svg>
         </div>
 
-        {/* Clickable Mobile-Friendly Legend List */}
+        {/* Clickable Mobile-Friendly Quick Jump Row */}
         <div className="mt-3 flex flex-wrap gap-1.5">
           {rightNodes.slice(0, 6).map((fnd) => {
             const layer = classifyLayer(fnd);
@@ -243,7 +248,7 @@ export function AiIntelligenceGraphView({
                 key={fnd.finding_id}
                 type="button"
                 onClick={() => onSelectFinding?.(fnd.finding_id)}
-                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold hover:opacity-85 ${fillFor(layer)}`}
+                className={`pressable min-h-[34px] rounded-md border px-2.5 py-1 text-[11px] font-medium hover:opacity-90 ${fillFor(layer)}`}
               >
                 {h.badgeLabel} ({fnd.confidence})
               </button>

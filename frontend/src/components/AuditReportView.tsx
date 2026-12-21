@@ -34,16 +34,18 @@ export function AuditReportView({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Integrity & Export Card */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
+      {/* Top Integrity & Export Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line-strong bg-surface p-5">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-bold text-slate-900">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-base font-semibold text-ink">
               Verification Dossier ({caseId})
             </h2>
             <span
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold ${
-                auditValid ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-900"
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${
+                auditValid
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : "border-red-200 bg-red-50 text-red-900"
               }`}
             >
               {auditValid ? (
@@ -54,7 +56,7 @@ export function AuditReportView({
               {auditValid ? "Hash chain valid" : "Hash chain tampered"}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-ink-secondary tabular-nums">
             {metrics.reviewed_count} of {metrics.findings_count} issues verified ·{" "}
             {metrics.source_linkage_pct.toFixed(0)}% linked to SHA-256 vault files (BSA 2023 Sec. 63 workflow).
           </p>
@@ -64,14 +66,14 @@ export function AuditReportView({
           <button
             type="button"
             onClick={() => setCertOpen(true)}
-            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1F497D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16375F]"
+            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-accent px-4 text-xs font-medium text-white hover:bg-accent-hover"
           >
             <FileCheck2 className="h-4 w-4" />
             BSA Sec. 63(4) Certificate (PDF)
           </button>
           <a
             href="/api/audit/export"
-            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
           >
             <Download className="h-4 w-4" />
             JSON dossier
@@ -80,7 +82,7 @@ export function AuditReportView({
             type="button"
             disabled={busy}
             onClick={onRerunClick}
-            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-50"
           >
             <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
             Reset &amp; re-run
@@ -88,38 +90,37 @@ export function AuditReportView({
         </div>
       </div>
 
-      {/* Decision History */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900">
-          Recorded investigator decisions ({reviews.length})
-        </h3>
+      {/* Chain-of-Custody Decision Ledger */}
+      <div className="overflow-hidden rounded-lg border border-line-strong bg-surface">
+        <div className="border-b border-line px-5 py-3.5">
+          <h3 className="text-sm font-semibold text-ink tabular-nums">
+            Recorded investigator decisions ({reviews.length})
+          </h3>
+        </div>
         {reviews.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-600">
+          <p className="px-5 py-6 text-xs text-ink-secondary">
             No decisions recorded yet. Go to the Issues tab and confirm or dismiss any finding to
             start the hash-chained audit trail.
           </p>
         ) : (
-          <div className="mt-3 flex flex-col gap-2.5">
+          <div className="divide-y divide-line">
             {reviews
               .slice()
               .reverse()
               .map((rev) => (
-                <div
-                  key={rev.decision_id}
-                  className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
-                >
+                <div key={rev.decision_id} className="px-5 py-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-ink">
                       {titleById.get(rev.finding_id) ?? rev.finding_id}
                     </span>
-                    <span className="rounded bg-white px-2 py-0.5 font-semibold text-[#1F497D]">
+                    <span className="rounded border border-[#C7D5E8] bg-accent-soft px-2 py-0.5 font-medium text-accent">
                       {formatReviewAction(rev.action)}
                     </span>
                   </div>
-                  <p className="mt-1 text-slate-700">
-                    Reviewer: <span className="font-mono">{rev.reviewer_id}</span> · Note: {rev.note}
+                  <p className="mt-1 text-ink-secondary">
+                    Reviewer: <span className="font-mono text-ink">{rev.reviewer_id}</span> · Note: {rev.note}
                   </p>
-                  <div className="mt-1.5 break-all font-mono text-[10.5px] text-slate-500 tabular-nums">
+                  <div className="mt-1.5 break-all font-mono text-[10.5px] text-ink-muted tabular-nums">
                     Entry hash: {rev.entry_hash} (prev: {rev.prev_hash.slice(0, 14)}…)
                   </div>
                 </div>

@@ -58,11 +58,11 @@ export function WorkbenchQuickGuide() {
       <button
         type="button"
         onClick={openModal}
-        className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-slate-200 bg-white/80 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
         title="Open 10-second triage guide"
       >
-        <HelpCircle className="h-3.5 w-3.5 text-[#1F497D]" />
-        10s Guide
+        <HelpCircle className="h-3.5 w-3.5 text-accent" />
+        Guide
       </button>
 
       <dialog
@@ -72,7 +72,7 @@ export function WorkbenchQuickGuide() {
         onClick={(e) => {
           if (e.target === e.currentTarget) closeModal();
         }}
-        className="dialog-material m-auto max-w-lg rounded-xl border border-slate-200 bg-white/95 p-4 text-slate-900 shadow-xl backdrop-blur-md"
+        className="dialog-material m-auto max-w-lg rounded-lg border border-line-strong bg-surface p-4 text-ink shadow-xl"
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>

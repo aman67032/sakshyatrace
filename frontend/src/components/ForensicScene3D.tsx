@@ -369,17 +369,11 @@ export default function ForensicScene3D() {
   }, []);
 
   return (
-    <div className="relative flex h-[340px] w-full flex-col overflow-hidden rounded-md border border-slate-300 bg-[#FAFAF8] sm:h-[420px]">
-      {/* Precision 8px L-corner registration marks */}
-      <span className="pointer-events-none absolute top-1.5 left-1.5 z-10 h-2.5 w-2.5 border-t-2 border-l-2 border-[#1F497D]" />
-      <span className="pointer-events-none absolute top-1.5 right-1.5 z-10 h-2.5 w-2.5 border-t-2 border-r-2 border-[#1F497D]" />
-      <span className="pointer-events-none absolute bottom-11 left-1.5 z-10 h-2.5 w-2.5 border-b-2 border-l-2 border-[#1F497D]" />
-      <span className="pointer-events-none absolute right-1.5 bottom-11 z-10 h-2.5 w-2.5 border-r-2 border-b-2 border-[#1F497D]" />
-
+    <div className="relative flex h-[340px] w-full flex-col overflow-hidden rounded-lg border border-line-strong bg-surface sm:h-[420px]">
       {/* Top Instrument Telemetry Strip */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white/90 px-3.5 py-1.5 font-mono text-[10.5px] text-slate-600 tabular-nums">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-subtle px-3.5 py-2 font-mono text-[11px] text-ink-muted tabular-nums">
         <span>ENF-WHU · 100 HZ · r = 0.9489</span>
-        <span className="rounded bg-red-50 px-1.5 py-0.5 font-semibold text-red-800">
+        <span className="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 font-medium text-red-800">
           SPLICE @ 91.0s
         </span>
       </div>
@@ -392,7 +386,7 @@ export default function ForensicScene3D() {
             role="img"
             aria-label="50 Hz ENF splice illustration"
           >
-            <path d="M20,115 Q80,65 140,105 T205,120" fill="none" stroke="#0e7490" strokeWidth="3.5" />
+            <path d="M20,115 Q80,65 140,105 T205,120" fill="none" stroke="#0e6b7e" strokeWidth="3.5" />
             <path d="M215,55 Q275,90 335,45 T400,65" fill="none" stroke="#b91c1c" strokeWidth="3.5" />
             <line x1="210" y1="20" x2="210" y2="155" stroke="#b91c1c" strokeDasharray="4 4" strokeWidth="2" />
             <text x="218" y="34" fontSize="11" fontWeight="bold" fill="#b91c1c">
@@ -403,17 +397,17 @@ export default function ForensicScene3D() {
       ) : (
         <div
           ref={mountRef}
-          className="h-full w-full flex-1"
+          className="h-full w-full flex-1 bg-[#FAFAF8]"
           aria-label="Interactive 3D wireframe scan of 50 Hz ENF audio splice and SHA-256 linked evidence plates"
         />
       )}
 
       {/* Bottom Instrument Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/90 px-3 py-1.5 backdrop-blur-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-subtle px-3 py-2">
         <button
           type="button"
           onClick={() => setScanTick((t) => t + 1)}
-          className="pressable inline-flex min-h-[30px] items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+          className="pressable inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 font-mono text-[11px] font-medium text-ink-secondary hover:bg-canvas hover:text-ink"
         >
           <RotateCcw className="h-3 w-3" />
           Replay scan
@@ -424,10 +418,10 @@ export default function ForensicScene3D() {
             type="button"
             aria-pressed={mode === "ENF"}
             onClick={() => setMode("ENF")}
-            className={`pressable min-h-[30px] rounded px-2.5 py-1 text-[11px] font-semibold ${
+            className={`pressable min-h-[32px] rounded-md px-2.5 text-[11px] font-medium ${
               mode === "ENF"
-                ? "bg-[#1F497D] text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-accent text-white"
+                : "bg-canvas text-ink-secondary hover:bg-line"
             }`}
           >
             ENF splice view
@@ -436,10 +430,10 @@ export default function ForensicScene3D() {
             type="button"
             aria-pressed={mode === "VAULT"}
             onClick={() => setMode("VAULT")}
-            className={`pressable min-h-[30px] rounded px-2.5 py-1 text-[11px] font-semibold ${
+            className={`pressable min-h-[32px] rounded-md px-2.5 text-[11px] font-medium ${
               mode === "VAULT"
-                ? "bg-[#1F497D] text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-accent text-white"
+                : "bg-canvas text-ink-secondary hover:bg-line"
             }`}
           >
             Evidence vault view
