@@ -2,11 +2,13 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Play, Shield, ShieldCheck, UserCheck, X } from "lucide-react";
+import { ArrowRight, Play, Shield, UserCheck, X } from "lucide-react";
+import { SakshyaLogo } from "@/components/SakshyaLogo";
 
 interface SceneDef {
   id: string;
   image: string;
+  nearLayer?: string;
   alt: string;
   align: "cover" | "left" | "right" | "center";
   headline: string;
@@ -18,10 +20,11 @@ const SCENES: SceneDef[] = [
   {
     id: "cover",
     image: "/parallax/scene-1-cover.jpg",
+    nearLayer: "/parallax/layer-1-near.jpg",
     alt: "Dimly lit digital forensics examination room at dusk with brushed-steel desk and glass windows",
     align: "cover",
     headline: "SAKSHYATRACE",
-    body: "Digital evidence triage with every alert linked to its raw source.",
+    body: "Offline-first digital forensics triage. Cross-check receipts, chats, bank CSVs, and 50 Hz audio/video hum with every alert linked to its raw source.",
   },
   {
     id: "receipt",
@@ -44,6 +47,7 @@ const SCENES: SceneDef[] = [
   {
     id: "enf",
     image: "/parallax/scene-4-enf.jpg",
+    nearLayer: "/parallax/layer-4-near.jpg",
     alt: "High-voltage electrical transmission towers against a deep twilight teal sky",
     align: "center",
     headline: "Hidden time in the hum of the grid.",
@@ -122,7 +126,7 @@ export function SakshyaParallaxStory() {
           tabIndex={showChrome ? 0 : -1}
           className="inline-flex items-center gap-2 rounded-md bg-[#0b1220]/70 px-3 py-1.5 text-[#f1f5f9] backdrop-blur-sm"
         >
-          <ShieldCheck className="h-4 w-4 text-[#7fb3e8]" strokeWidth={2} />
+          <SakshyaLogo className="h-4 w-4 text-[#7fb3e8]" />
           <span className="text-sm font-semibold tracking-tight">SakshyaTrace</span>
         </a>
 
@@ -212,10 +216,30 @@ export function SakshyaParallaxStory() {
                   <h1 className="select-none text-[clamp(2.8rem,min(10.5vw,16dvh),9.5rem)] font-semibold leading-[0.94] tracking-[-0.04em] text-[#f1f5f9]">
                     {scene.headline}
                   </h1>
-                  <p className="mt-6 max-w-[52ch] text-base leading-relaxed text-[#dbe4f0] sm:text-lg">
+                  <p className="mt-6 max-w-[56ch] text-base leading-relaxed text-[#dbe4f0] sm:text-lg">
                     {scene.body}
                   </p>
-                  <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <dl className="mt-6 grid grid-cols-1 gap-4 border-y border-[#e2e8f0]/15 py-3.5 text-left sm:grid-cols-3 sm:gap-6">
+                    <div>
+                      <dt className="font-mono text-[11px] text-[#93c5fd]">SHA-256 Vault</dt>
+                      <dd className="mt-0.5 text-xs text-[#dbe4f0]">
+                        Read-only intake hashing with 100% source linkage
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-[11px] text-[#93c5fd]">50 Hz ENF Audio &amp; Video</dt>
+                      <dd className="mt-0.5 text-xs text-[#dbe4f0]">
+                        Grid timestamp recovery &amp; splice detection (r = 0.9489)
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-[11px] text-[#93c5fd]">BSA 2023 Sec. 63(4)</dt>
+                      <dd className="mt-0.5 text-xs text-[#dbe4f0]">
+                        Part A &amp; Part B Schedule worksheet + 1930 citizen check
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                     <Link
                       href="/verify"
                       className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#e2e8f0]/35 bg-[#0b1220]/70 px-5 text-sm font-medium text-[#f1f5f9] hover:bg-[#162338]"
@@ -331,7 +355,23 @@ export function SakshyaParallaxStory() {
               )}
             </div>
 
-            {/* z-near: foreground atmospheric ridge drifting faster than text for 2.5D depth */}
+            {/* z-near: foreground Nano Banana silhouette layer drifting 2.5x faster */}
+            {scene.nearLayer && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-30 mix-blend-screen will-change-transform"
+                style={{
+                  transform: `translate3d(0, ${nearShift.toFixed(1)}px, 0) scale(1.06)`,
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={scene.nearLayer}
+                  alt=""
+                  className="h-full w-full object-cover object-center opacity-90"
+                />
+              </div>
+            )}
             {scene.align === "cover" && (
               <div
                 aria-hidden="true"

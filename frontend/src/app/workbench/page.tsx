@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CheckCircle2, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
+import { SakshyaLogo } from "@/components/SakshyaLogo";
 import type { CasePayload, ReviewDecision } from "@/lib/types";
 import { EASE_OUT } from "@/lib/motion";
 import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry } from "@/lib/forensicScanner";
@@ -325,7 +326,7 @@ export default function WorkbenchPage() {
               className="pressable inline-flex items-center gap-2 rounded-md px-1 py-0.5 text-ink hover:bg-subtle"
               title="Back to Home"
             >
-              <ShieldCheck className="h-5 w-5 text-accent" strokeWidth={2} />
+              <SakshyaLogo className="h-5 w-5 text-accent" />
               <span className="text-[15px] font-semibold tracking-tight">SakshyaTrace</span>
             </Link>
             {data && (
