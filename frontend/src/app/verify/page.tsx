@@ -15,7 +15,7 @@ import {
   Upload,
   Video,
 } from "lucide-react";
-import { SakshyaLogo } from "@/components/SakshyaLogo";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   scanArtifactBatch,
   type BatchScanResult,
@@ -208,7 +208,7 @@ export default function CitizenVerifyPage() {
         <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <Link href="/" className="inline-flex items-center gap-2 font-semibold text-ink">
-              <SakshyaLogo className="h-5 w-5 text-accent" />
+              <BrandLogo className="h-5 w-5" tone="dark" />
               <span className="text-[15px] tracking-tight">SakshyaTrace</span>
             </Link>
             <span className="text-xs text-ink-muted">/ Citizen Check</span>

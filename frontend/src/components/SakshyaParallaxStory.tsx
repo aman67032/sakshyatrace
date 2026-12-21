@@ -3,12 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Play, Shield, UserCheck, X } from "lucide-react";
-import { SakshyaLogo } from "@/components/SakshyaLogo";
+import { BrandLogo } from "@/components/BrandLogo";
 
 interface SceneDef {
   id: string;
   image: string;
-  nearLayer?: string;
   alt: string;
   align: "cover" | "left" | "right" | "center";
   headline: string;
@@ -20,11 +19,10 @@ const SCENES: SceneDef[] = [
   {
     id: "cover",
     image: "/parallax/scene-1-cover.jpg",
-    nearLayer: "/parallax/layer-1-near.jpg",
     alt: "Dimly lit digital forensics examination room at dusk with brushed-steel desk and glass windows",
     align: "cover",
     headline: "SAKSHYATRACE",
-    body: "Offline-first digital forensics triage. Cross-check receipts, chats, bank CSVs, and 50 Hz audio/video hum with every alert linked to its raw source.",
+    body: "Digital evidence triage with every alert linked to its raw source.",
   },
   {
     id: "receipt",
@@ -47,7 +45,6 @@ const SCENES: SceneDef[] = [
   {
     id: "enf",
     image: "/parallax/scene-4-enf.jpg",
-    nearLayer: "/parallax/layer-4-near.jpg",
     alt: "High-voltage electrical transmission towers against a deep twilight teal sky",
     align: "center",
     headline: "Hidden time in the hum of the grid.",
@@ -72,6 +69,7 @@ export function SakshyaParallaxStory() {
   const [vh, setVh] = useState(900);
   const [showChrome, setShowChrome] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [pointer, setPointer] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -93,13 +91,22 @@ export function SakshyaParallaxStory() {
       if (!raf) raf = window.requestAnimationFrame(update);
     };
 
+    const onPointerMove = (e: PointerEvent) => {
+      if (mq.matches) return;
+      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      setPointer({ x: nx, y: ny });
+    };
+
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
     return () => {
       if (raf) window.cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      window.removeEventListener("pointermove", onPointerMove);
       mq.removeEventListener("change", onMq);
     };
   }, []);
@@ -124,9 +131,9 @@ export function SakshyaParallaxStory() {
         <a
           href="#cover"
           tabIndex={showChrome ? 0 : -1}
-          className="inline-flex items-center gap-2 rounded-md bg-[#0b1220]/70 px-3 py-1.5 text-[#f1f5f9] backdrop-blur-sm"
+          className="inline-flex items-center gap-2 rounded-md bg-[#0b1220]/80 px-3 py-1.5 text-[#f1f5f9] backdrop-blur-sm"
         >
-          <SakshyaLogo className="h-4 w-4 text-[#7fb3e8]" />
+          <BrandLogo className="h-5 w-5" tone="light" />
           <span className="text-sm font-semibold tracking-tight">SakshyaTrace</span>
         </a>
 
@@ -158,11 +165,15 @@ export function SakshyaParallaxStory() {
         const progress = (scrollY - sceneTop) / Math.max(1, vh);
         const clamped = Math.max(-1, Math.min(1, progress));
 
-        // Subtle compositor-only multi-plane drift
+        // Subtle compositor-only multi-plane drift + opposing pointer parallax
         const bgShift = reducedMotion ? 0 : clamped * -42;
         const bgScale = reducedMotion ? 1.02 : 1.08 + Math.abs(clamped) * 0.03;
+        const pxBg = reducedMotion ? 0 : pointer.x * -10;
+        const pyBg = reducedMotion ? 0 : pointer.y * -6;
+        const pxMid = reducedMotion ? 0 : pointer.x * 8;
+        const pxNear = reducedMotion ? 0 : pointer.x * 20;
         const midShift = reducedMotion ? 0 : clamped * -78;
-        const nearShift = reducedMotion ? 0 : clamped * -120;
+        const nearShift = reducedMotion ? 0 : clamped * -128;
         const titleOpacity =
           scene.align === "cover"
             ? reducedMotion
@@ -180,7 +191,7 @@ export function SakshyaParallaxStory() {
             <div
               className="pointer-events-none absolute inset-0 z-0 will-change-transform"
               style={{
-                transform: `translate3d(0, ${bgShift.toFixed(1)}px, 0) scale(${bgScale.toFixed(3)})`,
+                transform: `translate3d(${pxBg.toFixed(1)}px, ${(bgShift + pyBg).toFixed(1)}px, 0) scale(${bgScale.toFixed(3)})`,
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -191,6 +202,17 @@ export function SakshyaParallaxStory() {
               />
             </div>
 
+            {/* z-mid architectural calibration layer for depth parallax */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 opacity-30 will-change-transform"
+              style={{
+                transform: `translate3d(${pxMid.toFixed(1)}px, ${(midShift * 0.45).toFixed(1)}px, 0)`,
+              }}
+            >
+              <div className="mx-auto h-full max-w-[1280px] border-x border-[#94a3b8]/20" />
+            </div>
+
             {/* Subtle optical contrast scrim tailored to each copy pocket */}
             <div
               aria-hidden="true"
@@ -199,7 +221,7 @@ export function SakshyaParallaxStory() {
                   ? "bg-gradient-to-r from-[#09101d]/90 via-[#09101d]/62 to-[#09101d]/10"
                   : scene.align === "right"
                     ? "bg-gradient-to-l from-[#09101d]/92 via-[#09101d]/60 to-[#09101d]/10"
-                    : "bg-gradient-to-b from-[#09101d]/55 via-[#09101d]/35 to-[#09101d]/82"
+                    : "bg-gradient-to-b from-[#09101d]/62 via-[#09101d]/40 to-[#09101d]/88"
               }`}
             />
 
@@ -213,49 +235,61 @@ export function SakshyaParallaxStory() {
             >
               {scene.align === "cover" ? (
                 <div className="flex flex-col items-center text-center">
-                  <h1 className="select-none text-[clamp(2.8rem,min(10.5vw,16dvh),9.5rem)] font-semibold leading-[0.94] tracking-[-0.04em] text-[#f1f5f9]">
+                  <BrandLogo className="mb-5 h-12 w-12" tone="light" />
+                  <h1 className="select-none text-[clamp(2.6rem,min(9.5vw,14dvh),8.5rem)] font-semibold leading-[0.94] tracking-[-0.04em] text-[#f1f5f9]">
                     {scene.headline}
                   </h1>
-                  <p className="mt-6 max-w-[56ch] text-base leading-relaxed text-[#dbe4f0] sm:text-lg">
-                    {scene.body}
+                  <p className="mt-5 max-w-[58ch] text-base leading-relaxed text-[#dbe4f0] sm:text-lg">
+                    Offline-first digital forensics triage for cybercrime cases. Cross-checks UPI
+                    receipts, WhatsApp chats, bank CSVs, and 50 Hz audio/video hum, with every alert
+                    linked to its raw SHA-256 source and a BSA 2023 Sec. 63(4) Schedule worksheet.
                   </p>
-                  <dl className="mt-6 grid grid-cols-1 gap-4 border-y border-[#e2e8f0]/15 py-3.5 text-left sm:grid-cols-3 sm:gap-6">
-                    <div>
-                      <dt className="font-mono text-[11px] text-[#93c5fd]">SHA-256 Vault</dt>
-                      <dd className="mt-0.5 text-xs text-[#dbe4f0]">
-                        Read-only intake hashing with 100% source linkage
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="font-mono text-[11px] text-[#93c5fd]">50 Hz ENF Audio &amp; Video</dt>
-                      <dd className="mt-0.5 text-xs text-[#dbe4f0]">
-                        Grid timestamp recovery &amp; splice detection (r = 0.9489)
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="font-mono text-[11px] text-[#93c5fd]">BSA 2023 Sec. 63(4)</dt>
-                      <dd className="mt-0.5 text-xs text-[#dbe4f0]">
-                        Part A &amp; Part B Schedule worksheet + 1930 citizen check
-                      </dd>
-                    </div>
-                  </dl>
+
                   <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                     <Link
                       href="/verify"
-                      className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#e2e8f0]/35 bg-[#0b1220]/70 px-5 text-sm font-medium text-[#f1f5f9] hover:bg-[#162338]"
+                      className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#e2e8f0]/35 bg-[#0b1220]/80 px-5 text-sm font-medium text-[#f1f5f9] hover:bg-[#162338]"
                     >
                       <Shield className="h-4 w-4 text-[#6ee7b7]" />
-                      Citizen Check
+                      1930 Citizen Check (0 uploads)
                     </Link>
                     <Link
                       href="/workbench"
                       className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#1a3e6f] px-5 text-sm font-medium text-[#f8fafc] hover:bg-[#23508e]"
                     >
                       <UserCheck className="h-4 w-4" />
-                      Police Workbench
+                      Investigator Workbench
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>
+
+                  {/* Grounded Hero Evidence Specification Strip */}
+                  <dl className="mt-10 grid w-full max-w-[920px] grid-cols-2 divide-y divide-[#94a3b8]/20 border-y border-[#94a3b8]/25 bg-[#09101d]/65 backdrop-blur-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                    <div className="px-4 py-3.5 text-left">
+                      <dt className="text-[11px] text-[#94a3b8]">Source linkage</dt>
+                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#f1f5f9] tabular-nums">
+                        8 / 8 (100%)
+                      </dd>
+                    </div>
+                    <div className="px-4 py-3.5 text-left">
+                      <dt className="text-[11px] text-[#94a3b8]">ENF-WHU 100 Hz match</dt>
+                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#5eead4] tabular-nums">
+                        r = 0.9489
+                      </dd>
+                    </div>
+                    <div className="px-4 py-3.5 text-left">
+                      <dt className="text-[11px] text-[#94a3b8]">Control false positives</dt>
+                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#f1f5f9] tabular-nums">
+                        0 / 2 controls
+                      </dd>
+                    </div>
+                    <div className="px-4 py-3.5 text-left">
+                      <dt className="text-[11px] text-[#94a3b8]">Offline CPU latency</dt>
+                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#f1f5f9] tabular-nums">
+                        410 ms
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
               ) : (
                 <div
@@ -355,31 +389,31 @@ export function SakshyaParallaxStory() {
               )}
             </div>
 
-            {/* z-near: foreground Nano Banana silhouette layer drifting 2.5x faster */}
-            {scene.nearLayer && (
+            {/* z-near: foreground atmospheric depth ridge on Cover, and near-lens insulators plate on ENF */}
+            {scene.align === "cover" && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-30 mix-blend-screen will-change-transform"
+                className="pointer-events-none absolute inset-x-[-24px] bottom-0 z-30 h-[24vh] bg-gradient-to-t from-[#09101d] via-[#09101d]/55 to-transparent will-change-transform"
                 style={{
-                  transform: `translate3d(0, ${nearShift.toFixed(1)}px, 0) scale(1.06)`,
+                  transform: `translate3d(${pxNear.toFixed(1)}px, ${nearShift.toFixed(1)}px, 0)`,
+                }}
+              />
+            )}
+            {scene.id === "enf" && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-30 opacity-85 mix-blend-screen will-change-transform"
+                style={{
+                  transform: `translate3d(${pxNear.toFixed(1)}px, ${nearShift.toFixed(1)}px, 0) scale(1.06)`,
                 }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={scene.nearLayer}
+                  src="/parallax/layer-4-enf-near.jpg"
                   alt=""
-                  className="h-full w-full object-cover object-center opacity-90"
+                  className="h-full w-full object-cover object-bottom"
                 />
               </div>
-            )}
-            {scene.align === "cover" && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[28vh] bg-gradient-to-t from-[#09101d] via-[#09101d]/55 to-transparent will-change-transform"
-                style={{
-                  transform: `translate3d(0, ${nearShift.toFixed(1)}px, 0)`,
-                }}
-              />
             )}
           </section>
         );
