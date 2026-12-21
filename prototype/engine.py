@@ -1034,8 +1034,10 @@ def record_review_decision(
     note: str,
 ) -> ReviewDecision:
     """Append a SHA-256 hash-chained human verification decision to SQLite."""
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=10.0)
     try:
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_review_prev_hash ON review_decisions(prev_hash)")
+        conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute("SELECT entry_hash FROM review_decisions ORDER BY seq DESC LIMIT 1")
         row = cur.fetchone()
         prev_hash = row[0] if row else "GENESIS_00000000"

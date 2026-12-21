@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireWorkspaceAuth } from "@/lib/auth";
 import {
   findingExists,
   recordReviewDecision,
@@ -12,9 +13,11 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ findingId: string }> }
 ) {
+  const { auth, error } = requireWorkspaceAuth(req);
+  if (error) return error;
   try {
     const { findingId } = await context.params;
-    const exists = await findingExists(findingId);
+    const exists = await findingExists(auth.workspaceId, auth.caseId, findingId);
     if (!exists) {
       return NextResponse.json(
         { detail: `Finding ${findingId} not found.` },
@@ -39,6 +42,8 @@ export async function POST(
     }
 
     const result = await recordReviewDecision(
+      auth.workspaceId,
+      auth.caseId,
       findingId,
       reviewerId,
       body.action as ReviewDecision["action"],

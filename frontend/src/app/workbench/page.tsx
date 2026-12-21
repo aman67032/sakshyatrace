@@ -27,6 +27,11 @@ export default function WorkbenchPage() {
   const [editingBadge, setEditingBadge] = useState(false);
   const [localPrivacyMode, setLocalPrivacyMode] = useState(false);
   const [localFindingIds, setLocalFindingIds] = useState<Set<string>>(new Set());
+  const [authRequired, setAuthRequired] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [caseInput, setCaseInput] = useState("CASE-SYN-001");
+  const [tokenInput, setTokenInput] = useState("");
 
   const rerunDialogRef = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -73,8 +78,14 @@ export default function WorkbenchPage() {
     setError(null);
     try {
       const res = await fetch("/api/case", { cache: "no-store" });
+      if (res.status === 401) {
+        setAuthRequired(true);
+        setData(null);
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json: CasePayload = await res.json();
+      setAuthRequired(false);
       setData(json);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load case data.");
@@ -82,6 +93,37 @@ export default function WorkbenchPage() {
       setLoading(false);
     }
   }, []);
+
+  const startSession = async (mode: "investigator" | "sandbox") => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const res = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          mode === "investigator"
+            ? { mode: "investigator", caseId: caseInput, token: tokenInput }
+            : { mode: "sandbox" }
+        ),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.detail || `HTTP ${res.status}`);
+      }
+      await loadCase();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const lockSession = async () => {
+    await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+    setData(null);
+    setAuthRequired(true);
+  };
 
   useEffect(() => {
     loadCase();
@@ -93,7 +135,10 @@ export default function WorkbenchPage() {
     setError(null);
     setStatusMessage("Re-running analysis…");
     try {
-      const res = await fetch("/api/case/reanalyze", { method: "POST" });
+      const res = await fetch("/api/case/reanalyze", {
+        method: "POST",
+        headers: { "x-confirm-reset": "true" },
+      });
       if (!res.ok) throw new Error(`Re-run failed (HTTP ${res.status})`);
       const json: CasePayload = await res.json();
       setData(json);
@@ -281,9 +326,18 @@ export default function WorkbenchPage() {
               <span className="text-base font-bold tracking-tight">SakshyaTrace</span>
             </Link>
             {data && (
-              <span className="rounded-md border border-slate-200 bg-slate-50/80 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                {data.case_id}
-              </span>
+              <>
+                <span className="rounded-md border border-slate-200 bg-slate-50/80 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                  {data.case_id}
+                </span>
+                <button
+                  type="button"
+                  onClick={lockSession}
+                  className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Lock / Switch Case
+                </button>
+              </>
             )}
             <Link
               href="/verify"
@@ -428,6 +482,73 @@ export default function WorkbenchPage() {
 
       {/* Main Content */}
       <main id="main-content" className="mx-auto max-w-[1360px] p-4 lg:p-6">
+        {authRequired && !loading && (
+          <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h1 className="text-lg font-bold text-slate-950">
+              Workbench Session Required
+            </h1>
+            <p className="mt-1 text-xs text-slate-600">
+              Case vaults, uploads, and audit exports are isolated per workspace and require an
+              authenticated session.
+            </p>
+
+            {authError && (
+              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900">
+                {authError}
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="text-xs font-bold text-slate-900">
+                1. Investigator Case Vault (Protected)
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={caseInput}
+                  onChange={(e) => setCaseInput(e.target.value)}
+                  placeholder="Case ID (e.g. CASE-2026-01)"
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                />
+                <input
+                  type="password"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  placeholder="Investigator Access Key"
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => startSession("investigator")}
+                className="pressable inline-flex w-fit items-center rounded-lg bg-[#1F497D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16375F] disabled:opacity-50"
+              >
+                {authBusy ? "Verifying…" : "Unlock Case Vault"}
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+              <div>
+                <div className="text-xs font-bold text-emerald-950">
+                  2. Isolated Jury Demo Sandbox (CASE-SYN-001)
+                </div>
+                <p className="mt-0.5 text-[11px] text-emerald-900">
+                  Creates a private, isolated workspace ID so your uploads and decisions never mix
+                  with other users.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => startSession("sandbox")}
+                className="pressable rounded-lg border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                Launch Isolated Sandbox
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <div
             role="alert"

@@ -1,15 +1,19 @@
 import { NextResponse } from "next/server";
+import { requireWorkspaceAuth } from "@/lib/auth";
 import { composeCasePayload } from "@/lib/neon";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const { auth, error } = requireWorkspaceAuth(req);
+  if (error) return error;
   try {
-    const payload = await composeCasePayload();
+    const payload = await composeCasePayload(auth.workspaceId, auth.caseId);
     const dossier = {
       report_type: "SakshyaTrace BSA-2023 Sec. 63 Verification Dossier",
       exported_at_utc: new Date().toISOString(),
       case_id: payload.case_id,
+      session_role: auth.role,
       audit_chain_valid: payload.audit_chain_valid,
       metrics: payload.metrics,
       vault_files: payload.evidence_files.map((f) => ({

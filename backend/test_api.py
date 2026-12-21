@@ -88,3 +88,20 @@ def test_upload_arbitrary_whatsapp_and_mp4(client: TestClient):
     assert any(
         f["category"] == "CODED_SLANG_CLAIM" and "3 peti" in f["summary"] for f in payload["findings"]
     )
+
+
+def test_security_guards_reanalyze_size_limit_and_token(client: TestClient, monkeypatch):
+    # 1. Reanalyze requires x-confirm-reset: true
+    r_no_hdr = client.post("/api/case/reanalyze")
+    assert r_no_hdr.status_code == 400
+
+    # 2. Oversized upload returns 413
+    monkeypatch.setenv("SAKSHYA_MAX_UPLOAD_MB", "1")
+    big_bytes = b"x" * (1024 * 1024 + 64)
+    r_big = client.post("/api/case/upload", files={"file": ("big.txt", big_bytes, "text/plain")})
+    assert r_big.status_code == 413
+
+    # 3. Optional token enforcement blocks unauthenticated requests
+    monkeypatch.setenv("SAKSHYA_INVESTIGATOR_TOKEN", "secret-io-key")
+    assert client.get("/api/case").status_code == 401
+    assert client.get("/api/case", headers={"Authorization": "Bearer secret-io-key"}).status_code == 200

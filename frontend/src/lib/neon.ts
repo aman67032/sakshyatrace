@@ -68,6 +68,8 @@ export async function ensureSchema(): Promise<void> {
       await sql`
         CREATE TABLE IF NOT EXISTS review_decisions (
           seq SERIAL PRIMARY KEY,
+          workspace_id TEXT NOT NULL DEFAULT 'legacy_global',
+          case_id TEXT NOT NULL DEFAULT 'CASE-SYN-001',
           decision_id TEXT NOT NULL UNIQUE,
           finding_id TEXT NOT NULL,
           reviewer_id TEXT NOT NULL,
@@ -78,10 +80,16 @@ export async function ensureSchema(): Promise<void> {
           entry_hash TEXT NOT NULL
         )
       `;
+      await sql`ALTER TABLE review_decisions ADD COLUMN IF NOT EXISTS workspace_id TEXT NOT NULL DEFAULT 'legacy_global'`;
+      await sql`ALTER TABLE review_decisions ADD COLUMN IF NOT EXISTS case_id TEXT NOT NULL DEFAULT 'CASE-SYN-001'`;
+      await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_review_workspace_prev_hash ON review_decisions (workspace_id, prev_hash)`;
+
       await sql`
         CREATE TABLE IF NOT EXISTS uploaded_artifacts (
           seq SERIAL PRIMARY KEY,
-          file_id TEXT NOT NULL UNIQUE,
+          workspace_id TEXT NOT NULL DEFAULT 'legacy_global',
+          case_id TEXT NOT NULL DEFAULT 'CASE-SYN-001',
+          file_id TEXT NOT NULL,
           original_name TEXT NOT NULL,
           source_type TEXT NOT NULL,
           sha256_hash TEXT NOT NULL,
@@ -92,8 +100,12 @@ export async function ensureSchema(): Promise<void> {
           events_json JSONB
         )
       `;
+      await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS workspace_id TEXT NOT NULL DEFAULT 'legacy_global'`;
+      await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS case_id TEXT NOT NULL DEFAULT 'CASE-SYN-001'`;
       await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS findings_json JSONB`;
       await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS events_json JSONB`;
+      await sql`ALTER TABLE uploaded_artifacts DROP CONSTRAINT IF EXISTS uploaded_artifacts_file_id_key`;
+      await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_uploaded_workspace_file ON uploaded_artifacts (workspace_id, file_id)`;
     })().catch((err) => {
       schemaPromise = null;
       throw err;
@@ -118,12 +130,13 @@ export function verifyAuditChain(reviews: ReviewDecision[]): boolean {
   return true;
 }
 
-export async function fetchReviews(): Promise<ReviewDecision[]> {
+export async function fetchReviews(workspaceId: string): Promise<ReviewDecision[]> {
   await ensureSchema();
   const sql = getSql();
   const rows = await sql`
     SELECT decision_id, finding_id, reviewer_id, action, note, decided_at_utc, prev_hash, entry_hash
     FROM review_decisions
+    WHERE workspace_id = ${workspaceId}
     ORDER BY seq ASC
   `;
   return rows.map((r) => ({
@@ -140,44 +153,66 @@ export async function fetchReviews(): Promise<ReviewDecision[]> {
 
 interface UploadedRow {
   file: EvidenceFile;
-  finding: Finding | null;
+  findings: Finding[];
+  events: TimelineEvent[];
 }
 
-async function fetchUploadedArtifacts(): Promise<UploadedRow[]> {
+async function fetchUploadedArtifacts(workspaceId: string): Promise<UploadedRow[]> {
   await ensureSchema();
   const sql = getSql();
   const rows = await sql`
-    SELECT file_id, original_name, source_type, sha256_hash, finding_json
+    SELECT file_id, original_name, source_type, sha256_hash, finding_json, findings_json, events_json
     FROM uploaded_artifacts
+    WHERE workspace_id = ${workspaceId}
     ORDER BY seq ASC
   `;
-  return rows.map((r) => ({
-    file: {
-      file_id: String(r.file_id),
-      original_name: String(r.original_name),
-      vault_copy_path: `/case_data/${encodeURIComponent(String(r.original_name))}`,
-      sha256_hash: String(r.sha256_hash),
-      source_type: r.source_type as EvidenceFile["source_type"],
-    },
-    finding: r.finding_json ? (r.finding_json as Finding) : null,
-  }));
+  return rows.map((r) => {
+    const findingsList = Array.isArray(r.findings_json)
+      ? (r.findings_json as Finding[])
+      : r.finding_json
+        ? [r.finding_json as Finding]
+        : [];
+    const eventsList = Array.isArray(r.events_json) ? (r.events_json as TimelineEvent[]) : [];
+    return {
+      file: {
+        file_id: String(r.file_id),
+        original_name: String(r.original_name),
+        vault_copy_path: `/case_data/${encodeURIComponent(String(r.original_name))}`,
+        sha256_hash: String(r.sha256_hash),
+        source_type: r.source_type as EvidenceFile["source_type"],
+      },
+      findings: findingsList,
+      events: eventsList,
+    };
+  });
 }
 
-export async function composeCasePayload(): Promise<CasePayload> {
-  const [reviews, uploaded] = await Promise.all([fetchReviews(), fetchUploadedArtifacts()]);
+export async function composeCasePayload(
+  workspaceId: string,
+  caseId: string = CASE_SEED.case_id
+): Promise<CasePayload> {
+  const [reviews, uploaded] = await Promise.all([
+    fetchReviews(workspaceId),
+    fetchUploadedArtifacts(workspaceId),
+  ]);
 
   const latestByFinding = new Map<string, ReviewDecision>();
   for (const rev of reviews) {
     latestByFinding.set(rev.finding_id, rev);
   }
 
+  const includeSeed = caseId === CASE_SEED.case_id;
   const allFiles: EvidenceFile[] = [
-    ...CASE_SEED.evidence_files,
+    ...(includeSeed ? CASE_SEED.evidence_files : []),
     ...uploaded.map((u) => u.file),
   ];
+  const allEvents: TimelineEvent[] = [
+    ...(includeSeed ? CASE_SEED.events : []),
+    ...uploaded.flatMap((u) => u.events),
+  ];
   const baseFindings: Finding[] = [
-    ...CASE_SEED.findings,
-    ...uploaded.map((u) => u.finding).filter((f): f is Finding => f !== null),
+    ...(includeSeed ? CASE_SEED.findings : []),
+    ...uploaded.flatMap((u) => u.findings),
   ];
 
   const enrichedFindings: Finding[] = baseFindings.map((f) => ({
@@ -194,16 +229,16 @@ export async function composeCasePayload(): Promise<CasePayload> {
   const alertsCount = enrichedFindings.filter((f) => f.is_alert).length;
 
   return {
-    case_id: CASE_SEED.case_id,
+    case_id: caseId,
     evidence_files: allFiles,
-    events: CASE_SEED.events,
+    events: allEvents,
     findings: enrichedFindings,
     reviews,
     audit_chain_valid: verifyAuditChain(reviews),
-    enf_plot: CASE_SEED.enf_plot,
+    enf_plot: includeSeed ? CASE_SEED.enf_plot : null,
     metrics: {
       files_count: allFiles.length,
-      events_count: CASE_SEED.events.length,
+      events_count: allEvents.length,
       findings_count: findingsCount,
       alerts_count: alertsCount,
       controls_count: findingsCount - alertsCount,
@@ -213,13 +248,21 @@ export async function composeCasePayload(): Promise<CasePayload> {
   };
 }
 
-export async function findingExists(findingId: string): Promise<boolean> {
-  if (CASE_SEED.findings.some((f) => f.finding_id === findingId)) return true;
-  const uploaded = await fetchUploadedArtifacts();
-  return uploaded.some((u) => u.finding?.finding_id === findingId);
+export async function findingExists(
+  workspaceId: string,
+  caseId: string,
+  findingId: string
+): Promise<boolean> {
+  if (caseId === CASE_SEED.case_id && CASE_SEED.findings.some((f) => f.finding_id === findingId)) {
+    return true;
+  }
+  const uploaded = await fetchUploadedArtifacts(workspaceId);
+  return uploaded.some((u) => u.findings.some((f) => f.finding_id === findingId));
 }
 
 export async function recordReviewDecision(
+  workspaceId: string,
+  caseId: string,
   findingId: string,
   reviewerId: string,
   action: ReviewDecision["action"],
@@ -231,59 +274,83 @@ export async function recordReviewDecision(
 }> {
   await ensureSchema();
   const sql = getSql();
-
-  const latest = await sql`
-    SELECT entry_hash FROM review_decisions ORDER BY seq DESC LIMIT 1
-  `;
-  const prevHash = latest.length > 0 ? String(latest[0].entry_hash) : "GENESIS_00000000";
-  const decidedAt = new Date().toISOString();
-  const decisionId = `DEC-${sha256Hex(`${findingId}:${decidedAt}`).slice(0, 10)}`;
   const cleanNote = note.trim() || `${action} via Workbench UI`;
-  const payload = `${decisionId}|${findingId}|${reviewerId}|${action}|${cleanNote}|${decidedAt}|${prevHash}`;
-  const entryHash = sha256Hex(payload);
 
-  await sql`
-    INSERT INTO review_decisions (
-      decision_id, finding_id, reviewer_id, action, note, decided_at_utc, prev_hash, entry_hash
-    )
-    VALUES (
-      ${decisionId}, ${findingId}, ${reviewerId}, ${action}, ${cleanNote}, ${decidedAt}, ${prevHash}, ${entryHash}
-    )
-  `;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const latest = await sql`
+      SELECT entry_hash FROM review_decisions
+      WHERE workspace_id = ${workspaceId}
+      ORDER BY seq DESC LIMIT 1
+    `;
+    const prevHash = latest.length > 0 ? String(latest[0].entry_hash) : "GENESIS_00000000";
+    const decidedAt = new Date().toISOString();
+    const decisionId = `DEC-${sha256Hex(`${workspaceId}:${findingId}:${decidedAt}:${attempt}`).slice(0, 10)}`;
+    const payload = `${decisionId}|${findingId}|${reviewerId}|${action}|${cleanNote}|${decidedAt}|${prevHash}`;
+    const entryHash = sha256Hex(payload);
 
-  const reviews = await fetchReviews();
-  const decision: ReviewDecision = {
-    decision_id: decisionId,
-    finding_id: findingId,
-    reviewer_id: reviewerId,
-    action,
-    note: cleanNote,
-    decided_at_utc: decidedAt,
-    prev_hash: prevHash,
-    entry_hash: entryHash,
-  };
+    try {
+      await sql`
+        INSERT INTO review_decisions (
+          workspace_id, case_id, decision_id, finding_id, reviewer_id, action, note, decided_at_utc, prev_hash, entry_hash
+        )
+        VALUES (
+          ${workspaceId}, ${caseId}, ${decisionId}, ${findingId}, ${reviewerId}, ${action}, ${cleanNote}, ${decidedAt}, ${prevHash}, ${entryHash}
+        )
+      `;
 
-  return {
-    decision,
-    audit_chain_valid: verifyAuditChain(reviews),
-    reviews,
-  };
+      const reviews = await fetchReviews(workspaceId);
+      const decision: ReviewDecision = {
+        decision_id: decisionId,
+        finding_id: findingId,
+        reviewer_id: reviewerId,
+        action,
+        note: cleanNote,
+        decided_at_utc: decidedAt,
+        prev_hash: prevHash,
+        entry_hash: entryHash,
+      };
+      return {
+        decision,
+        audit_chain_valid: verifyAuditChain(reviews),
+        reviews,
+      };
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const msg = err instanceof Error ? err.message : "";
+      if ((code === "23505" || msg.includes("duplicate key")) && attempt < 3) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error("Could not append review decision due to concurrent chain updates.");
 }
 
-export async function resetCaseInDb(): Promise<CasePayload> {
+export async function resetCaseInDb(workspaceId: string, caseId: string): Promise<CasePayload> {
   await ensureSchema();
   const sql = getSql();
-  await sql`DELETE FROM review_decisions`;
-  await sql`DELETE FROM uploaded_artifacts`;
-  return composeCasePayload();
+  await sql`DELETE FROM review_decisions WHERE workspace_id = ${workspaceId}`;
+  await sql`DELETE FROM uploaded_artifacts WHERE workspace_id = ${workspaceId}`;
+  return composeCasePayload(workspaceId, caseId);
 }
 
-function buildSeedBankLedger(): Map<string, BankLedgerEntry> {
+function buildWorkspaceBankLedger(
+  caseId: string,
+  uploaded: UploadedRow[]
+): Map<string, BankLedgerEntry> {
   const map = new Map<string, BankLedgerEntry>();
-  const bankFiles = new Map(CASE_SEED.evidence_files.map((f) => [f.file_id, f]));
-  for (const ev of CASE_SEED.events) {
+  const allFiles = [
+    ...(caseId === CASE_SEED.case_id ? CASE_SEED.evidence_files : []),
+    ...uploaded.map((u) => u.file),
+  ];
+  const fileMap = new Map(allFiles.map((f) => [f.file_id, f]));
+  const allEvents = [
+    ...(caseId === CASE_SEED.case_id ? CASE_SEED.events : []),
+    ...uploaded.flatMap((u) => u.events),
+  ];
+  for (const ev of allEvents) {
     if (ev.source_type === "BANK_CSV" && ev.utr_ref && typeof ev.amount_inr === "number") {
-      const bf = bankFiles.get(ev.file_id);
+      const bf = fileMap.get(ev.file_id);
       if (!bf) continue;
       map.set(ev.utr_ref.toUpperCase(), {
         utr: ev.utr_ref.toUpperCase(),
@@ -299,36 +366,9 @@ function buildSeedBankLedger(): Map<string, BankLedgerEntry> {
   return map;
 }
 
-export async function saveClientManifest(manifest: {
-  file: EvidenceFile;
-  sizeBytes: number;
-  findings: Finding[];
-  events: TimelineEvent[];
-}): Promise<CasePayload> {
-  await ensureSchema();
-  const sql = getSql();
-  const uploadedAt = new Date().toISOString();
-  const primary = manifest.findings[0] ?? null;
-  await sql`
-    INSERT INTO uploaded_artifacts (
-      file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json, findings_json, events_json
-    )
-    VALUES (
-      ${manifest.file.file_id}, ${manifest.file.original_name}, ${manifest.file.source_type},
-      ${manifest.file.sha256_hash}, ${manifest.sizeBytes}, ${uploadedAt},
-      ${primary ? JSON.stringify(primary) : null}::jsonb,
-      ${JSON.stringify(manifest.findings)}::jsonb,
-      ${JSON.stringify(manifest.events)}::jsonb
-    )
-    ON CONFLICT (file_id) DO UPDATE SET
-      finding_json = EXCLUDED.finding_json,
-      findings_json = EXCLUDED.findings_json,
-      events_json = EXCLUDED.events_json
-  `;
-  return composeCasePayload();
-}
-
 export async function saveUploadedArtifact(
+  workspaceId: string,
+  caseId: string,
   rawFileName: string,
   bytes: Buffer
 ): Promise<CasePayload> {
@@ -344,47 +384,58 @@ export async function saveUploadedArtifact(
 
   await ensureSchema();
   const sql = getSql();
+  const existingUploaded = await fetchUploadedArtifacts(workspaceId);
   const batch = await scanArtifactBatch(
     [{ name: safeName, bytes: new Uint8Array(bytes) }],
-    buildSeedBankLedger()
+    buildWorkspaceBankLedger(caseId, existingUploaded)
   );
   const ef = batch.files[0];
   if (!ef) {
     throw new Error(`Could not classify evidence file: ${safeName}`);
   }
   const uploadedAt = new Date().toISOString();
-  const primaryFinding: Finding | null =
-    batch.findings[0] ?? {
-      finding_id: `FND-UPL-${ef.sha256_hash.slice(0, 6).toUpperCase()}`,
-      category: "BENIGN_REENCODE_WARNING",
-      is_alert: false,
-      confidence: "INCONCLUSIVE",
-      uncertainty_reason: "Artifact hashed into read-only vault with zero anomalies detected.",
-      summary: `Vaulted ${safeName} (${bytes.length} bytes, ${ef.source_type}) with verified SHA-256 fingerprint.`,
-      evidence_pointers: [
-        {
-          file_id: ef.file_id,
-          original_name: safeName,
-          sha256: ef.sha256_hash,
-          locator: `${safeName}@vault:${bytes.length}B`,
-          raw_excerpt: `${safeName} (${ef.source_type}, ${bytes.length} bytes)`,
-        },
-      ],
-      metadata: { size_bytes: bytes.length, source_type: ef.source_type },
-    };
+  const findingsList: Finding[] =
+    batch.findings.length > 0
+      ? batch.findings
+      : [
+          {
+            finding_id: `FND-UPL-${ef.sha256_hash.slice(0, 6).toUpperCase()}`,
+            category: "BENIGN_REENCODE_WARNING",
+            is_alert: false,
+            confidence: "INCONCLUSIVE",
+            uncertainty_reason: "Artifact hashed into read-only vault with zero anomalies detected.",
+            summary: `Vaulted ${safeName} (${bytes.length} bytes, ${ef.source_type}) with verified SHA-256 fingerprint.`,
+            evidence_pointers: [
+              {
+                file_id: ef.file_id,
+                original_name: safeName,
+                sha256: ef.sha256_hash,
+                locator: `${safeName}@vault:${bytes.length}B`,
+                raw_excerpt: `${safeName} (${ef.source_type}, ${bytes.length} bytes)`,
+              },
+            ],
+            metadata: { size_bytes: bytes.length, source_type: ef.source_type },
+          },
+        ];
+  const primaryFinding = findingsList[0] ?? null;
 
   await sql`
     INSERT INTO uploaded_artifacts (
-      file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json
+      workspace_id, case_id, file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json, findings_json, events_json
     )
     VALUES (
-      ${ef.file_id}, ${safeName}, ${ef.source_type}, ${ef.sha256_hash}, ${bytes.length}, ${uploadedAt}, ${JSON.stringify(primaryFinding)}::jsonb
+      ${workspaceId}, ${caseId}, ${ef.file_id}, ${safeName}, ${ef.source_type}, ${ef.sha256_hash}, ${bytes.length}, ${uploadedAt},
+      ${primaryFinding ? JSON.stringify(primaryFinding) : null}::jsonb,
+      ${JSON.stringify(findingsList)}::jsonb,
+      ${JSON.stringify(batch.events)}::jsonb
     )
-    ON CONFLICT (file_id) DO UPDATE SET
-      finding_json = EXCLUDED.finding_json
+    ON CONFLICT (workspace_id, file_id) DO UPDATE SET
+      finding_json = EXCLUDED.finding_json,
+      findings_json = EXCLUDED.findings_json,
+      events_json = EXCLUDED.events_json
   `;
 
-  return composeCasePayload();
+  return composeCasePayload(workspaceId, caseId);
 }
 
 export function getSeedFileById(fileId: string): EvidenceFile | undefined {

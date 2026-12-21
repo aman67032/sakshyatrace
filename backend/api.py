@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -210,19 +210,33 @@ def health() -> Dict[str, Any]:
     }
 
 
-@app.get("/api/case")
+def _require_optional_token(authorization: Optional[str] = Header(default=None)) -> None:
+    expected = os.environ.get("SAKSHYA_INVESTIGATOR_TOKEN", "").strip()
+    if not expected:
+        return
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Bearer token required.")
+    presented = authorization[7:].strip()
+    import hmac
+    if not hmac.compare_digest(presented, expected):
+        raise HTTPException(status_code=401, detail="Invalid investigator token.")
+
+
+@app.get("/api/case", dependencies=[Depends(_require_optional_token)])
 def get_case() -> Dict[str, Any]:
     state = _ensure_initialized(force_reanalyze=False)
     return _compose_case_payload(state)
 
 
-@app.post("/api/case/reanalyze")
-def reanalyze_case() -> Dict[str, Any]:
+@app.post("/api/case/reanalyze", dependencies=[Depends(_require_optional_token)])
+def reanalyze_case(x_confirm_reset: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    if x_confirm_reset != "true":
+        raise HTTPException(status_code=400, detail="Destructive reset requires x-confirm-reset: true header.")
     state = _ensure_initialized(force_reanalyze=True)
     return _compose_case_payload(state)
 
 
-@app.post("/api/case/upload")
+@app.post("/api/case/upload", dependencies=[Depends(_require_optional_token)])
 async def upload_evidence(file: UploadFile = File(...)) -> Dict[str, Any]:
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename")
@@ -231,17 +245,31 @@ async def upload_evidence(file: UploadFile = File(...)) -> Dict[str, Any]:
     if ext not in ALLOWED_UPLOAD_EXTS:
         raise HTTPException(status_code=400, detail=f"Unsupported evidence file extension: {ext}")
 
+    max_bytes = int(os.environ.get("SAKSHYA_MAX_UPLOAD_MB", "25")) * 1024 * 1024
+    chunks: List[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Upload exceeds {max_bytes // (1024 * 1024)} MB limit.",
+            )
+        chunks.append(chunk)
+
     p = _paths()
     p["data_dir"].mkdir(parents=True, exist_ok=True)
     dest = p["data_dir"] / safe_name
-    content = await file.read()
-    dest.write_bytes(content)
+    dest.write_bytes(b"".join(chunks))
 
     state = _ensure_initialized(force_reanalyze=True)
     return _compose_case_payload(state)
 
 
-@app.post("/api/findings/{finding_id}/review")
+@app.post("/api/findings/{finding_id}/review", dependencies=[Depends(_require_optional_token)])
 def submit_review(finding_id: str, body: ReviewRequest) -> Dict[str, Any]:
     state = _ensure_initialized(force_reanalyze=False)
     valid_ids = {f["finding_id"] for f in state.get("findings", [])}
