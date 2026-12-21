@@ -1,49 +1,76 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Eye, Gauge, MapPin, Pause, Play, Radio, Scissors, ShieldAlert, X } from "lucide-react";
+import {
+  Download,
+  Eye,
+  Gauge,
+  MapPin,
+  MicOff,
+  Pause,
+  Play,
+  Radio,
+  ScanSearch,
+  Scissors,
+  ShieldAlert,
+  Trash2,
+  Volume2,
+  X,
+} from "lucide-react";
 import {
   analyzePcmSamples,
   type PcmEnfAnalysis,
   type VideoContainerReport,
 } from "@/lib/forensicScanner";
+import {
+  analyzeOpticalEnfFrames,
+  type OpticalEnfFrameSample,
+  type OpticalEnfResult,
+} from "@/lib/opticalEnf";
+import {
+  detectAudioPrivacyWindows,
+  exportSafeRedactedVideo,
+  scanVideoKeyframesLocally,
+  type AudioRiskWindow,
+  type BlurRegion,
+} from "@/lib/videoPrivacyScanner";
 
 const VISUAL_LEAK_VECTORS = [
   {
     id: "pin",
     label: "UPI / ATM / Phone PIN",
     risk: "Hand angle, thumb travel & tap timing can narrow down PINs even when the screen is turned away.",
-    fix: "Cover keypad with your free hand / blur hands before sharing.",
+    fix: "Draw a blur box over keypad/hands or mute tap audio.",
   },
   {
     id: "lips",
     label: "Lip-reading & muted speech",
     risk: "Close-up mouth motion can leak spoken words or context from silent CCTV/clips.",
-    fix: "Crop or blur lower face when private speech isn't meant to be public.",
+    fix: "Crop or draw a blur box over the lower face.",
   },
   {
     id: "pen",
     label: "Handwriting & signature",
     risk: "Pen path + scratch audio can reveal notes, cheques, or signatures written on screen.",
-    fix: "Cut the frame or mute audio while writing.",
+    fix: "Blur the writing region or mute the scratch audio window.",
   },
   {
     id: "reflection",
     label: "Screen / glasses / mirror glare",
     risk: "Reflected surfaces can expose OTPs, WhatsApp chats, bank balances, or monitors.",
-    fix: "Inspect glossy surfaces at 0.5x and mask reflections.",
+    fix: "Inspect auto-flagged bright screens/glare boxes at 0.5x.",
   },
   {
     id: "docs",
     label: "IDs, QR codes & labels",
-    risk: "Aadhaar/PAN cards, courier labels, license plates, and even shredded strips can be reconstructed.",
-    fix: "Pixelate documents, QR codes, and background text.",
+    risk: "Aadhaar/PAN cards, courier labels, license plates, and barcodes can be reconstructed.",
+    fix: "Enable auto QR/OCR boxes or add a custom blur box.",
   },
   {
     id: "audio_keys",
     label: "Keystroke / call audio",
     risk: "Keyboard click timing and faint background speech can leak passwords or speaker identity.",
-    fix: "Mute or replace the audio track in sensitive windows.",
+    fix: "Toggle Mute on auto-flagged speech & click windows.",
   },
 ] as const;
 
@@ -60,8 +87,8 @@ function lowPass200Hz(input: Float32Array, sr: number): Float32Array {
   const fc = 200;
   const k = Math.tan((Math.PI * fc) / sr);
   const k2 = k * k;
-  const stages = [1 / 0.5411961, 1 / 1.306563]; // 4th-order Butterworth Q factors
-  let cur = new Float32Array(input);
+  const stages = [1 / 0.5411961, 1 / 1.306563];
+  const cur = new Float32Array(input);
   for (const invQ of stages) {
     const norm = 1 / (1 + k * invQ + k2);
     const b0 = k2 * norm;
@@ -73,7 +100,10 @@ function lowPass200Hz(input: Float32Array, sr: number): Float32Array {
     for (let i = 0; i < cur.length; i++) {
       const x0 = cur[i];
       const y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-      x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+      x2 = x1;
+      x1 = x0;
+      y2 = y1;
+      y1 = y0;
       cur[i] = y0;
     }
   }
@@ -95,19 +125,34 @@ export function VideoForensicInspector({
 }: VideoForensicInspectorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hudCanvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const prevRowLumRef = useRef<number[] | null>(null);
+  const opticalSamplesRef = useRef<OpticalEnfFrameSample[]>([]);
   const nextMarkerIdRef = useRef(1);
   const lastHudSyncRef = useRef(0);
+  const drawStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const [playing, setPlaying] = useState(false);
   const [slowMo, setSlowMo] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [opticalRipplePct, setOpticalRipplePct] = useState(0);
+  const [opticalResult, setOpticalResult] = useState<OpticalEnfResult | null>(null);
   const [enfResult, setEnfResult] = useState<PcmEnfAnalysis | null>(null);
   const [decodingAudio, setDecodingAudio] = useState(false);
   const [markers, setMarkers] = useState<RiskMarker[]>([]);
+
+  // Automated spatial + audio privacy scan & redaction state
+  const [blurRegions, setBlurRegions] = useState<BlurRegion[]>([]);
+  const [audioWindows, setAudioWindows] = useState<AudioRiskWindow[]>([]);
+  const [scanningPrivacy, setScanningPrivacy] = useState(false);
+  const [scanStatus, setScanStatus] = useState<string>("");
+  const [scanSummary, setScanSummary] = useState<string>("");
+  const [drawMode, setDrawMode] = useState(false);
+  const [draftBox, setDraftBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [notchEnfAudio, setNotchEnfAudio] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [exportPct, setExportPct] = useState(0);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const addMarker = (vectorId: string, label: string) => {
     const sec = Number((videoRef.current?.currentTime ?? currentTime).toFixed(1));
@@ -118,16 +163,21 @@ export function VideoForensicInspector({
     });
   };
 
-  // Decode audio track from video in browser via Web Audio API for 50Hz vs 60Hz ENF analysis
+  // Decode audio track locally via Web Audio API for both ENF (50/60 Hz) AND speech/keystroke risk windows
   useEffect(() => {
     let cancelled = false;
     setPlaying(false);
     setCurrentTime(0);
     setDuration(0);
-    setOpticalRipplePct(0);
+    setOpticalResult(null);
     setEnfResult(null);
     setMarkers([]);
-    prevRowLumRef.current = null;
+    setBlurRegions([]);
+    setAudioWindows([]);
+    setScanSummary("");
+    setScanStatus("");
+    setExportError(null);
+    opticalSamplesRef.current = [];
 
     const decodeTrack = async () => {
       setDecodingAudio(true);
@@ -142,6 +192,12 @@ export function VideoForensicInspector({
           const audioBuf = await ctx.decodeAudioData(buf.slice(0));
           const ch0 = audioBuf.getChannelData(0);
           const sr = audioBuf.sampleRate;
+
+          // 1. Speech (300-3400 Hz) & Keystroke/Tap (2.5-8 kHz) windows at full sample rate
+          const detectedAudio = detectAudioPrivacyWindows(ch0, sr);
+          if (!cancelled) setAudioWindows(detectedAudio);
+
+          // 2. Low-pass & decimate to ~1000 Hz for 50/100/150 vs 60/120 Hz ENF
           const decim = sr > 2000 ? Math.max(1, Math.floor(sr / 1000)) : 1;
           const filtered = decim > 1 ? lowPass200Hz(ch0, sr) : ch0;
           const out = new Float32Array(Math.floor(filtered.length / decim));
@@ -183,13 +239,14 @@ export function VideoForensicInspector({
     }
   }, [slowMo, videoUrl]);
 
-  // Live rolling-shutter horizontal scanline luminance ripple analyzer
+  // Real 240-row CMOS rolling-shutter optical ENF sampler & live scanline HUD
   useEffect(() => {
     let rafId = 0;
+    const sampleRows = 240;
     if (!sampleCanvasRef.current && typeof document !== "undefined") {
       const c = document.createElement("canvas");
-      c.width = 64;
-      c.height = 48;
+      c.width = 48;
+      c.height = sampleRows;
       sampleCanvasRef.current = c;
     }
 
@@ -204,39 +261,38 @@ export function VideoForensicInspector({
           try {
             sCtx.drawImage(vid, 0, 0, samp.width, samp.height);
             const img = sCtx.getImageData(0, 0, samp.width, samp.height).data;
-            const rowLum: number[] = [];
-            for (let y = 0; y < samp.height; y++) {
+            const rowProfile = new Float32Array(sampleRows);
+            let meanSum = 0;
+            for (let y = 0; y < sampleRows; y++) {
               let sum = 0;
               for (let x = 0; x < samp.width; x++) {
                 const idx = (y * samp.width + x) * 4;
                 sum += 0.299 * img[idx] + 0.587 * img[idx + 1] + 0.114 * img[idx + 2];
               }
-              rowLum.push(sum / samp.width);
+              const val = sum / samp.width;
+              rowProfile[y] = val;
+              meanSum += val;
             }
+            const meanLum = meanSum / sampleRows;
 
-            // Subtract previous frame's row profile so static horizontal texture cancels out,
-            // isolating temporal rolling-shutter AC banding across scanlines.
-            const prev = prevRowLumRef.current;
-            const temporalRow = prev && prev.length === rowLum.length
-              ? rowLum.map((v, y) => v - prev[y])
-              : rowLum.map(() => 0);
-            prevRowLumRef.current = rowLum;
-
-            let diffEnergy = 0;
-            const meanLum = rowLum.reduce((a, b) => a + b, 0) / Math.max(1, rowLum.length);
-            const diffs: number[] = [];
-            for (let y = 1; y < temporalRow.length - 1; y++) {
-              const d = temporalRow[y] - 0.5 * (temporalRow[y - 1] + temporalRow[y + 1]);
-              diffs.push(d);
-              diffEnergy += Math.abs(d);
+            // Collect optical rolling-shutter samples while playing
+            if (playing) {
+              const last = opticalSamplesRef.current[opticalSamplesRef.current.length - 1];
+              if (!last || vid.currentTime > last.tSec + 0.008) {
+                opticalSamplesRef.current.push({ tSec: vid.currentTime, rowProfile, meanLum });
+                if (opticalSamplesRef.current.length > 240) {
+                  opticalSamplesRef.current.shift();
+                }
+              }
             }
-            const normRipple = Math.min(100, ((diffEnergy / Math.max(1, diffs.length)) / Math.max(12, meanLum)) * 650);
 
             const now = performance.now();
-            if (now - lastHudSyncRef.current >= 80) {
+            if (now - lastHudSyncRef.current >= 160) {
               lastHudSyncRef.current = now;
               setCurrentTime(vid.currentTime);
-              setOpticalRipplePct(Number(normRipple.toFixed(1)));
+              if (opticalSamplesRef.current.length >= 12) {
+                setOpticalResult(analyzeOpticalEnfFrames(opticalSamplesRef.current));
+              }
             }
 
             // Draw live forensic scanline HUD overlay
@@ -244,31 +300,37 @@ export function VideoForensicInspector({
             const h = hud.height;
             hCtx.clearRect(0, 0, w, h);
 
-            // Subtle moving scan bar
-            const scanY = ((vid.currentTime * (slowMo ? 55 : 110)) % h);
-            hCtx.strokeStyle = "rgba(14, 116, 144, 0.55)";
+            const scanY = (vid.currentTime * (slowMo ? 55 : 110)) % h;
+            hCtx.strokeStyle = "rgba(14, 107, 126, 0.55)";
             hCtx.lineWidth = 1.5;
             hCtx.beginPath();
             hCtx.moveTo(0, scanY);
             hCtx.lineTo(w, scanY);
             hCtx.stroke();
 
-            // Right-edge rolling-shutter row waveform
-            const stripX = w - 68;
-            hCtx.fillStyle = "rgba(15, 23, 42, 0.62)";
-            hCtx.fillRect(stripX - 8, 8, 68, h - 16);
-            hCtx.strokeStyle = "#38BDF8";
-            hCtx.lineWidth = 1.4;
+            // Right-edge 240-row luminance derivative profile
+            const stripX = w - 64;
+            hCtx.fillStyle = "rgba(9, 16, 29, 0.58)";
+            hCtx.fillRect(stripX - 6, 8, 62, h - 16);
+            hCtx.strokeStyle = "#5EEAD4";
+            hCtx.lineWidth = 1.25;
             hCtx.beginPath();
-            diffs.forEach((d, idx) => {
-              const py = 14 + (idx / Math.max(1, diffs.length - 1)) * (h - 28);
-              const px = stripX + 26 + Math.max(-22, Math.min(22, d * 2.2));
-              if (idx === 0) hCtx.moveTo(px, py);
-              else hCtx.lineTo(px, py);
-            });
+            const stride = 4;
+            let firstPt = true;
+            for (let y = stride; y < sampleRows - stride; y += stride) {
+              const d = rowProfile[y] - 0.5 * (rowProfile[y - stride] + rowProfile[y + stride]);
+              const py = 14 + (y / sampleRows) * (h - 28);
+              const px = stripX + 25 + Math.max(-20, Math.min(20, d * 2.0));
+              if (firstPt) {
+                hCtx.moveTo(px, py);
+                firstPt = false;
+              } else {
+                hCtx.lineTo(px, py);
+              }
+            }
             hCtx.stroke();
           } catch {
-            // Cross-origin video frames skip pixel read safely
+            // Cross-origin frame read skipped safely
           }
         }
       }
@@ -299,16 +361,128 @@ export function VideoForensicInspector({
     setCurrentTime(vid.currentTime);
   };
 
+  const handleAutoScan = async () => {
+    setScanningPrivacy(true);
+    setScanStatus("Starting local zero-upload frame scan…");
+    setScanSummary("");
+    try {
+      const res = await scanVideoKeyframesLocally(videoUrl, duration, {
+        runOcr: true,
+        onProgress: (msg) => setScanStatus(msg),
+      });
+      setBlurRegions((prev) => [
+        ...prev.filter((b) => b.source === "MANUAL"),
+        ...res.blurRegions,
+      ]);
+      setScanSummary(
+        `Scanned ${res.scannedKeyframes} keyframes locally: ${res.blurRegions.length} blur box${res.blurRegions.length === 1 ? "" : "es"} flagged${res.barcodeSupported ? " (QR checked)" : ""}${res.ocrChecked ? " · OCR checked" : ""}.`
+      );
+    } catch (err) {
+      setScanSummary(err instanceof Error ? err.message : "Frame scan failed.");
+    } finally {
+      setScanningPrivacy(false);
+      setScanStatus("");
+    }
+  };
+
+  const handleExportSafeVideo = async () => {
+    setExporting(true);
+    setExportPct(0);
+    setExportError(null);
+    try {
+      videoRef.current?.pause();
+      const blob = await exportSafeRedactedVideo({
+        videoUrl,
+        blurRegions,
+        audioWindows,
+        gridFamilyHz: enfResult?.gridFamilyHz ?? opticalResult?.detectedGridHz ?? 50,
+        notchEnfAudio,
+        onProgress: (pct) => setExportPct(pct),
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const base = fileName.replace(/\.[^.]+$/, "");
+      a.href = url;
+      a.download = `${base}_redacted_safe.webm`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "Could not export safe video.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // Interactive mouse/touch custom blur-box drawing over video
+  const getNormCoords = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = overlayRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+    return {
+      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+    };
+  };
+
+  const onOverlayPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drawMode) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = getNormCoords(e);
+    drawStartRef.current = p;
+    setDraftBox({ x: p.x, y: p.y, w: 0, h: 0 });
+  };
+
+  const onOverlayPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drawMode || !drawStartRef.current) return;
+    const p = getNormCoords(e);
+    const sx = drawStartRef.current.x;
+    const sy = drawStartRef.current.y;
+    setDraftBox({
+      x: Math.min(sx, p.x),
+      y: Math.min(sy, p.y),
+      w: Math.abs(p.x - sx),
+      h: Math.abs(p.y - sy),
+    });
+  };
+
+  const onOverlayPointerUp = () => {
+    if (!drawMode || !draftBox) {
+      drawStartRef.current = null;
+      return;
+    }
+    if (draftBox.w >= 0.04 && draftBox.h >= 0.04) {
+      const dur = Math.max(1, duration || 10);
+      setBlurRegions((prev) => [
+        ...prev,
+        {
+          id: `manual-${Date.now()}`,
+          label: "Custom Blur Box",
+          source: "MANUAL",
+          ...draftBox,
+          startSec: 0,
+          endSec: Number(dur.toFixed(1)),
+          enabled: true,
+          reason: "Manually drawn redaction region (applied across full clip).",
+        },
+      ]);
+      setDrawMode(false);
+    }
+    drawStartRef.current = null;
+    setDraftBox(null);
+  };
+
   const gps = containerReport?.gpsCoordinates ?? null;
   const encoders = containerReport?.encoderSignatures?.join(", ") ?? "Container inspected";
+  const fusedGridHz = enfResult?.gridFamilyHz ?? opticalResult?.detectedGridHz ?? null;
 
   const gridLabel = decodingAudio
     ? "Extracting audio track for 50/60 Hz mains hum…"
     : enfResult?.reliable
       ? enfResult.gridFamilyHz === 50
-        ? `50 Hz Mains Lock (${enfResult.harmonicUsedHz} Hz harmonic · SNR ${enfResult.snrDbMedian} dB — India / Eurasia Grid)`
-        : `60 Hz Mains Lock (${enfResult.harmonicUsedHz} Hz harmonic · SNR ${enfResult.snrDbMedian} dB — Americas / 60 Hz Grid)`
-      : `No reliable 50/60 Hz audio hum (SNR ${enfResult?.snrDbMedian ?? 0} dB < 6.5 dB — outdoor, muted, or music bed)`;
+        ? `50 Hz Mains Lock (Audio ${enfResult.harmonicUsedHz} Hz · SNR ${enfResult.snrDbMedian} dB — India / Eurasia Grid)`
+        : `60 Hz Mains Lock (Audio ${enfResult.harmonicUsedHz} Hz · SNR ${enfResult.snrDbMedian} dB — Americas / 60 Hz Grid)`
+      : opticalResult?.detectedGridHz
+        ? `${opticalResult.detectedGridHz} Hz Optical Lock (Room light ${opticalResult.detectedGridHz * 2} Hz @ ~${opticalResult.estimatedFps} fps — works even when muted)`
+        : `No reliable 50/60 Hz audio hum (SNR ${enfResult?.snrDbMedian ?? 0} dB < 6.5 dB — play video for optical room-light check)`;
 
   // Build SVG polyline for ENF frequency curve if available
   const times = enfResult?.timesSec ?? [];
@@ -326,195 +500,336 @@ export function VideoForensicInspector({
       })
       .join(" ");
   }
-  const playheadX =
-    duration > 0 ? Math.min(500, Math.max(0, (currentTime / duration) * 500)) : 0;
+  const playheadPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+  const playheadX = (playheadPct / 100) * 500;
+  const activeBlurCount = blurRegions.filter((b) => b.enabled).length;
+  const activeMuteCount = audioWindows.filter((w) => w.muteEnabled).length;
+  const visibleBoxesNow = blurRegions.filter(
+    (b) => currentTime >= b.startSec && currentTime <= b.endSec
+  );
 
   return (
-    <div className="flex flex-col gap-3.5 rounded-xl border border-slate-300 bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+    <div className="flex flex-col gap-4 rounded-lg border border-line-strong bg-surface p-4 sm:p-5">
+      {/* Header Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <div className="flex items-center gap-2">
-          <Radio className="h-4 w-4 text-[#1F497D]" />
-          <span className="text-xs font-bold text-slate-900">
-            Live 50/100 Hz Video Forensic HUD — {fileName}
+          <Radio className="h-4 w-4 text-accent" />
+          <span className="text-xs font-semibold text-ink">
+            50/100 Hz Video Forensic &amp; Redaction HUD — {fileName}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={scanningPrivacy}
+            onClick={handleAutoScan}
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-xs font-medium text-accent hover:bg-subtle disabled:opacity-50"
+          >
+            <ScanSearch className="h-3.5 w-3.5" />
+            {scanningPrivacy ? scanStatus || "Scanning…" : "Auto-Scan Blur & Audio"}
+          </button>
           <button
             type="button"
             onClick={() => setSlowMo((s) => !s)}
-            className={`pressable inline-flex min-h-[32px] items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold ${
+            className={`pressable inline-flex min-h-[34px] items-center gap-1 rounded-md border px-2.5 text-xs font-medium ${
               slowMo
-                ? "border-[#1F497D] bg-blue-50 text-[#1F497D]"
-                : "border-slate-300 bg-white text-slate-700"
+                ? "border-accent bg-accent-soft text-accent"
+                : "border-line-strong bg-surface text-ink-secondary"
             }`}
           >
             <Gauge className="h-3.5 w-3.5" />
-            {slowMo ? "0.5x Forensic Slow-Mo ON" : "1.0x Normal Speed"}
+            {slowMo ? "0.5x Slow-Mo" : "1.0x"}
           </button>
           <button
             type="button"
             onClick={togglePlay}
-            className="pressable inline-flex min-h-[32px] items-center gap-1 rounded-md bg-[#1F497D] px-3 py-1 text-xs font-semibold text-white hover:bg-[#16375F]"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-white hover:bg-accent-hover"
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {playing ? "Pause scan" : "Play & scan live"}
+            {playing ? "Pause" : "Play & scan"}
           </button>
         </div>
       </div>
 
-      {/* Video Viewport + Rolling-Shutter Scanline Overlay */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-        <div className="overflow-hidden rounded-lg border border-slate-300 bg-slate-950 lg:col-span-7">
-          <div className="relative">
-            <video
-              ref={videoRef}
-              src={videoUrl}
-              playsInline
-              preload="metadata"
-              onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
-              onEnded={() => setPlaying(false)}
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-              onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-              className="max-h-[270px] w-full object-contain"
-            />
-            <canvas
-              ref={hudCanvasRef}
-              width={480}
-              height={250}
-              className="pointer-events-none absolute inset-0 h-full w-full"
-            />
+      {scanSummary && (
+        <div className="rounded-md border border-line bg-subtle px-3 py-2 text-xs text-ink-secondary">
+          {scanSummary}
+        </div>
+      )}
+
+      {/* Main Viewport + Telemetry */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="flex flex-col gap-2 lg:col-span-7">
+          <div className="overflow-hidden rounded-md border border-line-strong bg-slate-950">
+            <div
+              ref={overlayRef}
+              onPointerDown={onOverlayPointerDown}
+              onPointerMove={onOverlayPointerMove}
+              onPointerUp={onOverlayPointerUp}
+              onPointerCancel={onOverlayPointerUp}
+              className={`relative select-none ${drawMode ? "cursor-crosshair touch-none" : ""}`}
+            >
+              <video
+                ref={videoRef}
+                src={videoUrl}
+                playsInline
+                preload="metadata"
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
+                onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+                onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                className="max-h-[300px] w-full object-contain"
+              />
+              <canvas
+                ref={hudCanvasRef}
+                width={480}
+                height={250}
+                className="pointer-events-none absolute inset-0 h-full w-full"
+              />
+
+              {/* Active Spatial Blur Boxes Preview */}
+              {visibleBoxesNow.map((box) => (
+                <div
+                  key={box.id}
+                  style={{
+                    left: `${(box.x * 100).toFixed(1)}%`,
+                    top: `${(box.y * 100).toFixed(1)}%`,
+                    width: `${(box.w * 100).toFixed(1)}%`,
+                    height: `${(box.h * 100).toFixed(1)}%`,
+                  }}
+                  className={`pointer-events-none absolute rounded-xs border-2 ${
+                    box.enabled
+                      ? "border-amber-400 bg-slate-900/55 backdrop-blur-md"
+                      : "border-dashed border-slate-300/60 bg-transparent"
+                  }`}
+                >
+                  <span className="inline-block bg-slate-950/85 px-1 py-0.5 font-mono text-[9.5px] leading-none text-amber-200">
+                    {box.label}
+                  </span>
+                </div>
+              ))}
+
+              {/* Custom Box Being Drawn */}
+              {draftBox && (
+                <div
+                  style={{
+                    left: `${(draftBox.x * 100).toFixed(1)}%`,
+                    top: `${(draftBox.y * 100).toFixed(1)}%`,
+                    width: `${(draftBox.w * 100).toFixed(1)}%`,
+                    height: `${(draftBox.h * 100).toFixed(1)}%`,
+                  }}
+                  className="pointer-events-none absolute rounded-xs border-2 border-sky-400 bg-sky-400/20"
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-3 py-1.5 font-mono text-[11px] text-slate-200">
+              <span>
+                t = {currentTime.toFixed(2)}s / {(duration || 0).toFixed(2)}s ({slowMo ? "0.5x" : "1.0x"})
+              </span>
+              <span className="text-teal-300">
+                240-row AC Banding: {opticalResult?.rowBandingPct.toFixed(1) ?? "0.0"}%
+                {opticalResult?.detectedGridHz ? ` · ${opticalResult.detectedGridHz} Hz` : ""}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center justify-between bg-slate-900 px-3 py-1.5 font-mono text-[11px] text-slate-200">
-            <span>
-              t = {currentTime.toFixed(2)}s / {(duration || 0).toFixed(2)}s ({slowMo ? "0.5x" : "1.0x"})
-            </span>
-            <span className="text-sky-300">
-              100 Hz Scanline Ripple: {opticalRipplePct.toFixed(1)}%
+
+          {/* Draw Custom Blur Box Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setDrawMode((v) => !v)}
+              className={`pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border px-3 text-xs font-medium ${
+                drawMode
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-line-strong bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+              }`}
+            >
+              <Scissors className="h-3.5 w-3.5" />
+              {drawMode ? "Drag on video to draw blur box…" : "Draw custom blur box"}
+            </button>
+            <span className="font-mono text-[11px] text-ink-muted">
+              {activeBlurCount} blur box{activeBlurCount === 1 ? "" : "es"} · {activeMuteCount} muted window{activeMuteCount === 1 ? "" : "s"}
             </span>
           </div>
         </div>
 
-        {/* Right Telemetry: Location / Grid Physics / Cut Windows */}
+        {/* Right Telemetry Column */}
         <div className="flex flex-col gap-2.5 lg:col-span-5">
           {/* 1. Location & Container Provenance */}
           <div
-            className={`rounded-lg border p-3 text-xs ${
+            className={`rounded-md border p-3 text-xs ${
               gps
                 ? "border-red-300 bg-red-50/70 text-red-950"
-                : "border-slate-200 bg-slate-50 text-slate-800"
+                : "border-line bg-subtle text-ink-secondary"
             }`}
           >
-            <div className="flex items-center gap-1.5 font-bold">
-              <MapPin className={`h-3.5 w-3.5 ${gps ? "text-red-700" : "text-[#1F497D]"}`} />
+            <div className="flex items-center gap-1.5 font-semibold text-ink">
+              <MapPin className={`h-3.5 w-3.5 ${gps ? "text-red-700" : "text-accent"}`} />
               {gps ? `Embedded GPS Exposed: ${gps}` : "Container GPS Atom: Stripped / Absent"}
             </div>
-            <p className="mt-1 text-[11.5px] leading-snug text-slate-700">
-              Encoder trail: <span className="font-mono font-semibold">{encoders}</span>.{" "}
+            <p className="mt-1 text-[11.5px] leading-snug">
+              Encoder trail: <span className="font-mono font-medium text-ink">{encoders}</span>.{" "}
               {gps
                 ? mode === "CITIZEN_PRIVACY"
-                  ? "WARNING: Raw phone GPS coordinates are inside this video file. Strip metadata before posting online."
-                  : "Investigative lead: ISO-6709 capture coordinates recovered directly from MP4 container bytes."
-                : "Platform transcoder removed street GPS; falling back to 50/60 Hz power-grid signature."}
+                  ? "Raw GPS coordinates are inside this file. Export a safe copy below to strip all metadata."
+                  : "ISO-6709 capture coordinates recovered directly from MP4 container bytes."
+                : "Platform transcoder stripped street GPS; falling back to audio + optical 50/60 Hz room-light analysis."}
             </p>
           </div>
 
-          {/* 2. 50Hz vs 60Hz Grid Physics Truth */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-            <div className="font-bold text-slate-900">Power-Grid Frequency Signature</div>
-            <p className="mt-1 text-[11.5px] leading-snug text-slate-700">{gridLabel}</p>
-            <p className="mt-1 text-[10.5px] text-slate-500">
-              Forensic note: India&apos;s single synchronized 50 Hz grid proves indoor mains presence,
-              50 Hz vs. 60 Hz country zone, and splice timing — not street-level GPS by itself.
+          {/* 2. Fused Audio + Optical Rolling-Shutter ENF Physics */}
+          <div className="rounded-md border border-line bg-subtle p-3 text-xs">
+            <div className="font-semibold text-ink">Audio + Optical Room-Light Grid Signature</div>
+            <p className="mt-1 text-[11.5px] leading-snug text-ink-secondary">{gridLabel}</p>
+            {opticalResult && (
+              <p className="mt-1.5 font-mono text-[10.5px] text-ink-muted tabular-nums">
+                Optical ({opticalResult.analyzedFrames} frames @ ~{opticalResult.estimatedFps} fps): 100 Hz beat{" "}
+                {opticalResult.beatHz100} Hz ({opticalResult.power100Ratio}×) · 120 Hz beat{" "}
+                {opticalResult.beatHz120} Hz ({opticalResult.power120Ratio}×)
+              </p>
+            )}
+            <p className="mt-1 text-[10.5px] leading-snug text-ink-muted">
+              Honest boundary: India runs one synchronous 50 Hz grid — frequency proves indoor mains
+              zone (50 vs 60 Hz) &amp; splice timing, not street-level GPS without a regional PMU/grid CSV.
             </p>
           </div>
 
-          {/* 3. Actionable Cut / Redaction or Tamper Segments */}
-          <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-slate-900">
-              {mode === "CITIZEN_PRIVACY" ? (
-                <>
-                  <Scissors className="h-3.5 w-3.5 text-amber-700" />
-                  Witness / Citizen Privacy Redaction Guide
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="h-3.5 w-3.5 text-[#1F497D]" />
-                  Suspect Video Splice &amp; Grid-Lock Windows
-                </>
-              )}
+          {/* 3. Safe Local Video Redactor Export */}
+          <div className="rounded-md border border-line-strong bg-surface p-3 text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-ink">
+              <ShieldAlert className="h-3.5 w-3.5 text-accent" />
+              {mode === "CITIZEN_PRIVACY"
+                ? "Export Safe Redacted Video (Local Browser)"
+                : "Sanitized Export Preview (0 uploads)"}
             </div>
-
-            <div className="mt-1.5 flex flex-col gap-1.5 text-[11.5px]">
-              {enfResult && enfResult.splices.map((sp) => (
-                <button
-                  key={sp.cutSec}
-                  type="button"
-                  onClick={() => seekTo(sp.cutSec)}
-                  className="rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-left font-medium text-red-900 hover:bg-red-100"
-                >
-                  Jump to <strong>{sp.cutSec}s</strong> — Abrupt ENF step jump (Δf{" "}
-                  {sp.deltaHz} Hz) indicates candidate cut.
-                </button>
-              ))}
-
-              {enfResult && enfResult.activeLeakWindows.length > 0 ? (
-                enfResult.activeLeakWindows.slice(0, 2).map((w, idx) => (
-                  <button
-                    key={`${w.startSec}-${idx}`}
-                    type="button"
-                    onClick={() => seekTo(w.startSec)}
-                    className="rounded border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-left text-amber-950 hover:bg-amber-100/70"
-                  >
-                    <strong>
-                      [{w.startSec}s – {w.endSec}s]
-                    </strong>{" "}
-                    {mode === "CITIZEN_PRIVACY"
-                      ? `Strong indoor ${enfResult.harmonicUsedHz} Hz mains lock — mute/notch-filter audio & blur visible windows/landmarks in this segment.`
-                      : `${w.reason} — compare segment against regional Grid-India timestamp log.`}
-                  </button>
-                ))
-              ) : (
-                <p className="text-slate-600">
-                  {mode === "CITIZEN_PRIVACY"
-                    ? gps
-                      ? "Re-export or strip MP4 container atoms (ffmpeg -map_metadata -1) to remove embedded GPS before sharing."
-                      : "No 50/60 Hz mains hum leak or embedded GPS found; visually check background signboards/reflections at 0.5x speed."
-                    : "No abrupt ENF splice jump detected in audio track; scrub 0.5x timeline below to inspect optical lighting transitions."}
-                </p>
-              )}
-            </div>
+            <label className="mt-2 flex items-center gap-2 text-[11.5px] text-ink-secondary">
+              <input
+                type="checkbox"
+                checked={notchEnfAudio}
+                onChange={(e) => setNotchEnfAudio(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[#1A3E6F]"
+              />
+              <span>
+                Notch-filter{" "}
+                <strong className="font-mono text-ink">
+                  {fusedGridHz === 60 ? "60/120/180 Hz" : "50/100/150 Hz"}
+                </strong>{" "}
+                hum (keeps speech audible)
+              </span>
+            </label>
+            <button
+              type="button"
+              disabled={exporting || !duration}
+              onClick={handleExportSafeVideo}
+              className="pressable mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {exporting
+                ? `Rendering safe copy locally… ${exportPct}%`
+                : "Download GPS-Stripped & Redacted Copy"}
+            </button>
+            {exportError && (
+              <p className="mt-1.5 text-[11px] text-red-700">{exportError}</p>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Synchronized Live ENF Trace Bar */}
-      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-        <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-700">
-          <span>
-            Live Audio Grid Trace ({enfResult?.harmonicUsedHz ?? 50} Hz band normalized to mains scale
-            {duration > 220 ? " · first 220s analyzed in browser" : ""})
-          </span>
-          <span className="font-mono text-slate-500">Click bar to seek video</span>
+      {/* 3-Track Clickable Forensic Timeline */}
+      <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-ink-secondary">
+          <span>3-Track Forensic Timeline (Visual Blur · Audio Privacy · 50/60 Hz Grid)</span>
+          <span className="font-mono text-ink-muted">Click any track to seek</span>
         </div>
-        <svg
-          viewBox="0 0 500 68"
-          className="h-14 w-full cursor-pointer rounded bg-white ring-1 ring-slate-200"
+
+        {/* Track 1: Visual Blur Boxes */}
+        <div
           onClick={(e) => {
             if (!duration) return;
             const rect = e.currentTarget.getBoundingClientRect();
-            const ratio = (e.clientX - rect.left) / Math.max(1, rect.width);
-            seekTo(ratio * duration);
+            seekTo(((e.clientX - rect.left) / Math.max(1, rect.width)) * duration);
+          }}
+          className="relative h-6 w-full cursor-pointer overflow-hidden rounded border border-line bg-surface"
+          title="Visual Blur Track"
+        >
+          <span className="pointer-events-none absolute top-1 left-2 z-10 font-mono text-[9.5px] text-ink-muted">
+            BLUR
+          </span>
+          {duration > 0 &&
+            blurRegions.map((b) => (
+              <div
+                key={b.id}
+                style={{
+                  left: `${(b.startSec / duration) * 100}%`,
+                  width: `${Math.max(1.5, ((b.endSec - b.startSec) / duration) * 100)}%`,
+                }}
+                className={`absolute top-0 bottom-0 ${
+                  b.enabled ? "bg-amber-400/55" : "bg-slate-200/70"
+                }`}
+              />
+            ))}
+          <div
+            style={{ left: `${playheadPct}%` }}
+            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-accent"
+          />
+        </div>
+
+        {/* Track 2: Audio Speech & Click Windows */}
+        <div
+          onClick={(e) => {
+            if (!duration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            seekTo(((e.clientX - rect.left) / Math.max(1, rect.width)) * duration);
+          }}
+          className="relative h-6 w-full cursor-pointer overflow-hidden rounded border border-line bg-surface"
+          title="Audio Speech & Click Track"
+        >
+          <span className="pointer-events-none absolute top-1 left-2 z-10 font-mono text-[9.5px] text-ink-muted">
+            AUDIO
+          </span>
+          {duration > 0 &&
+            audioWindows.map((w) => (
+              <div
+                key={w.id}
+                style={{
+                  left: `${(w.startSec / duration) * 100}%`,
+                  width: `${Math.max(1.5, ((w.endSec - w.startSec) / duration) * 100)}%`,
+                }}
+                className={`absolute top-0 bottom-0 ${
+                  w.muteEnabled
+                    ? "bg-red-500/65"
+                    : w.kind === "SPEECH"
+                      ? "bg-[#0E6B7E]/35"
+                      : "bg-amber-500/45"
+                }`}
+              />
+            ))}
+          <div
+            style={{ left: `${playheadPct}%` }}
+            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-accent"
+          />
+        </div>
+
+        {/* Track 3: Audio ENF Frequency Trace */}
+        <svg
+          viewBox="0 0 500 64"
+          className="h-14 w-full cursor-pointer rounded border border-line bg-surface"
+          onClick={(e) => {
+            if (!duration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            seekTo(((e.clientX - rect.left) / Math.max(1, rect.width)) * duration);
           }}
         >
-          <line x1="0" y1="34" x2="500" y2="34" stroke="#E2E8F0" strokeDasharray="4 3" />
+          <line x1="0" y1="32" x2="500" y2="32" stroke="#E3E6EB" strokeDasharray="4 3" />
           {svgPath ? (
-            <polyline fill="none" stroke="#0E7490" strokeWidth="2" points={svgPath} />
+            <polyline fill="none" stroke="#0E6B7E" strokeWidth="2" points={svgPath} />
           ) : (
-            <text x="250" y="38" textAnchor="middle" fontSize="11" fill="#64748B">
+            <text x="250" y="36" textAnchor="middle" fontSize="11" fill="#5B6574">
               {decodingAudio
                 ? "Analyzing audio frequency track…"
-                : "Low/absent mains hum (< 6.5 dB SNR) — trace suppressed"}
+                : "Low/absent audio mains hum (< 6.5 dB SNR) — play video for optical check"}
             </text>
           )}
           {enfResult?.splices.map((sp) => {
@@ -525,45 +840,137 @@ export function VideoForensicInspector({
                 x1={sx}
                 y1="0"
                 x2={sx}
-                y2="68"
+                y2="64"
                 stroke="#B91C1C"
                 strokeWidth="1.8"
                 strokeDasharray="3 2"
               />
             );
           })}
-          <line x1={playheadX} y1="0" x2={playheadX} y2="68" stroke="#1F497D" strokeWidth="2" />
+          <line x1={playheadX} y1="0" x2={playheadX} y2="64" stroke="#1A3E6F" strokeWidth="2" />
         </svg>
       </div>
 
-      {/* Local AI Side-Channel Privacy Checklist (zero cloud AI, manual timestamp markers) */}
-      <div className="rounded-lg border border-slate-200 bg-white p-3">
+      {/* Detected Blur Boxes & Audio Mute Windows Lists */}
+      {(blurRegions.length > 0 || audioWindows.length > 0) && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="rounded-md border border-line bg-surface p-3">
+            <div className="mb-2 text-xs font-semibold text-ink">
+              Visual Blur Regions ({blurRegions.length})
+            </div>
+            {blurRegions.length === 0 ? (
+              <p className="text-[11px] text-ink-muted">
+                No blur boxes yet. Run Auto-Scan or drag on the video to add one.
+              </p>
+            ) : (
+              <div className="divide-y divide-line">
+                {blurRegions.map((b) => (
+                  <div key={b.id} className="flex items-start justify-between gap-2 py-2 text-[11px]">
+                    <label className="flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={b.enabled}
+                        onChange={() =>
+                          setBlurRegions((prev) =>
+                            prev.map((x) => (x.id === b.id ? { ...x, enabled: !x.enabled } : x))
+                          )
+                        }
+                        className="mt-0.5 h-3.5 w-3.5 accent-[#1A3E6F]"
+                      />
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => seekTo(b.startSec)}
+                          className="font-semibold text-ink hover:text-accent hover:underline"
+                        >
+                          {b.label} ({b.startSec}s – {b.endSec}s)
+                        </button>
+                        <p className="text-ink-muted">{b.reason}</p>
+                      </div>
+                    </label>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${b.label}`}
+                      onClick={() => setBlurRegions((prev) => prev.filter((x) => x.id !== b.id))}
+                      className="text-ink-muted hover:text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-md border border-line bg-surface p-3">
+            <div className="mb-2 text-xs font-semibold text-ink">
+              Detected Audio Windows ({audioWindows.length})
+            </div>
+            {audioWindows.length === 0 ? (
+              <p className="text-[11px] text-ink-muted">
+                No speech or click-transient windows detected in the audio track.
+              </p>
+            ) : (
+              <div className="divide-y divide-line">
+                {audioWindows.map((w) => (
+                  <div key={w.id} className="flex items-center justify-between gap-2 py-2 text-[11px]">
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => seekTo(w.startSec)}
+                        className="font-semibold text-ink hover:text-accent hover:underline"
+                      >
+                        {w.label} ({w.startSec}s – {w.endSec}s)
+                      </button>
+                      <p className="text-ink-muted">{w.reason}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAudioWindows((prev) =>
+                          prev.map((x) =>
+                            x.id === w.id ? { ...x, muteEnabled: !x.muteEnabled } : x
+                          )
+                        )
+                      }
+                      className={`pressable inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded border px-2 font-medium ${
+                        w.muteEnabled
+                          ? "border-red-300 bg-red-50 text-red-900"
+                          : "border-line-strong bg-subtle text-ink-secondary hover:bg-canvas"
+                      }`}
+                    >
+                      {w.muteEnabled ? <MicOff className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                      {w.muteEnabled ? "Muted" : "Mute"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Manual Examiner Side-Channel Checklist */}
+      <div className="rounded-md border border-line bg-surface p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-            <Eye className="h-4 w-4 text-amber-700" />
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+            <Eye className="h-4 w-4 text-accent" />
             {mode === "CITIZEN_PRIVACY"
-              ? "AI Video Privacy Leak Checklist (Mark Frames to Blur / Cut)"
+              ? "Manual Side-Channel Checklist (Mark Extra Windows)"
               : "Side-Channel Exposure Checklist (Lead-Generation Review Only)"}
           </div>
-          <span className="font-mono text-[10.5px] text-slate-500">
-            0 bytes sent to cloud AI
-          </span>
+          <span className="font-mono text-[10.5px] text-ink-muted">0 bytes sent to cloud AI</span>
         </div>
-
-        <p className="mt-1 text-[11px] leading-snug text-slate-600">
-          Multimodal AI (e.g. GPT-6.3 Astra-class models) can infer sensitive data from motion and
-          reflections—not just what is clearly visible. Scrub at 0.5x and mark risky timestamps locally.
-        </p>
 
         <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {VISUAL_LEAK_VECTORS.map((v) => (
             <div
               key={v.id}
-              className="flex flex-col justify-between gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-[11px]"
+              className="flex flex-col justify-between gap-1.5 rounded-md border border-line bg-subtle p-2.5 text-[11px]"
             >
               <div>
-                <div className="font-bold text-slate-900">{v.label}</div>
-                <p className="mt-0.5 leading-snug text-slate-600">{v.risk}</p>
+                <div className="font-semibold text-ink">{v.label}</div>
+                <p className="mt-0.5 leading-snug text-ink-secondary">{v.risk}</p>
                 {mode === "CITIZEN_PRIVACY" && (
                   <p className="mt-1 text-[10.5px] font-medium text-amber-800">Fix: {v.fix}</p>
                 )}
@@ -571,7 +978,7 @@ export function VideoForensicInspector({
               <button
                 type="button"
                 onClick={() => addMarker(v.id, v.label)}
-                className="inline-flex w-fit items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[10.5px] font-semibold text-slate-800 hover:bg-slate-100"
+                className="inline-flex min-h-[30px] w-fit items-center gap-1 rounded border border-line-strong bg-surface px-2 font-medium text-ink-secondary hover:bg-canvas hover:text-ink"
               >
                 Mark @ {currentTime.toFixed(1)}s
               </button>
@@ -580,18 +987,14 @@ export function VideoForensicInspector({
         </div>
 
         {markers.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2">
-            <span className="text-[11px] font-semibold text-slate-700">Marked windows:</span>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
+            <span className="text-[11px] font-semibold text-ink">Marked windows:</span>
             {markers.map((m) => (
               <span
                 key={m.id}
-                className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10.5px] font-medium text-amber-950"
+                className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10.5px] font-medium text-amber-950"
               >
-                <button
-                  type="button"
-                  onClick={() => seekTo(m.sec)}
-                  className="hover:underline"
-                >
+                <button type="button" onClick={() => seekTo(m.sec)} className="hover:underline">
                   {m.sec.toFixed(1)}s · {m.label}
                 </button>
                 <button
@@ -606,12 +1009,6 @@ export function VideoForensicInspector({
             ))}
           </div>
         )}
-
-        <p className="mt-2 text-[10.5px] text-slate-500">
-          Boundary: Manual examiner checklist only. SakshyaTrace does not run automated PIN
-          guessing or lip-reading (probabilistic guesses are not admissible evidence under BSA 2023
-          Sec. 63(4)).
-        </p>
       </div>
     </div>
   );

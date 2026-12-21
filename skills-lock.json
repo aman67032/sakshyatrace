@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "nano-banana-parallax": {
+      "source": "google-gemini/demolab",
+      "sourceType": "github",
+      "skillPath": "skills/nano-banana-parallax/SKILL.md",
+      "computedHash": "dbec09e90d486d4c2cb5f7f8dac7743a8a7ef6c8c88668a593f8511b2cb102d2"
+    }
+  }
+}
