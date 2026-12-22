@@ -1,19 +1,24 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   Download,
   FileCheck2,
   FileSearch,
   Lock,
   PhoneCall,
+  Plus,
+  RotateCcw,
   Upload,
   Video,
+  X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
@@ -21,11 +26,20 @@ import {
   type BatchScanResult,
   type RawArtifactInput,
 } from "@/lib/forensicScanner";
-import { humanizeFileType, humanizeFinding } from "@/lib/humanize";
+import { humanizeFileType } from "@/lib/humanize";
 import { scanTextForFirewallAlerts, type FirewallAlert } from "@/lib/evidenceFirewall";
 import { getOtherSideForFinding } from "@/lib/claimLedger";
 import { VideoForensicInspector } from "@/components/VideoForensicInspector";
 import { BsaCertificateModal } from "@/components/BsaCertificateModal";
+import {
+  CitizenCategoryBars,
+  CitizenEnfTrace,
+  CitizenFileMatrix,
+  citizenPlainCopy,
+  CitizenSummaryRing,
+  mapFindingToDomain,
+  type CheckDomain,
+} from "@/components/citizen/CitizenDataVisuals";
 
 const ALLOWED_EXTS = [
   ".csv",
@@ -40,6 +54,9 @@ const ALLOWED_EXTS = [
   ".webm",
 ];
 
+type ResultTab = "SUMMARY" | "DETAILS" | "MEDIA" | "HASHES";
+type DetailFilter = "ALL" | "FLAGGED" | "INFO";
+
 export default function CitizenVerifyPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -48,10 +65,14 @@ export default function CitizenVerifyPage() {
   const [result, setResult] = useState<BatchScanResult | null>(null);
   const [firewallAlerts, setFirewallAlerts] = useState<FirewallAlert[]>([]);
   const [certOpen, setCertOpen] = useState(false);
-  const [showHashes, setShowHashes] = useState(false);
+  const [activeTab, setActiveTab] = useState<ResultTab>("SUMMARY");
+  const [detailFilter, setDetailFilter] = useState<DetailFilter>("ALL");
+  const [selectedDomain, setSelectedDomain] = useState<CheckDomain | null>(null);
+  const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showLimits, setShowLimits] = useState(false);
   const [networkAudit, setNetworkAudit] = useState<{
-    mode: "LOCAL_DEVICE_DROP" | "SAMPLE_FETCH";
     requestsDuringScan: number;
     externalOriginsCount: number;
     scanMs: number;
@@ -64,21 +85,24 @@ export default function CitizenVerifyPage() {
     if (typeof window === "undefined" || typeof performance === "undefined") return 0;
     const selfOrigin = window.location.origin;
     const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
-    const external = entries.filter((e) => {
+    return entries.filter((e) => {
       try {
         const u = new URL(e.name, selfOrigin);
         return u.origin !== selfOrigin && u.protocol !== "blob:" && u.protocol !== "data:";
       } catch {
         return false;
       }
-    });
-    return external.length;
+    }).length;
   };
 
-  const runLocalScan = async (
-    inputs: RawArtifactInput[],
-    scanSource: "LOCAL_DEVICE_DROP" | "SAMPLE_FETCH" = "LOCAL_DEVICE_DROP"
-  ) => {
+  const resetFilters = () => {
+    setDetailFilter("ALL");
+    setSelectedDomain(null);
+    setSelectedFileId(null);
+    setExpandedId(null);
+  };
+
+  const runLocalScan = async (inputs: RawArtifactInput[]) => {
     setScanning(true);
     setError(null);
     const beforeCount =
@@ -86,6 +110,14 @@ export default function CitizenVerifyPage() {
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     try {
       const batch = await scanArtifactBatch(inputs);
+      if (batch.files.length === 0) {
+        setResult(null);
+        setFirewallAlerts([]);
+        setError(
+          "Could not recognize file format. Check CSV headers (amount/utr/call) or WhatsApp .txt export format."
+        );
+        return;
+      }
       const fwHits: FirewallAlert[] = [];
       const decoder = new TextDecoder("utf-8", { fatal: false });
       for (const item of inputs) {
@@ -95,14 +127,15 @@ export default function CitizenVerifyPage() {
         }
       }
       setFirewallAlerts(fwHits);
+      setResult(batch);
+      resetFilters();
+      setActiveTab("SUMMARY");
       const elapsed = Math.round(
         (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0
       );
       const afterCount =
         typeof performance !== "undefined" ? performance.getEntriesByType("resource").length : 0;
-      setResult(batch);
       setNetworkAudit({
-        mode: scanSource,
         requestsDuringScan: Math.max(0, afterCount - beforeCount),
         externalOriginsCount: countExternalOrigins(),
         scanMs: elapsed,
@@ -122,7 +155,7 @@ export default function CitizenVerifyPage() {
     );
     if (unsupported) {
       setError(
-        `Unsupported file "${unsupported.name}". Please pick a PDF, WhatsApp .txt, Bank .csv, JPG/PNG, WAV audio, or MP4/MOV video.`
+        `Unsupported file "${unsupported.name}". Please pick CSV, TXT, PDF, JPG, PNG, WAV, or MP4/MOV/WebM.`
       );
       return;
     }
@@ -158,7 +191,7 @@ export default function CitizenVerifyPage() {
           };
         })
       );
-      await runLocalScan(inputs, "SAMPLE_FETCH");
+      await runLocalScan(inputs);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load sample scam bundle.");
       setScanning(false);
@@ -178,14 +211,14 @@ export default function CitizenVerifyPage() {
           bytes: new Uint8Array(buf),
           objectUrl: "/sakshyatrace-demo.mp4",
         },
-      ], "SAMPLE_FETCH");
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load sample video.");
       setScanning(false);
     }
   };
 
-  const downloadPoliceBundleJson = () => {
+  const downloadBundleJson = () => {
     if (!result) return;
     const bundle = {
       packet_type: "SakshyaTrace Citizen 1930 & BSA Sec. 63(4) Part-A Hash Bundle",
@@ -209,15 +242,110 @@ export default function CitizenVerifyPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const alerts = result?.findings.filter((f) => f.is_alert) ?? [];
-  const controls = result?.findings.filter((f) => !f.is_alert) ?? [];
-  const videoFiles = result?.files.filter((f) => f.source_type === "VIDEO_MP4") ?? [];
+  const copyHash = async (id: string, hash: string) => {
+    try {
+      await navigator.clipboard.writeText(hash);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const counts = useMemo(() => {
+    const out = { flagged: 0, review: 0, info: 0 };
+    if (!result) return out;
+    for (const f of result.findings) {
+      if (f.is_alert && f.confidence !== "UNCERTAIN") out.flagged += 1;
+      else if (f.is_alert) out.review += 1;
+      else out.info += 1;
+    }
+    return out;
+  }, [result]);
+
+  const videoFiles = useMemo(
+    () => result?.files.filter((f) => f.source_type === "VIDEO_MP4") ?? [],
+    [result]
+  );
+  const audioEnfEntries = useMemo(() => {
+    if (!result) return [];
+    return result.files
+      .filter((f) => Boolean(result.enfTracesByFileId[f.file_id]))
+      .map((f) => ({ file: f, analysis: result.enfTracesByFileId[f.file_id] }));
+  }, [result]);
+  const imageFiles = useMemo(
+    () => result?.files.filter((f) => f.source_type === "IMAGE") ?? [],
+    [result]
+  );
+  const hasMedia = videoFiles.length > 0 || audioEnfEntries.length > 0 || imageFiles.length > 0;
+
+  const filteredDetails = useMemo(() => {
+    if (!result) return [];
+    return result.findings.filter((f) => {
+      if (detailFilter === "FLAGGED" && !f.is_alert) return false;
+      if (detailFilter === "INFO" && f.is_alert) return false;
+      if (selectedDomain && mapFindingToDomain(f) !== selectedDomain) return false;
+      if (selectedFileId && !f.evidence_pointers.some((p) => p.file_id === selectedFileId)) {
+        return false;
+      }
+      return true;
+    });
+  }, [result, detailFilter, selectedDomain, selectedFileId]);
+
+  const selectedFileName = selectedFileId
+    ? result?.files.find((f) => f.file_id === selectedFileId)?.original_name ?? null
+    : null;
+
+  const totalAlerts = counts.flagged + counts.review;
+  const verdictTone =
+    counts.flagged > 0
+      ? "border-l-red-700"
+      : counts.review > 0
+        ? "border-l-amber-600"
+        : "border-l-emerald-700";
+  const verdictTitle =
+    counts.flagged > 0
+      ? `${counts.flagged} suspicious ${counts.flagged === 1 ? "issue" : "issues"} found`
+      : counts.review > 0
+        ? `${counts.review} ${counts.review === 1 ? "item needs" : "items need"} a closer check`
+        : "No tampering indicators found";
+  const verdictSubtitle =
+    totalAlerts > 0
+      ? "Review the plain-English summary below and verify amounts directly in your bank app."
+      : "No alerts triggered in the checks that could run on these files.";
+
+  const tabs: Array<{ id: ResultTab; label: string; count?: number }> = [
+    { id: "SUMMARY", label: "Summary" },
+    { id: "DETAILS", label: "Details", count: result?.findings.length ?? 0 },
+    ...(hasMedia
+      ? [
+          {
+            id: "MEDIA" as const,
+            label: "Media & Signals",
+            count: videoFiles.length + audioEnfEntries.length + imageFiles.length,
+          },
+        ]
+      : []),
+    { id: "HASHES", label: "Hashes", count: result?.files.length ?? 0 },
+  ];
 
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink">
-      {/* Crisp Header */}
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
+        onChange={async (e) => {
+          if (e.target.files?.length) await handleFilesSelected(e.target.files);
+          e.target.value = "";
+        }}
+        className="hidden"
+      />
+
+      {/* Crisp Header — Same Color Scheme */}
       <header className="surface-chrome">
-        <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <Link href="/" className="inline-flex items-center gap-2 font-semibold text-ink">
               <BrandLogo className="h-5 w-5" tone="dark" />
@@ -227,399 +355,677 @@ export default function CitizenVerifyPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-900 sm:inline-flex">
+              <Lock className="h-3 w-3 text-emerald-700" />
+              Local Browser Only
+            </span>
             <a
               href="tel:1930"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100"
             >
               <PhoneCall className="h-3.5 w-3.5 text-red-700" />
               Helpline 1930
             </a>
-            <Link
-              href="/workbench"
-              className="inline-flex min-h-[40px] items-center rounded-md border border-line-strong bg-surface px-3 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-            >
-              Police Workbench
-            </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 sm:py-8">
-        <Link
-          href="/"
-          className="mb-4 inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to home
-        </Link>
+      <main className="mx-auto max-w-[1080px] px-4 py-5 sm:px-6 sm:py-6">
+        {!result ? (
+          /* STATE A: Calm Pre-Scan Hero */
+          <>
+            <Link
+              href="/"
+              className="mb-4 inline-flex min-h-[34px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to home
+            </Link>
 
-        {/* Step 1: Calm Editorial Split Hero & Local Dropzone */}
-        <section className="overflow-hidden rounded-xl border border-line-strong bg-surface">
-          {/* Top Trust & Privacy Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle/80 px-5 py-2.5 sm:px-7">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-900">
-              <Lock className="h-3.5 w-3.5 text-emerald-700" />
-              Local browser scan — CSP-enforced, zero file uploads
-            </div>
-            {networkAudit ? (
-              <span className="font-mono text-[11px] font-medium text-ink-secondary tabular-nums">
-                {networkAudit.externalOriginsCount} external origins ·{" "}
-                {networkAudit.requestsDuringScan} requests · {networkAudit.scanMs} ms
-              </span>
-            ) : (
-              <span className="font-mono text-[11px] text-ink-muted">
-                Files stay inside your device RAM
-              </span>
-            )}
-          </div>
+            <section className="overflow-hidden rounded-xl border border-line-strong bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle/80 px-5 py-2.5 sm:px-7">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-900">
+                  <Lock className="h-3.5 w-3.5 text-emerald-700" />
+                  Local browser scan — CSP-enforced, zero file uploads
+                </div>
+                <span className="font-mono text-[11px] text-ink-muted">
+                  Files stay inside your device RAM
+                </span>
+              </div>
 
-          <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-7 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px] sm:leading-[1.2]">
-                Check suspicious receipts, chats, audio &amp; video locally
-              </h1>
-              <p className="mt-2.5 max-w-[58ch] text-sm leading-relaxed text-ink-secondary">
-                Verify payment screenshots, WhatsApp exports, bank CSVs, or call clips before
-                reporting to Helpline 1930 — without sending personal evidence to any cloud server.
-              </p>
+              <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-7 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8">
+                <div>
+                  <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px] sm:leading-[1.2]">
+                    Check suspicious receipts, chats, audio &amp; video locally
+                  </h1>
+                  <p className="mt-2.5 max-w-[58ch] text-sm leading-relaxed text-ink-secondary">
+                    Verify payment screenshots, WhatsApp exports, bank CSVs, or call clips before
+                    calling Helpline 1930 — without sending personal evidence to any cloud server.
+                  </p>
 
-              {/* Uniform Connectedness: 3-Step Citizen Triage Rail */}
-              <ol className="mt-4 grid grid-cols-1 gap-2 text-xs text-ink-secondary sm:grid-cols-3">
-                <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[11px] font-semibold text-white">
-                    1
-                  </span>
-                  <span>Drop files locally</span>
-                </li>
-                <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
-                    2
-                  </span>
-                  <span>Inspect plain alerts</span>
-                </li>
-                <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
-                    3
-                  </span>
-                  <span>Print 1930 Part-A</span>
-                </li>
-              </ol>
+                  <ol className="mt-4 grid grid-cols-1 gap-2 text-xs text-ink-secondary sm:grid-cols-3">
+                    <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[11px] font-semibold text-white">
+                        1
+                      </span>
+                      <span>Drop files locally</span>
+                    </li>
+                    <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
+                        2
+                      </span>
+                      <span>Read visual results</span>
+                    </li>
+                    <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
+                        3
+                      </span>
+                      <span>Print 1930 Part-A</span>
+                    </li>
+                  </ol>
 
-              {/* Dropzone */}
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={async (e) => {
-                  e.preventDefault();
-                  setDragging(false);
-                  if (e.dataTransfer.files?.length) await handleFilesSelected(e.dataTransfer.files);
-                }}
-                className={`mt-5 flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 transition-colors sm:p-5 ${
-                  dragging
-                    ? "border-accent bg-accent-soft/70"
-                    : "border-line-strong bg-subtle hover:border-slate-400"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Upload className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
-                  <div className="text-sm font-medium text-ink">
-                    Drag files here or select from this device
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragging(true);
+                    }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={async (e) => {
+                      e.preventDefault();
+                      setDragging(false);
+                      if (e.dataTransfer.files?.length) {
+                        await handleFilesSelected(e.dataTransfer.files);
+                      }
+                    }}
+                    className={`mt-5 flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 transition-colors sm:p-5 ${
+                      dragging
+                        ? "border-accent bg-accent-soft/70"
+                        : "border-line-strong bg-subtle hover:border-slate-400"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Upload className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
+                      <div className="text-sm font-medium text-ink">
+                        Drag files here or select from this device
+                      </div>
+                    </div>
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      CSV · TXT · PDF · JPG · PNG · WAV · MP4 · MOV · WebM
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={scanning}
+                        onClick={() => inputRef.current?.click()}
+                        className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-accent px-5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                      >
+                        {scanning ? "Scanning locally…" : "Choose files"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={scanning}
+                        onClick={loadSampleUpiScam}
+                        className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                      >
+                        <FileSearch className="h-3.5 w-3.5 text-accent" />
+                        Load sample scam bundle
+                      </button>
+                      <button
+                        type="button"
+                        disabled={scanning}
+                        onClick={loadSampleVideoPrivacyScan}
+                        className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                      >
+                        <Video className="h-3.5 w-3.5 text-[#0E6B7E]" />
+                        Load sample video
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <p className="font-mono text-[11px] text-ink-muted">
-                  CSV · TXT · PDF · JPG · PNG · WAV · MP4 · MOV · WebM
-                </p>
-                <input
-                  ref={inputRef}
-                  type="file"
-                  multiple
-                  accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
-                  onChange={async (e) => {
-                    if (e.target.files?.length) await handleFilesSelected(e.target.files);
-                    e.target.value = "";
-                  }}
-                  className="hidden"
-                />
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={scanning}
-                    onClick={() => inputRef.current?.click()}
-                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-accent px-5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
-                  >
-                    {scanning ? "Scanning locally…" : "Choose files"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={scanning}
-                    onClick={loadSampleUpiScam}
-                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-                  >
-                    <FileSearch className="h-3.5 w-3.5 text-accent" />
-                    Load sample scam bundle
-                  </button>
-                  <button
-                    type="button"
-                    disabled={scanning}
-                    onClick={loadSampleVideoPrivacyScan}
-                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-                  >
-                    <Video className="h-3.5 w-3.5 text-[#0E6B7E]" />
-                    Load sample video
-                  </button>
-                </div>
+
+                <figure className="overflow-hidden rounded-lg border border-line bg-[#fafbfc]">
+                  <img
+                    src="/illustrations/citizen-shield-hero.jpg"
+                    alt="Smartphone receipt under a forensic lens beside a sealed evidence folder and waveform"
+                    className="aspect-[16/10] w-full object-cover"
+                  />
+                </figure>
               </div>
-            </div>
 
-            {/* Editorial Archival Illustration */}
-            <figure className="overflow-hidden rounded-lg border border-line bg-[#fafbfc]">
-              <img
-                src="/illustrations/citizen-shield-hero.jpg"
-                alt="Editorial illustration of a locked smartphone receipt under a forensic magnifying lens beside a sealed evidence folder and 50 Hz mains waveform"
-                className="aspect-[16/10] w-full object-cover"
-              />
-            </figure>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="mx-5 mb-5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900 sm:mx-7"
-            >
-              {error}
-            </div>
-          )}
-        </section>
-
-        {/* Step 2: Plain-Language Results */}
-        {result && (
-          <section className="mt-6 flex flex-col gap-5">
-            {/* Verdict Bar with clear severity indicator */}
-            <div
-              className={`flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface p-5 border-l-4 ${
-                alerts.length > 0
-                  ? "border-line-strong border-l-red-700"
-                  : "border-line-strong border-l-emerald-700"
-              }`}
-            >
-              <div>
-                <h2 className="text-lg font-semibold text-ink">
-                  {alerts.length > 0
-                    ? `${alerts.length} suspicious ${alerts.length === 1 ? "issue" : "issues"} flagged`
-                    : "No tampering indicators found"}
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-secondary">
-                  Scanned {result.files.length} {result.files.length === 1 ? "file" : "files"} locally
-                  in your browser. Print the Part-A worksheet before reporting to 1930 or Police.
-                </p>
+              {error && (
+                <div
+                  role="alert"
+                  className="mx-5 mb-5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900 sm:mx-7"
+                >
+                  {error}
+                </div>
+              )}
+            </section>
+          </>
+        ) : (
+          /* STATE B: Slim Top Bar + Structured Results Immediately Above the Fold */
+          <div className="flex flex-col gap-4">
+            {/* Slim Post-Scan Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line-strong bg-surface px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                <Lock className="h-3.5 w-3.5 text-emerald-700" />
+                <span className="font-medium text-ink">
+                  {result.files.length} {result.files.length === 1 ? "file" : "files"} scanned locally
+                </span>
+                {networkAudit && (
+                  <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                    · {networkAudit.externalOriginsCount} external · {networkAudit.scanMs} ms
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setCertOpen(true)}
-                  className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-accent px-4 text-xs font-medium text-white hover:bg-accent-hover"
+                  disabled={scanning}
+                  onClick={() => inputRef.current?.click()}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
                 >
-                  <FileCheck2 className="h-4 w-4" />
-                  1930 &amp; BSA Part-A Worksheet
+                  <Plus className="h-3.5 w-3.5" />
+                  New scan
                 </button>
                 <button
                   type="button"
-                  onClick={downloadPoliceBundleJson}
-                  className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                  onClick={() => {
+                    setResult(null);
+                    setFirewallAlerts([]);
+                    setNetworkAudit(null);
+                    resetFilters();
+                  }}
+                  aria-label="Clear results"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-subtle hover:text-ink"
                 >
-                  <Download className="h-4 w-4" />
-                  Save JSON
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadBundleJson}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCertOpen(true)}
+                  className="pressable inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-white hover:bg-accent-hover"
+                >
+                  <FileCheck2 className="h-3.5 w-3.5" />
+                  1930 Part-A
                 </button>
               </div>
             </div>
 
-            {/* Video Inspector if Video Present */}
-            {videoFiles.map((vf) => (
-              <VideoForensicInspector
-                key={vf.file_id}
-                videoUrl={vf.vault_copy_path}
-                fileName={vf.original_name}
-                mode="CITIZEN_PRIVACY"
-                containerReport={result.videoReportsByFileId[vf.file_id] ?? null}
-              />
-            ))}
+            {error && (
+              <div
+                role="alert"
+                className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900"
+              >
+                {error}
+              </div>
+            )}
 
-            {/* Evidence Firewall Banner when adversarial/homograph content is found */}
+            {/* Clear Verdict Banner + 3-Number Strip */}
+            <section
+              className={`grid grid-cols-1 items-center gap-4 rounded-lg border border-line-strong border-l-4 bg-surface p-4 sm:p-5 md:grid-cols-[1fr_auto] ${verdictTone}`}
+            >
+              <div>
+                <h1 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                  {verdictTitle}
+                </h1>
+                <p className="mt-1 text-xs text-ink-secondary">{verdictSubtitle}</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="rounded-md border border-line bg-subtle px-3 py-2 text-center">
+                  <div className="font-mono text-lg font-semibold text-ink tabular-nums">
+                    {result.files.length}
+                  </div>
+                  <div className="text-[10.5px] text-ink-muted">Files</div>
+                </div>
+                <div className="rounded-md border border-line bg-subtle px-3 py-2 text-center">
+                  <div
+                    className={`font-mono text-lg font-semibold tabular-nums ${
+                      counts.flagged > 0 ? "text-red-700" : "text-emerald-700"
+                    }`}
+                  >
+                    {counts.flagged}
+                  </div>
+                  <div className="text-[10.5px] text-ink-muted">Flagged</div>
+                </div>
+                <div className="rounded-md border border-line bg-subtle px-3 py-2 text-center">
+                  <div className="font-mono text-lg font-semibold text-teal-800 tabular-nums">
+                    {counts.review + counts.info}
+                  </div>
+                  <div className="text-[10.5px] text-ink-muted">Check / Info</div>
+                </div>
+              </div>
+            </section>
+
+            {/* Firewall Alert Banner (Only If Triggered) */}
             {firewallAlerts.length > 0 && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-300 border-l-4 border-l-red-800 bg-red-50/70 p-4"
+                className="rounded-lg border border-red-300 border-l-4 border-l-red-800 bg-red-50/70 px-4 py-3 text-xs text-red-950"
               >
-                <div className="text-xs font-semibold text-red-950">
-                  Evidence Firewall: {firewallAlerts.length} concealed or spoofed pattern
-                  {firewallAlerts.length === 1 ? "" : "s"} detected
-                </div>
-                <ul className="mt-2 space-y-1.5 text-xs text-red-900">
-                  {firewallAlerts.map((fw, idx) => (
-                    <li key={idx}>
-                      <span className="font-mono font-semibold">{fw.attack_type}</span> ({fw.locator}):{" "}
-                      {fw.explanation}
-                    </li>
-                  ))}
-                </ul>
+                <span className="font-semibold">
+                  Safety alert: {firewallAlerts.length} concealed or spoofed{" "}
+                  {firewallAlerts.length === 1 ? "pattern" : "patterns"} found inside file text.
+                </span>
               </div>
             )}
 
-            {/* Flagged Findings Ledger with Progressive 'Other Side' Context */}
-            {alerts.length > 0 && (
-              <div className="divide-y divide-line overflow-hidden rounded-lg border border-line-strong bg-surface">
-                {alerts.map((f) => {
-                  const h = humanizeFinding(f);
-                  const other = getOtherSideForFinding(f);
-                  return (
-                    <div key={f.finding_id} className="p-4 sm:p-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
-                          <AlertTriangle className="h-4 w-4 shrink-0 text-red-700" />
-                          {h.title}
-                        </span>
-                        <span className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-900">
-                          {h.badgeLabel}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">{h.subtitle}</p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-ink-muted">
-                        <span>
-                          Source: {f.evidence_pointers[0]?.original_name} ({f.evidence_pointers[0]?.locator})
-                        </span>
-                      </div>
-                      <details className="mt-2.5 rounded-md border border-line bg-subtle/80">
-                        <summary className="flex min-h-[36px] items-center justify-between px-3 py-1.5 text-[11px] font-medium text-ink-secondary select-none">
-                          <span>Alternative explanation &amp; what to ask your bank / 1930</span>
-                          <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
-                        </summary>
-                        <div className="space-y-1.5 border-t border-line bg-surface px-3 py-2.5 text-xs text-ink-secondary">
-                          <p>
-                            <strong className="text-ink">Could be harmless if:</strong>{" "}
-                            {other.alternative_explanations[0]}
-                          </p>
-                          <p>
-                            <strong className="text-ink">Recommended next step:</strong>{" "}
-                            {other.lawful_next_step}
-                          </p>
-                        </div>
-                      </details>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Safe / Inconclusive */}
-            {controls.length > 0 && (
-              <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-                {controls.map((f) => {
-                  const h = humanizeFinding(f);
-                  return (
-                    <div key={f.finding_id} className="p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                        {h.title}
-                      </div>
-                      <p className="mt-1 text-xs text-ink-secondary">{h.subtitle}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Disclosure Panels with proper ARIA */}
-            <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={showHashes}
-                  aria-controls="citizen-hashes-panel"
-                  onClick={() => setShowHashes((v) => !v)}
-                  className="flex min-h-[44px] w-full items-center justify-between px-4 py-3 text-left text-xs font-medium text-ink hover:bg-subtle"
-                >
-                  <span>SHA-256 file fingerprints ({result.files.length} files)</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-ink-muted transition-transform ${showHashes ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {showHashes && (
-                  <div
-                    id="citizen-hashes-panel"
-                    className="divide-y divide-line border-t border-line px-4 py-1"
-                  >
-                    {result.files.map((ef) => (
-                      <div
-                        key={ef.file_id}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+            {/* 2-Column Structured Workspace */}
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_300px]">
+              {/* Left (Main): Tabbed Visual Results */}
+              <div className="flex min-w-0 flex-col gap-4">
+                <div className="flex flex-wrap items-center gap-1 border-b border-line">
+                  {tabs.map((tab) => {
+                    const active = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`relative inline-flex min-h-[38px] items-center gap-1.5 px-3.5 text-xs font-medium transition-colors ${
+                          active
+                            ? "text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent"
+                            : "text-ink-muted hover:text-ink"
+                        }`}
                       >
-                        <span className="font-medium text-ink">
-                          {ef.original_name}{" "}
-                          <span className="text-ink-muted">({humanizeFileType(ef.source_type)})</span>
-                        </span>
-                        <code className="break-all font-mono text-[11px] text-accent">
-                          {ef.sha256_hash}
-                        </code>
+                        <span>{tab.label}</span>
+                        {typeof tab.count === "number" && (
+                          <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] text-ink-secondary tabular-nums">
+                            {tab.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Tab 1: Visual Summary */}
+                {activeTab === "SUMMARY" && (
+                  <div className="flex flex-col gap-4">
+                    <CitizenSummaryRing
+                      flaggedCount={counts.flagged}
+                      reviewCount={counts.review}
+                      infoCount={counts.info}
+                    />
+                    <CitizenCategoryBars
+                      findings={result.findings}
+                      activeDomain={selectedDomain}
+                      onSelectDomain={(dom) => {
+                        setSelectedDomain(dom);
+                        if (dom) setActiveTab("DETAILS");
+                      }}
+                    />
+                    <CitizenFileMatrix
+                      files={result.files}
+                      findings={result.findings}
+                      selectedFileId={selectedFileId}
+                      onSelectFile={(fid) => {
+                        setSelectedFileId(fid);
+                        if (fid) setActiveTab("DETAILS");
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* Tab 2: Plain-English Expandable Details */}
+                {activeTab === "DETAILS" && (
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(
+                          [
+                            { id: "ALL", label: `All (${result.findings.length})` },
+                            { id: "FLAGGED", label: `Flagged (${totalAlerts})` },
+                            { id: "INFO", label: `Normal / Info (${counts.info})` },
+                          ] as const
+                        ).map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => setDetailFilter(chip.id)}
+                            className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                              detailFilter === chip.id
+                                ? "border-accent bg-accent-soft text-accent"
+                                : "border-line bg-surface text-ink-secondary hover:bg-subtle"
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
                       </div>
+
+                      {(selectedDomain || selectedFileName) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {selectedDomain && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDomain(null)}
+                              className="inline-flex items-center gap-1 rounded border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink"
+                            >
+                              {selectedDomain}
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                          {selectedFileName && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedFileId(null)}
+                              className="inline-flex items-center gap-1 rounded border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink"
+                            >
+                              {selectedFileName}
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {filteredDetails.length === 0 ? (
+                      <div className="rounded-lg border border-line bg-surface px-4 py-8 text-center text-xs text-ink-muted">
+                        No findings match this filter.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line-strong bg-surface">
+                        {filteredDetails.map((f) => {
+                          const plain = citizenPlainCopy(f);
+                          const other = getOtherSideForFinding(f);
+                          const isOpen = expandedId === f.finding_id;
+                          const primaryPtr = f.evidence_pointers[0];
+                          const badgeCls =
+                            plain.tone === "alert"
+                              ? "border-red-200 bg-red-50 text-red-900"
+                              : plain.tone === "review"
+                                ? "border-amber-200 bg-amber-50 text-amber-900"
+                                : "border-teal-200 bg-teal-50 text-teal-900";
+                          return (
+                            <div key={f.finding_id}>
+                              <button
+                                type="button"
+                                onClick={() => setExpandedId(isOpen ? null : f.finding_id)}
+                                aria-expanded={isOpen}
+                                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-subtle"
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  {f.is_alert ? (
+                                    <AlertTriangle className="h-4 w-4 shrink-0 text-red-700" />
+                                  ) : (
+                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-semibold leading-snug text-ink sm:text-[13px]">
+                                      {plain.headline}
+                                    </div>
+                                    <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">
+                                      {primaryPtr?.original_name}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex shrink-0 items-center gap-2">
+                                  <span
+                                    className={`hidden rounded border px-2 py-0.5 text-[10.5px] font-medium sm:inline-flex ${badgeCls}`}
+                                  >
+                                    {plain.badge}
+                                  </span>
+                                  <ChevronDown
+                                    className={`h-4 w-4 text-ink-muted transition-transform ${
+                                      isOpen ? "rotate-180" : ""
+                                    }`}
+                                  />
+                                </div>
+                              </button>
+
+                              {isOpen && (
+                                <div className="space-y-3 border-t border-line bg-subtle/60 px-4 py-3.5 text-xs">
+                                  <p className="leading-relaxed text-ink-secondary">
+                                    {plain.explanation}
+                                  </p>
+
+                                  {f.is_alert && (
+                                    <div className="rounded-md border border-line bg-surface px-3 py-2.5">
+                                      <div className="text-[11px] font-semibold text-ink">
+                                        Could be harmless if
+                                      </div>
+                                      <p className="mt-0.5 text-ink-secondary">
+                                        {other.alternative_explanations[0]}
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  {primaryPtr && (
+                                    <div className="rounded-md border border-line bg-surface p-2.5">
+                                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                                        <span className="font-medium text-ink-muted">
+                                          Technical proof
+                                        </span>
+                                        <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-ink-secondary">
+                                          {primaryPtr.locator}
+                                        </code>
+                                      </div>
+                                      <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[10.5px] text-ink-secondary">
+                                        {primaryPtr.raw_excerpt}
+                                      </pre>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Tab 3: Media & Signals */}
+                {activeTab === "MEDIA" && hasMedia && (
+                  <div className="flex flex-col gap-4">
+                    {imageFiles.length > 0 && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {imageFiles.map((img) => (
+                          <div
+                            key={img.file_id}
+                            className="overflow-hidden rounded-lg border border-line bg-surface"
+                          >
+                            <img
+                              src={img.vault_copy_path}
+                              alt={img.original_name}
+                              className="h-48 w-full bg-subtle object-contain"
+                            />
+                            <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2 text-xs">
+                              <span className="truncate font-medium text-ink">
+                                {img.original_name}
+                              </span>
+                              <span className="shrink-0 font-mono text-[10.5px] text-ink-muted">
+                                {img.sha256_hash.slice(0, 8)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {audioEnfEntries.map(({ file, analysis }) => (
+                      <CitizenEnfTrace
+                        key={file.file_id}
+                        fileName={file.original_name}
+                        analysis={analysis}
+                      />
+                    ))}
+
+                    {videoFiles.map((vf) => (
+                      <VideoForensicInspector
+                        key={vf.file_id}
+                        videoUrl={vf.vault_copy_path}
+                        fileName={vf.original_name}
+                        mode="CITIZEN_PRIVACY"
+                        containerReport={result.videoReportsByFileId[vf.file_id] ?? null}
+                      />
                     ))}
                   </div>
                 )}
-              </div>
 
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={showLimits}
-                  aria-controls="citizen-limits-panel"
-                  onClick={() => setShowLimits((v) => !v)}
-                  className="flex min-h-[44px] w-full items-center justify-between px-4 py-3 text-left text-xs font-medium text-ink hover:bg-subtle"
-                >
-                  <span>
-                    Forensic boundaries, BSA Sec. 63(4) scope &amp; offline privacy verification
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-ink-muted transition-transform ${showLimits ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {showLimits && (
-                  <div
-                    id="citizen-limits-panel"
-                    className="space-y-2.5 border-t border-line px-4 py-3.5 text-xs leading-relaxed text-ink-secondary"
-                  >
-                    <p>
-                      <strong className="text-ink">1. Legal Validity (BSA 2023 Sec. 63(4)):</strong> Software hashing is
-                      not self-admitting. The generated PDF is a prescribed Part-A Schedule worksheet
-                      that must be completed with device particulars and signed by the device
-                      custodian (Part A) and certifying expert (Part B).
-                    </p>
-                    <p>
-                      <strong className="text-ink">2. Pre-Intake Origin vs. Post-Intake Integrity:</strong> SHA-256 proves
-                      a file was not altered <em>after</em> hashing here; it cannot prove an untrusted
-                      sender&apos;s file was authentic before you received it. Corroborate UTRs with
-                      official bank statements.
-                    </p>
-                    <p>
-                      <strong className="text-ink">3. ENF Audio/Video Limits:</strong> 50/60 Hz analysis requires indoor AC
-                      hum/lighting above 6.5 dB SNR. A detected frequency discontinuity flags a{" "}
-                      <em>candidate</em> splice, recorder pause, or VoIP packet drop — not automatic
-                      proof of tampering.
-                    </p>
-                    <p>
-                      <strong className="text-ink">4. Independent Zero-Upload Test:</strong> Open Browser DevTools (
-                      <code>F12 → Network</code>), switch Network throttling to{" "}
-                      <strong>Offline</strong>, and drop any file from your computer — hashing and
-                      triage execute with <code>0</code> outbound requests and strict{" "}
-                      <code>Content-Security-Policy: form-action &apos;none&apos;; connect-src &apos;self&apos;</code>.
-                    </p>
+                {/* Tab 4: Hashes */}
+                {activeTab === "HASHES" && (
+                  <div className="overflow-hidden rounded-lg border border-line-strong bg-surface">
+                    <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                      <span className="text-xs font-semibold text-ink">
+                        SHA-256 Fingerprints ({result.files.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={downloadBundleJson}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Save JSON
+                      </button>
+                    </div>
+                    <div className="divide-y divide-line">
+                      {result.files.map((ef) => (
+                        <div
+                          key={ef.file_id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-ink">{ef.original_name}</div>
+                            <div className="text-[11px] text-ink-muted">
+                              {humanizeFileType(ef.source_type)}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <code className="break-all font-mono text-[11px] text-accent">
+                              {ef.sha256_hash}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => copyHash(ef.file_id, ef.sha256_hash)}
+                              aria-label={`Copy SHA-256 for ${ef.original_name}`}
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-surface text-ink-muted hover:bg-subtle hover:text-ink"
+                            >
+                              {copiedId === ef.file_id ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-700" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
+
+              {/* Right (Sticky 300px): Calm 3-Step Citizen Action Card */}
+              <aside className="flex flex-col gap-3 rounded-lg border border-line-strong bg-surface p-4 lg:sticky lg:top-4">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  Next Steps
+                </h2>
+
+                <ol className="space-y-3 text-xs">
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[10.5px] font-semibold text-white">
+                      1
+                    </span>
+                    <div>
+                      <div className="font-semibold text-ink">Keep the original file</div>
+                      <p className="mt-0.5 leading-relaxed text-ink-secondary">
+                        Avoid forwarding as a normal WhatsApp photo. Use Send as Document or email
+                        to preserve original details.
+                      </p>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[10.5px] font-semibold text-accent">
+                      2
+                    </span>
+                    <div>
+                      <div className="font-semibold text-ink">Match with your bank app</div>
+                      <p className="mt-0.5 leading-relaxed text-ink-secondary">
+                        Confirm the real UTR reference and settled amount in your official bank
+                        statement before acting.
+                      </p>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[10.5px] font-semibold text-accent">
+                      3
+                    </span>
+                    <div>
+                      <div className="font-semibold text-ink">Report quickly if scammed</div>
+                      <p className="mt-0.5 leading-relaxed text-ink-secondary">
+                        Call Helpline 1930 immediately and keep the Part-A worksheet ready for
+                        official reporting.
+                      </p>
+                    </div>
+                  </li>
+                </ol>
+
+                <div className="mt-1 flex flex-col gap-2 border-t border-line pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setCertOpen(true)}
+                    className="pressable inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-white hover:bg-accent-hover"
+                  >
+                    <FileCheck2 className="h-3.5 w-3.5" />
+                    1930 &amp; BSA Part-A Worksheet
+                  </button>
+                  <a
+                    href="tel:1930"
+                    className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100"
+                  >
+                    <PhoneCall className="h-3.5 w-3.5 text-red-700" />
+                    Call Helpline 1930
+                  </a>
+                </div>
+              </aside>
             </div>
-          </section>
+
+            {/* Collapsed Technical & Legal Limits Footer */}
+            <div className="overflow-hidden rounded-lg border border-line bg-surface">
+              <button
+                type="button"
+                aria-expanded={showLimits}
+                onClick={() => setShowLimits((v) => !v)}
+                className="flex min-h-[40px] w-full items-center justify-between px-4 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+              >
+                <span>Privacy guarantee &amp; forensic limits</span>
+                <ChevronDown
+                  className={`h-4 w-4 text-ink-muted transition-transform ${
+                    showLimits ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {showLimits && (
+                <div className="space-y-2 border-t border-line px-4 py-3 text-xs leading-relaxed text-ink-secondary">
+                  <p>
+                    <strong className="text-ink">Zero-upload scan:</strong> Runs locally under{" "}
+                    <code className="font-mono">connect-src &apos;self&apos;; form-action &apos;none&apos;</code>.
+                  </p>
+                  <p>
+                    <strong className="text-ink">Scope of checks:</strong> Alerts are indicators for
+                    verification — never standalone proof of tampering or innocence. SHA-256 locks
+                    post-intake integrity only.
+                  </p>
+                  <p>
+                    <strong className="text-ink">BSA Sec. 63(4) draft:</strong> The downloaded
+                    Part-A worksheet is unsigned and must be completed and signed before court use.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
         )}
       </main>
 
