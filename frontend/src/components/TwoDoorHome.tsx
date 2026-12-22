@@ -10,7 +10,23 @@ export function TwoDoorHome() {
   const isHi = locale === "hi";
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-16">
+    <div className="relative flex w-full flex-1 flex-col justify-center overflow-hidden">
+      {/* Subtle looping background video (muted, cropped, reduced-motion safe) */}
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 motion-reduce:hidden"
+        src="/hero-bg.mp4"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[#e9edf2]/55"
+      />
+
+      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col justify-center px-4 py-12 sm:px-6 sm:py-16">
       <div className="mb-8 text-center sm:mb-10">
         <h1 className="text-3xl font-bold tracking-tight text-[#0b0b0b] sm:text-4xl">
           {isHi
@@ -94,6 +110,7 @@ export function TwoDoorHome() {
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </div>
         </Link>
+      </div>
       </div>
     </div>
   );
