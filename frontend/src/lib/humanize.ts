@@ -145,13 +145,14 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       return {
         title: hasExif
           ? "Image has intact camera EXIF metadata"
-          : "Image has no camera EXIF (normal for screenshots / WhatsApp)",
+          : "Image EXIF stripped (WhatsApp / screenshot — cannot verify via metadata)",
         subtitle: hasExif
           ? "Standard camera EXIF headers are present and no Photoshop/Canva/GIMP editor signature was found."
-          : "Screenshots and messaging apps (WhatsApp/Telegram) strip camera EXIF automatically; missing EXIF does not prove tampering.",
+          : "WhatsApp and screenshots strip EXIF/editor tags automatically. Missing EXIF does NOT prove tampering, and it also does NOT prove the image is genuine — editor traces may have been wiped.",
         priority: "info",
-        badgeLabel: "Likely harmless",
-        nextStepHint: "Cross-check any payment amount or UTR in this image against your bank statement CSV.",
+        badgeLabel: hasExif ? "EXIF intact" : "Metadata stripped",
+        nextStepHint:
+          "Cross-check OCR amounts/UTRs against the bank statement CSV and inspect the ELA heatmap in Quick Look.",
       };
     }
     case "ENF_LOW_SNR_INCONCLUSIVE": {
