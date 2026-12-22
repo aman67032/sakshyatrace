@@ -84,7 +84,7 @@ export default function CitizenVerifyPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showLimits, setShowLimits] = useState(false);
-  const [whisperReady, setWhisperReady] = useState(false);
+  const [whisperReady, setWhisperReady] = useState<boolean | null>(null);
   const [whisperApiBase, setWhisperApiBase] = useState("");
   const [includeWhisper, setIncludeWhisper] = useState(true);
   const [whisperBusy, setWhisperBusy] = useState(false);
@@ -190,6 +190,8 @@ export default function CitizenVerifyPage() {
       );
       return;
     }
+    setScanning(true);
+    setError(null);
     setWhisperReports([]);
     setWhisperError(null);
 
@@ -202,94 +204,29 @@ export default function CitizenVerifyPage() {
       }))
     );
 
-    const willRunWhisper = whisperReady && includeWhisper && speechFiles.length > 0;
-    await runLocalScan(inputs);
+    // Resolve Whisper capability on-demand if user dropped a file before initial /api/health finished
+    let canWhisper = whisperReady === true;
+    let resolvedApiBase = whisperApiBase;
+    if (includeWhisper && speechFiles.length > 0 && whisperReady === null) {
+      const cap = await probeWhisperCapability();
+      canWhisper = cap.asrAvailable;
+      resolvedApiBase = cap.apiBase;
+      setWhisperReady(cap.asrAvailable);
+      setWhisperApiBase(cap.apiBase);
+    }
 
+    const willRunWhisper = canWhisper && includeWhisper && speechFiles.length > 0;
+
+    // 1. Run Whisper speech scan FIRST (if audio/video present) so results never flash a premature verdict
+    const reports: WhisperScanReport[] = [];
     if (willRunWhisper) {
       setWhisperBusy(true);
       try {
-        const reports: WhisperScanReport[] = [];
         for (const sf of speechFiles) {
-          const rep = await scanMediaWithWhisper(sf, whisperApiBase);
+          const rep = await scanMediaWithWhisper(sf, resolvedApiBase);
           reports.push(rep);
         }
         setWhisperReports(reports);
-
-        // Merge Whisper PIN/OTP/CVV disclosures & intent leads directly into /verify findings
-        setResult((prev) => {
-          const base: BatchScanResult = prev ?? {
-            files: speechFiles.map((sf, idx) => ({
-              file_id: `F-AUDIO-${idx + 1}`,
-              original_name: sf.name,
-              vault_copy_path: URL.createObjectURL(sf),
-              sha256_hash: "whisper-speech-intake",
-              source_type: /\.(mp4|mov|webm)$/i.test(sf.name) ? "VIDEO_MP4" : "AUDIO_WAV",
-            })),
-            events: [],
-            findings: [],
-            enfTracesByFileId: {},
-            videoReportsByFileId: {},
-          };
-
-          const addedFindings = [...base.findings];
-          let nextIdx = addedFindings.length + 1;
-          for (const rep of reports) {
-            const matchedFile =
-              base.files.find((bf) => bf.original_name === rep.file_name) ?? base.files[0];
-            for (const d of rep.disclosures) {
-              addedFindings.push({
-                finding_id: `FND-ASR-${String(nextIdx++).padStart(3, "0")}`,
-                category: "EVIDENCE_FIREWALL_ALERT",
-                is_alert: true,
-                confidence: "MEDIUM",
-                uncertainty_reason:
-                  "DECISION_SUPPORT_ONLY — verify redacted timestamps against original recording.",
-                summary: `Spoken ${d.label} disclosed in ${rep.file_name ?? "media"} (${d.digit_count} digits, masked): ${d.redacted_excerpt}`,
-                evidence_pointers: [
-                  {
-                    file_id: matchedFile?.file_id ?? "F-ASR",
-                    original_name: rep.file_name ?? matchedFile?.original_name ?? "audio",
-                    sha256: matchedFile?.sha256_hash ?? "whisper-scan",
-                    locator: d.locator,
-                    raw_excerpt: d.redacted_excerpt,
-                  },
-                ],
-                metadata: {
-                  disclosure_type: d.disclosure_type,
-                  digit_count: d.digit_count,
-                  model_size: rep.model_size,
-                },
-              });
-            }
-            for (const lead of rep.intent_leads) {
-              addedFindings.push({
-                finding_id: `FND-ASR-${String(nextIdx++).padStart(3, "0")}`,
-                category: "AI_SEMANTIC_LEAD",
-                is_alert: true,
-                confidence: "UNCERTAIN",
-                uncertainty_reason:
-                  "DECISION_SUPPORT_ONLY — Hinglish/Hindi speech intent model flagged possible scam pressure.",
-                summary: `Spoken scam cue: ${lead.predicted_class.replace(/_/g, " ")} (${Math.round(lead.probability * 100)}%) — ${lead.text}`,
-                evidence_pointers: [
-                  {
-                    file_id: matchedFile?.file_id ?? "F-ASR",
-                    original_name: rep.file_name ?? matchedFile?.original_name ?? "audio",
-                    sha256: matchedFile?.sha256_hash ?? "whisper-scan",
-                    locator: lead.locator,
-                    raw_excerpt: lead.text,
-                  },
-                ],
-                metadata: {
-                  predicted_class: lead.predicted_class,
-                  probability: lead.probability,
-                  model_size: rep.model_size,
-                },
-              });
-            }
-          }
-          setError(null);
-          return { ...base, findings: addedFindings };
-        });
       } catch (err) {
         setWhisperError(
           err instanceof Error ? err.message : "Speech-to-text scan failed."
@@ -297,6 +234,87 @@ export default function CitizenVerifyPage() {
       } finally {
         setWhisperBusy(false);
       }
+    }
+
+    // 2. Run local in-browser forensic scan
+    await runLocalScan(inputs);
+
+    // 3. Merge Whisper PIN/OTP/CVV disclosures & intent leads into the unified /verify result
+    if (reports.length > 0) {
+      setResult((prev) => {
+        const base: BatchScanResult = prev ?? {
+          files: speechFiles.map((sf, idx) => ({
+            file_id: `F-AUDIO-${idx + 1}`,
+            original_name: sf.name,
+            vault_copy_path: URL.createObjectURL(sf),
+            sha256_hash: "whisper-speech-intake",
+            source_type: /\.(mp4|mov|webm)$/i.test(sf.name) ? "VIDEO_MP4" : "AUDIO_WAV",
+          })),
+          events: [],
+          findings: [],
+          enfTracesByFileId: {},
+          videoReportsByFileId: {},
+        };
+
+        const addedFindings = [...base.findings];
+        let nextIdx = addedFindings.length + 1;
+        for (const rep of reports) {
+          const matchedFile =
+            base.files.find((bf) => bf.original_name === rep.file_name) ?? base.files[0];
+          for (const d of rep.disclosures) {
+            addedFindings.push({
+              finding_id: `FND-ASR-${String(nextIdx++).padStart(3, "0")}`,
+              category: "EVIDENCE_FIREWALL_ALERT",
+              is_alert: true,
+              confidence: "MEDIUM",
+              uncertainty_reason:
+                "DECISION_SUPPORT_ONLY — verify redacted timestamps against original recording.",
+              summary: `Spoken ${d.label} disclosed in ${rep.file_name ?? "media"} (${d.digit_count} digits, masked): ${d.redacted_excerpt}`,
+              evidence_pointers: [
+                {
+                  file_id: matchedFile?.file_id ?? "F-ASR",
+                  original_name: rep.file_name ?? matchedFile?.original_name ?? "audio",
+                  sha256: matchedFile?.sha256_hash ?? "whisper-scan",
+                  locator: d.locator,
+                  raw_excerpt: d.redacted_excerpt,
+                },
+              ],
+              metadata: {
+                disclosure_type: d.disclosure_type,
+                digit_count: d.digit_count,
+                model_size: rep.model_size,
+              },
+            });
+          }
+          for (const lead of rep.intent_leads) {
+            addedFindings.push({
+              finding_id: `FND-ASR-${String(nextIdx++).padStart(3, "0")}`,
+              category: "AI_SEMANTIC_LEAD",
+              is_alert: true,
+              confidence: "UNCERTAIN",
+              uncertainty_reason:
+                "DECISION_SUPPORT_ONLY — Hinglish/Hindi speech intent model flagged possible scam pressure.",
+              summary: `Spoken scam cue: ${lead.predicted_class.replace(/_/g, " ")} (${Math.round(lead.probability * 100)}%) — ${lead.text}`,
+              evidence_pointers: [
+                {
+                  file_id: matchedFile?.file_id ?? "F-ASR",
+                  original_name: rep.file_name ?? matchedFile?.original_name ?? "audio",
+                  sha256: matchedFile?.sha256_hash ?? "whisper-scan",
+                  locator: lead.locator,
+                  raw_excerpt: lead.text,
+                },
+              ],
+              metadata: {
+                predicted_class: lead.predicted_class,
+                probability: lead.probability,
+                model_size: rep.model_size,
+              },
+            });
+          }
+        }
+        setError(null);
+        return { ...base, findings: addedFindings };
+      });
     }
   };
 
@@ -583,7 +601,7 @@ export default function CitizenVerifyPage() {
                     <p className="font-mono text-[11px] text-ink-muted">
                       CSV · TXT · PDF · JPG · PNG · WAV · MP3 · M4A · OGG · MP4 · MOV · WebM
                     </p>
-                    {whisperReady && (
+                    {whisperReady !== false && (
                       <label className="flex cursor-pointer items-center gap-2 rounded-md border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-[11.5px] text-teal-950">
                         <input
                           type="checkbox"
@@ -604,7 +622,11 @@ export default function CitizenVerifyPage() {
                         onClick={() => inputRef.current?.click()}
                         className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-accent px-5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
                       >
-                        {scanning ? "Scanning locally…" : "Choose files"}
+                        {whisperBusy
+                          ? "Transcribing speech (Whisper)…"
+                          : scanning
+                            ? "Scanning files…"
+                            : "Choose files"}
                       </button>
                       <button
                         type="button"
