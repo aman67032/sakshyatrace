@@ -26,7 +26,7 @@ RUN python -c "from faster_whisper import WhisperModel; WhisperModel('base', dev
     && mkdir -p /app/prototype/results /app/prototype/vault /app/prototype/models/faster_whisper \
     && chmod -R 777 /app/prototype/results /app/prototype/vault /app/prototype/models
 
-# Port 7860 default for Hugging Face Spaces; Render/Railway inject $PORT automatically
-EXPOSE 7860 8000
+# Port 80 default for Vercel Container Runtime (Fluid Compute); Render/Railway inject $PORT automatically
+EXPOSE 80 8000
 
-CMD ["sh", "-c", "uvicorn backend.api:app --host 0.0.0.0 --port ${PORT:-7860}"]
+CMD ["sh", "-c", "uvicorn backend.api:app --host 0.0.0.0 --port ${PORT:-80}"]
