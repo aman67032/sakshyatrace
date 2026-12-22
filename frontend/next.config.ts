@@ -21,11 +21,14 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    if (process.env.USE_LOCAL_PYTHON_API === "true") {
+    const pyUrl =
+      process.env.PYTHON_API_URL?.trim().replace(/\/$/, "") ||
+      (process.env.USE_LOCAL_PYTHON_API === "true" ? "http://127.0.0.1:8000" : "");
+    if (pyUrl) {
       return [
         {
           source: "/api/:path*",
-          destination: "http://127.0.0.1:8000/api/:path*",
+          destination: `${pyUrl}/api/:path*`,
         },
       ];
     }

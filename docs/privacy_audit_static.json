@@ -9,10 +9,10 @@
     "frontend/src/lib/ocrScanner.ts",
     "frontend/src/lib/opticalEnf.ts",
     "frontend/src/lib/forensicScanner.ts",
+    "frontend/src/lib/evidenceFirewall.ts",
     "frontend/src/lib/semanticAi.ts",
     "frontend/src/data/hinglish_semantic_model.json",
     "frontend/src/lib/claimLedger.ts",
-    "frontend/src/lib/evidenceFirewall.ts",
     "frontend/src/components/BrandLogo.tsx"
   ],
   "findings": [],

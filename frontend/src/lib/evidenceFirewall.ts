@@ -104,3 +104,38 @@ export function scanTextForFirewallAlerts(
 
   return alerts;
 }
+
+const WHITE_FILL_RE =
+  /(?:0\.9\d*|1(?:\.0+)?)\s+(?:0\.9\d*|1(?:\.0+)?)\s+(?:0\.9\d*|1(?:\.0+)?)\s+rg|(?:0\.9\d*|1(?:\.0+)?)\s+g/i;
+const INVISIBLE_RENDER_RE = /\b3\s+Tr\b/;
+const MICRO_FONT_RE = /\/[A-Za-z0-9_+-]+\s+(?:0?\.\d+|[12](?:\.\d+)?|3(?:\.0+)?)\s+Tf/;
+const TEXT_SHOW_RE = /\bT[jJ]\b/;
+
+/**
+ * Inspects raw or inflated PDF content streams for white-on-white fill,
+ * invisible render mode (3 Tr), or micro-font (<= 3pt) text operators.
+ */
+export function scanPdfStreamForHiddenText(
+  streamContent: string,
+  sourceLocator = "pdf:content_stream"
+): FirewallAlert[] {
+  if (!streamContent || !TEXT_SHOW_RE.test(streamContent)) return [];
+
+  const reasons: string[] = [];
+  if (WHITE_FILL_RE.test(streamContent)) reasons.push("white/near-white ink fill");
+  if (INVISIBLE_RENDER_RE.test(streamContent)) reasons.push("invisible render mode (3 Tr)");
+  if (MICRO_FONT_RE.test(streamContent)) reasons.push("micro-sized font (<= 3pt)");
+
+  if (reasons.length === 0) return [];
+
+  return [
+    {
+      attack_type: "HIDDEN_PDF_TEXT_LAYER",
+      severity: "CRITICAL",
+      locator: sourceLocator,
+      raw_excerpt: `PDF stream contains concealed text operators (${reasons.join(", ")})`,
+      explanation: `Detected concealed PDF text layer (${reasons.join(", ")}). Automated parsers may read text that is invisible to human reviewers.`,
+      details: { reasons },
+    },
+  ];
+}

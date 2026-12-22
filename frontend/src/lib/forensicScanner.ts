@@ -1,6 +1,11 @@
 import type { EvidenceFile, EvidencePointer, Finding, TimelineEvent } from "@/lib/types";
 import { runLocalOcrOnImage } from "@/lib/ocrScanner";
 import { classifyHinglishIntent } from "@/lib/semanticAi";
+import {
+  scanPdfStreamForHiddenText,
+  scanTextForFirewallAlerts,
+  type FirewallAlert,
+} from "@/lib/evidenceFirewall";
 
 export interface RawArtifactInput {
   name: string;
@@ -196,40 +201,67 @@ function extractPdfOperatorsText(raw: string): string {
   return parts.join(" ");
 }
 
-/** Inflate /FlateDecode PDF streams using built-in Web/Node DecompressionStream (0 deps). */
-export async function extractPdfTextNative(bytes: Uint8Array): Promise<string> {
+/** Inspect PDF text streams + /FlateDecode streams and run Evidence Firewall checks. */
+export async function inspectPdfNativeWithFirewall(
+  bytes: Uint8Array
+): Promise<{ text: string; firewallAlerts: FirewallAlert[] }> {
   const latin1 = decodeLatin1(bytes);
-  const chunks: string[] = [extractPdfOperatorsText(latin1)];
-  if (typeof DecompressionStream === "undefined") return chunks.join(" ");
+  const rawText = extractPdfOperatorsText(latin1);
+  const chunks: string[] = [rawText];
+  const firewallAlerts: FirewallAlert[] = [
+    ...scanPdfStreamForHiddenText(latin1, "pdf:raw_stream"),
+  ];
 
-  let idx = 0;
-  let streams = 0;
-  while (idx < latin1.length && streams < 24) {
-    const sStart = latin1.indexOf("stream", idx);
-    if (sStart < 0) break;
-    const header = latin1.slice(Math.max(0, sStart - 220), sStart);
-    let dataStart = sStart + 6;
-    if (latin1[dataStart] === "\r" && latin1[dataStart + 1] === "\n") dataStart += 2;
-    else if (latin1[dataStart] === "\n" || latin1[dataStart] === "\r") dataStart += 1;
-    const sEnd = latin1.indexOf("endstream", dataStart);
-    if (sEnd < 0) break;
-    idx = sEnd + 9;
-    if (!/\/FlateDecode/i.test(header)) continue;
-    streams++;
-    try {
-      const slice = bytes.subarray(dataStart, sEnd);
-      const ab = slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) as ArrayBuffer;
-      const ds = new DecompressionStream("deflate");
-      const stream = new Blob([ab]).stream().pipeThrough(ds);
-      const outBuf = await new Response(stream).arrayBuffer();
-      const inflated = decodeLatin1(new Uint8Array(outBuf));
-      const txt = extractPdfOperatorsText(inflated);
-      if (txt.trim()) chunks.push(txt);
-    } catch {
-      // Skip non-standard or corrupted compressed stream safely
+  if (typeof DecompressionStream !== "undefined") {
+    let idx = 0;
+    let streams = 0;
+    while (idx < latin1.length && streams < 24) {
+      const sStart = latin1.indexOf("stream", idx);
+      if (sStart < 0) break;
+      const header = latin1.slice(Math.max(0, sStart - 220), sStart);
+      let dataStart = sStart + 6;
+      if (latin1[dataStart] === "\r" && latin1[dataStart + 1] === "\n") dataStart += 2;
+      else if (latin1[dataStart] === "\n" || latin1[dataStart] === "\r") dataStart += 1;
+      const sEnd = latin1.indexOf("endstream", dataStart);
+      if (sEnd < 0) break;
+      idx = sEnd + 9;
+      if (!/\/FlateDecode/i.test(header)) continue;
+      streams++;
+      try {
+        const slice = bytes.subarray(dataStart, sEnd);
+        const ab = slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) as ArrayBuffer;
+        const ds = new DecompressionStream("deflate");
+        const stream = new Blob([ab]).stream().pipeThrough(ds);
+        const outBuf = await new Response(stream).arrayBuffer();
+        const inflated = decodeLatin1(new Uint8Array(outBuf));
+        firewallAlerts.push(...scanPdfStreamForHiddenText(inflated, `pdf:flate_stream_${streams}`));
+        const txt = extractPdfOperatorsText(inflated);
+        if (txt.trim()) chunks.push(txt);
+      } catch {
+        // Skip non-standard or corrupted compressed stream safely
+      }
     }
   }
-  return chunks.join(" ");
+
+  const fullText = chunks.join(" ");
+  firewallAlerts.push(...scanTextForFirewallAlerts(fullText, "pdf:text_stream"));
+
+  const deduped: FirewallAlert[] = [];
+  const seen = new Set<string>();
+  for (const a of firewallAlerts) {
+    const key = `${a.attack_type}::${a.locator}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      deduped.push(a);
+    }
+  }
+  return { text: fullText, firewallAlerts: deduped };
+}
+
+/** Inflate /FlateDecode PDF streams using built-in Web/Node DecompressionStream (0 deps). */
+export async function extractPdfTextNative(bytes: Uint8Array): Promise<string> {
+  const { text } = await inspectPdfNativeWithFirewall(bytes);
+  return text;
 }
 
 function parsePdfDateDeltaHours(latin1: string): number | null {
@@ -275,6 +307,83 @@ export function inspectVideoBytes(bytes: Uint8Array): VideoContainerReport {
     hasGpsAtom,
     encoderSignatures: encoderSignatures.length > 0 ? encoderSignatures : ["Native Camera Container"],
     gpsStrippedByPlatform,
+  };
+}
+
+export function matchEnfToGridTs(
+  traceFreqs: number[],
+  gridFreqs: number[],
+  gridTimestamps: string[],
+  minCorrR = 0.75
+): {
+  matched: boolean;
+  matchedStartIso: string | null;
+  correlationR: number;
+  offsetSec: number | null;
+  zScore: number | null;
+} {
+  const m = traceFreqs.length;
+  if (m < 15 || gridFreqs.length < m) {
+    return { matched: false, matchedStartIso: null, correlationR: 0, offsetSec: null, zScore: null };
+  }
+
+  let meanS = 0;
+  for (let i = 0; i < m; i++) meanS += traceFreqs[i];
+  meanS /= m;
+  let normS = 0;
+  const segC = new Float64Array(m);
+  for (let i = 0; i < m; i++) {
+    segC[i] = traceFreqs[i] - meanS;
+    normS += segC[i] * segC[i];
+  }
+  normS = Math.sqrt(normS);
+  if (normS < 1e-9) {
+    return { matched: false, matchedStartIso: null, correlationR: 0, offsetSec: null, zScore: null };
+  }
+
+  let bestR = -1;
+  let bestIdx = 0;
+  const allR: number[] = [];
+  const maxIdx = gridFreqs.length - m;
+  for (let idx = 0; idx <= maxIdx; idx++) {
+    let meanW = 0;
+    for (let j = 0; j < m; j++) meanW += gridFreqs[idx + j];
+    meanW /= m;
+    let dot = 0;
+    let normW = 0;
+    for (let j = 0; j < m; j++) {
+      const dw = gridFreqs[idx + j] - meanW;
+      dot += segC[j] * dw;
+      normW += dw * dw;
+    }
+    normW = Math.sqrt(normW);
+    if (normW < 1e-9) continue;
+    const r = dot / (normS * normW);
+    allR.push(r);
+    if (r > bestR) {
+      bestR = r;
+      bestIdx = idx;
+    }
+  }
+
+  let zScore: number | null = null;
+  if (allR.length >= 5) {
+    const meanR = allR.reduce((acc, v) => acc + v, 0) / allR.length;
+    const variance = allR.reduce((acc, v) => acc + (v - meanR) * (v - meanR), 0) / allR.length;
+    const sd = Math.sqrt(variance);
+    if (sd > 1e-9) zScore = Number(((bestR - meanR) / sd).toFixed(2));
+  }
+
+  const roundedR = Number(bestR.toFixed(4));
+  if (bestR < minCorrR) {
+    return { matched: false, matchedStartIso: null, correlationR: roundedR, offsetSec: null, zScore };
+  }
+  return {
+    matched: true,
+    matchedStartIso: gridTimestamps[bestIdx] ?? null,
+    correlationR: roundedR,
+    offsetSec: bestIdx,
+    zScore,
   };
 }
 
@@ -623,6 +732,27 @@ export async function scanArtifactBatch(
     });
   }
 
+  // Index first GRID_LOG CSV if present so audio ENF traces can recover timestamps live
+  let gridLog: { freqs: number[]; timestamps: string[] } | null = null;
+  for (const { input, ef } of prepared) {
+    if (ef.source_type !== "GRID_LOG") continue;
+    const rows = parseCsvRows(decodeUtf8(input.bytes));
+    const freqs: number[] = [];
+    const timestamps: string[] = [];
+    for (const row of rows) {
+      const f = Number(row.grid_freq_hz ?? row.freq_hz ?? row.frequency ?? "");
+      const ts = row.timestamp_utc ?? row.timestamp ?? row.ts_utc ?? "";
+      if (Number.isFinite(f) && f > 40 && f < 70 && ts) {
+        freqs.push(f);
+        timestamps.push(ts);
+      }
+    }
+    if (freqs.length >= 15) {
+      gridLog = { freqs, timestamps };
+      break;
+    }
+  }
+
   // Pass 2: CDR, WhatsApp, PDF, Image, Audio WAV, and Video MP4
   for (const { input, ef } of prepared) {
     if (ef.source_type === "CDR_CSV") {
@@ -813,7 +943,31 @@ export async function scanArtifactBatch(
       });
     } else if (ef.source_type === "PDF_DOC") {
       const latin1 = decodeLatin1(input.bytes);
-      const extractedText = await extractPdfTextNative(input.bytes);
+      const { text: extractedText, firewallAlerts } = await inspectPdfNativeWithFirewall(input.bytes);
+      for (let fwIdx = 0; fwIdx < firewallAlerts.length; fwIdx++) {
+        const fw = firewallAlerts[fwIdx];
+        findings.push({
+          finding_id: `FND-FW-${ef.file_id}-${fwIdx + 1}`,
+          category: "EVIDENCE_FIREWALL_ALERT",
+          is_alert: true,
+          confidence: "HIGH",
+          summary: `${fw.attack_type}: ${fw.explanation}`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: fw.locator,
+              raw_excerpt: fw.raw_excerpt,
+            },
+          ],
+          metadata: {
+            attack_type: fw.attack_type,
+            severity: fw.severity,
+            ...(fw.details ?? {}),
+          },
+        });
+      }
       const prodMatch = /\/Producer\s*\(([^)]{1,120})\)/.exec(latin1);
       const producer = prodMatch ? prodMatch[1] : "";
       const editorHit = /canva|photoshop|illustrator|gimp|ilovepdf|sejda|foxit|pdf editor/i.exec(
@@ -952,28 +1106,39 @@ export async function scanArtifactBatch(
           },
         });
       } else {
-        const hasGridLog = prepared.some((p) => p.ef.source_type === "GRID_LOG");
+        const gridMatch =
+          gridLog && enf.gridFamilyHz === 50 && enf.freqsHz50Scale.length >= 15
+            ? matchEnfToGridTs(enf.freqsHz50Scale.slice(2, -2), gridLog.freqs, gridLog.timestamps)
+            : null;
         findings.push({
           finding_id: `FND-ENF-OK-${ef.file_id}`,
           category: "ENF_TIMESTAMP_RECOVERED",
           is_alert: false,
-          confidence: hasGridLog ? "MEDIUM" : "INCONCLUSIVE",
-          uncertainty_reason: hasGridLog
+          confidence: gridMatch?.matched ? "HIGH" : gridLog ? "MEDIUM" : "INCONCLUSIVE",
+          uncertainty_reason: gridMatch?.matched
             ? null
-            : "No reference grid log CSV was uploaded; mains hum presence is verified, but timestamp cannot be recovered without a grid log.",
-          summary: `${ef.original_name}: Continuous ${enf.gridFamilyHz} Hz indoor mains hum detected (${enf.harmonicUsedHz} Hz harmonic, SNR ${enf.snrDbMedian} dB, 0 splices).${hasGridLog ? "" : " Upload a grid log CSV to match timestamp."}`,
+            : gridLog
+              ? "Grid log was supplied, but no window exceeded r >= 0.75 correlation."
+              : "No reference grid log CSV was uploaded; mains hum presence is verified, but timestamp cannot be recovered without a grid log.",
+          summary: gridMatch?.matched
+            ? `${ef.original_name}: 50 Hz ENF matched reference grid log at ${gridMatch.matchedStartIso} (r = ${gridMatch.correlationR}, z = ${gridMatch.zScore ?? "n/a"}, 0 splices).`
+            : `${ef.original_name}: Continuous ${enf.gridFamilyHz} Hz indoor mains hum detected (${enf.harmonicUsedHz} Hz harmonic, SNR ${enf.snrDbMedian} dB, 0 splices).${gridLog ? "" : " Upload a grid log CSV to match timestamp."}`,
           evidence_pointers: [
             {
               file_id: ef.file_id,
               original_name: ef.original_name,
               sha256: ef.sha256_hash,
               locator: "audio:0s-end",
-              raw_excerpt: `Continuous ${enf.gridFamilyHz}Hz grid lock, SNR=${enf.snrDbMedian}dB, Splices=0`,
+              raw_excerpt: gridMatch?.matched
+                ? `Grid=${enf.gridFamilyHz}Hz, r=${gridMatch.correlationR}, start=${gridMatch.matchedStartIso}`
+                : `Continuous ${enf.gridFamilyHz}Hz grid lock, SNR=${enf.snrDbMedian}dB, Splices=0`,
             },
           ],
           metadata: {
-            correlation_r: null,
-            matched_start_iso: null,
+            correlation_r: gridMatch?.correlationR ?? null,
+            matched_start_iso: gridMatch?.matchedStartIso ?? null,
+            offset_sec: gridMatch?.offsetSec ?? null,
+            z_score: gridMatch?.zScore ?? null,
             harmonic_used_hz: enf.harmonicUsedHz,
             grid_family_hz: enf.gridFamilyHz,
             snr_db_median: enf.snrDbMedian,
