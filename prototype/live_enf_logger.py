@@ -380,15 +380,157 @@ def run_termux_api_loop(out_dir: Path, max_seconds: int = 0) -> None:
     print(f"Stopped cleanly. Total ENF readings logged: {rows_written}")
 
 
+def _estimate_optical_100hz(luma_seq: np.ndarray, fps: float) -> Tuple[float, float]:
+    """Estimate India 50 Hz grid frequency from 100 Hz aliased frame-brightness flicker."""
+    n = len(luma_seq)
+    if n < 30 or fps < 12.0:
+        return 50.0, -99.0
+    hann = np.hanning(n)
+    sig = (luma_seq - np.mean(luma_seq)) * hann
+    nfft = 8192
+    spec = np.abs(np.fft.rfft(sig, n=nfft)) ** 2
+    freqs = np.fft.rfftfreq(nfft, d=1.0 / fps)
+    df = float(freqs[1] - freqs[0])
+
+    k_fold = round(100.0 / fps)
+    sign = 1.0 if (100.0 - k_fold * fps) >= 0 else -1.0
+    f_alias_nom = abs(100.0 - k_fold * fps)
+    if f_alias_nom < 0.8 or f_alias_nom > (fps / 2.0 - 0.8):
+        return 50.0, -99.0
+
+    band = np.where((freqs >= f_alias_nom - 0.40) & (freqs <= f_alias_nom + 0.40))[0]
+    noise_mask = ((freqs >= max(0.3, f_alias_nom - 2.5)) & (freqs <= f_alias_nom - 0.7)) | (
+        (freqs >= f_alias_nom + 0.7) & (freqs <= min(fps / 2.0 - 0.2, f_alias_nom + 2.5))
+    )
+    if len(band) == 0 or not np.any(noise_mask):
+        return 50.0, -99.0
+
+    pk = int(band[int(np.argmax(spec[band]))])
+    if 0 < pk < len(spec) - 1:
+        a = np.log(max(float(spec[pk - 1]), 1e-30))
+        b = np.log(max(float(spec[pk]), 1e-30))
+        g = np.log(max(float(spec[pk + 1]), 1e-30))
+        den = a - 2.0 * b + g
+        p = float(np.clip(0.5 * (a - g) / den if abs(den) > 1e-18 else 0.0, -0.5, 0.5))
+        f_alias_est = float(freqs[pk] + p * df)
+    else:
+        f_alias_est = float(freqs[pk])
+
+    f_100 = k_fold * fps + sign * f_alias_est
+    f_grid = f_100 / 2.0
+    noise_med = float(np.median(spec[noise_mask])) + 1e-30
+    snr_db = float(10.0 * np.log10(max(float(spec[pk]), 1e-30) / noise_med))
+    return round(f_grid, 5), round(snr_db, 2)
+
+
+def run_camera_optical_loop(
+    source: object,
+    out_dir: Path,
+    *,
+    max_seconds: int = 0,
+    is_file: bool = False,
+) -> None:
+    """Capture frames from webcam (int index) or video file and log 100 Hz optical ENF."""
+    import time
+
+    try:
+        import cv2
+    except ImportError as exc:
+        raise RuntimeError("opencv-python is required for --mode camera (pip install opencv-python).") from exc
+
+    cap = cv2.VideoCapture(source)
+    if not cap.isOpened():
+        raise RuntimeError(f"Could not open camera/video source: {source}")
+
+    reported_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+    fps = reported_fps if 10.0 <= reported_fps <= 120.0 else 30.0
+    win_frames = int(round(WIN_SEC * fps))
+    hop_frames = max(1, int(round(fps)))
+
+    luma_buf: List[float] = []
+    ts_buf: List[float] = []
+    rows_written = 0
+    frame_count = 0
+    stop_flag = False
+
+    def _handle_sig(_sig, _frame) -> None:
+        nonlocal stop_flag
+        stop_flag = True
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_sig)
+
+    print(f"Starting Camera Optical 100 Hz ENF logger (source={source}, nominal {fps:.2f} fps) -> {out_dir}")
+    if not is_file:
+        print("Point camera at a stationary indoor wall lit by AC bulb/tube. Press Ctrl+C to stop.")
+
+    try:
+        while not stop_flag:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            luma_buf.append(float(np.mean(gray)))
+            ts_buf.append(time.monotonic())
+            frame_count += 1
+
+            if len(luma_buf) > win_frames:
+                luma_buf.pop(0)
+                ts_buf.pop(0)
+
+            if len(luma_buf) == win_frames and (frame_count % hop_frames == 0):
+                eff_fps = fps
+                if not is_file and len(ts_buf) >= 2:
+                    dt = ts_buf[-1] - ts_buf[0]
+                    if dt > 1.0:
+                        eff_fps = (len(ts_buf) - 1) / dt
+
+                f_hz, snr = _estimate_optical_100hz(np.asarray(luma_buf, dtype=np.float64), eff_fps)
+                now_utc = datetime.now(timezone.utc)
+                now_ist = now_utc.astimezone(IST)
+                if not is_file:
+                    out_dir.mkdir(parents=True, exist_ok=True)
+                    csv_path = out_dir / f"india_optical_enf_live_{now_ist.strftime('%Y%m%d')}.csv"
+                    _append_row(
+                        csv_path,
+                        {
+                            "timestamp_utc": now_utc.isoformat(),
+                            "timestamp_ist": now_ist.isoformat(),
+                            "grid_freq_hz": f_hz,
+                            "snr_db": snr,
+                            "dominant_harmonic_hz": 100,
+                        },
+                    )
+                rows_written += 1
+                status = "LOCKED" if snr >= 6.5 else "WEAK"
+                print(
+                    f"[OPTICAL {now_ist.strftime('%H:%M:%S IST')} | {eff_fps:4.1f}fps] "
+                    f"{f_hz:.5f} Hz | SNR {snr:5.2f} dB ({status}) | rows={rows_written}",
+                    flush=True,
+                )
+                if max_seconds > 0 and rows_written >= max_seconds:
+                    break
+    finally:
+        cap.release()
+        print(f"Camera optical logger stopped cleanly. Total readings: {rows_written}")
+
+
 def main() -> None:
     default_mode = "dshow" if platform.system() == "Windows" else "parec"
     parser = argparse.ArgumentParser(description="Continuous 50 Hz Indian ENF Grid Logger")
-    parser.add_argument("--mode", choices=["dshow", "pulse", "parec", "alsa", "termux-api"], default=default_mode)
+    parser.add_argument(
+        "--mode",
+        choices=["dshow", "pulse", "parec", "alsa", "termux-api", "camera"],
+        default=default_mode,
+    )
+    parser.add_argument("--camera-index", type=int, default=0, help="OpenCV camera index for --mode camera")
     parser.add_argument("--device", type=str, default=None, help="Audio input device name")
     parser.add_argument("--list-devices", action="store_true", help="List Windows dshow audio devices")
     parser.add_argument("--out-dir", type=Path, default=Path(__file__).resolve().parent / "data" / "live_enf")
     parser.add_argument("--max-seconds", type=int, default=0, help="Stop after N readings (0 = run forever)")
     parser.add_argument("--test-wav", type=Path, default=None, help="Run offline smoke test on an 800 Hz WAV")
+    parser.add_argument("--test-video", type=Path, default=None, help="Run optical ENF smoke test on a video file")
     args = parser.parse_args()
 
     if args.list_devices:
@@ -397,6 +539,12 @@ def main() -> None:
         return
     if args.test_wav:
         run_wav_smoke_test(args.test_wav, max_seconds=args.max_seconds or 10)
+        return
+    if args.test_video:
+        run_camera_optical_loop(str(args.test_video), args.out_dir, max_seconds=args.max_seconds or 8, is_file=True)
+        return
+    if args.mode == "camera":
+        run_camera_optical_loop(args.camera_index, args.out_dir, max_seconds=args.max_seconds, is_file=False)
         return
 
     if args.mode == "termux-api":
