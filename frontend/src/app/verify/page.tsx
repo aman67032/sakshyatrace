@@ -480,6 +480,16 @@ export default function CitizenVerifyPage() {
                         Load sample video
                       </button>
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5 text-[11.5px] text-ink-secondary">
+                      <PhoneCall className="h-3.5 w-3.5 shrink-0 text-accent" />
+                      <span>Have a scam call recording?</span>
+                      <Link
+                        href="/audio-scan"
+                        className="font-semibold text-accent underline-offset-2 hover:underline"
+                      >
+                        Scan spoken PIN / OTP / CVV (opt-in Whisper) →
+                      </Link>
+                    </div>
                   </div>
                 </div>
 
