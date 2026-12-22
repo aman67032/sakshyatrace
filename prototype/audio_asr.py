@@ -166,9 +166,7 @@ def detect_sensitive_disclosures(text: str, start_sec: float = 0.0, end_sec: flo
                 continue
             seen.add(key)
 
-            masked = _mask_secret(secret_raw)
-            span_start, span_end = m.span(1)
-            redacted = normalized[:span_start] + masked + normalized[span_end:]
+            redacted = redact_sensitive_text(normalized)
             hits.append(
                 {
                     "disclosure_type": dtype,
