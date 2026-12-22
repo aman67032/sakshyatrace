@@ -162,6 +162,13 @@ def build_ffmpeg_capture_cmd(mode: str, device: Optional[str]) -> List[str]:
             "s16le",
             "pipe:1",
         ]
+    if mode == "parec":
+        return [
+            "parec",
+            "--format=s16le",
+            f"--rate={FS}",
+            "--channels=1",
+        ]
     if mode == "alsa":
         dev = device or "default"
         return [
@@ -281,10 +288,102 @@ def run_live_loop(mode: str, device: Optional[str], out_dir: Path, max_seconds: 
         print(f"Stopped cleanly. Total ENF readings logged: {rows_written}")
 
 
+def run_termux_api_loop(out_dir: Path, max_seconds: int = 0) -> None:
+    """Android Termux fallback using termux-microphone-record (works on Android 14–16)."""
+    import tempfile
+    import time
+
+    est = RollingEnfEstimator()
+    rows_written = 0
+    stop_flag = False
+
+    def _handle_sig(_sig, _frame) -> None:
+        nonlocal stop_flag
+        stop_flag = True
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_sig)
+
+    print(f"Starting Termux-API 50 Hz Indian ENF logger -> {out_dir}")
+    print("Requires Termux:API app (F-Droid) with Microphone permission. Press Ctrl+C to stop.")
+    tmp_dir = Path(tempfile.gettempdir())
+    rec_m4a = tmp_dir / "sakshya_enf_chunk.m4a"
+    rec_wav = tmp_dir / "sakshya_enf_chunk.wav"
+
+    while not stop_flag:
+        if rec_m4a.exists():
+            rec_m4a.unlink()
+        if rec_wav.exists():
+            rec_wav.unlink()
+
+        t_start_utc = datetime.now(timezone.utc)
+        subprocess.run(["termux-microphone-record", "-q"], check=False, capture_output=True)
+        proc = subprocess.run(
+            ["termux-microphone-record", "-f", str(rec_m4a), "-l", "12", "-e", "aac", "-r", "16000", "-c", "1"],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            print(f"termux-microphone-record failed: {proc.stderr or proc.stdout}", file=sys.stderr)
+            break
+
+        # Wait for 12-second recording to complete cleanly
+        for _ in range(13):
+            if stop_flag:
+                break
+            time.sleep(1.0)
+        subprocess.run(["termux-microphone-record", "-q"], check=False, capture_output=True)
+        time.sleep(0.5)
+
+        if not rec_m4a.exists() or rec_m4a.stat().st_size < 1000:
+            print("Waiting for microphone recording (ensure Termux:API app has Microphone permission)...")
+            time.sleep(2.0)
+            continue
+
+        conv = subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(rec_m4a), "-ac", "1", "-ar", str(FS), "-sample_fmt", "s16", str(rec_wav)],
+            capture_output=True,
+            text=True,
+        )
+        if conv.returncode != 0 or not rec_wav.exists():
+            continue
+
+        with wave.open(str(rec_wav), "rb") as wf:
+            raw = wf.readframes(wf.getnframes())
+        samples = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+        n_steps = 1 + (len(samples) - WIN_SAMPLES) // HOP_SAMPLES
+        for i in range(max(0, n_steps)):
+            chunk = samples[i * HOP_SAMPLES : i * HOP_SAMPLES + WIN_SAMPLES]
+            f_hz, snr, dom = est.estimate(chunk)
+            ts_utc = t_start_utc + timedelta(seconds=4 + i)
+            ts_ist = ts_utc.astimezone(IST)
+            _append_row(
+                _csv_for_now(out_dir, ts_ist),
+                {
+                    "timestamp_utc": ts_utc.isoformat(),
+                    "timestamp_ist": ts_ist.isoformat(),
+                    "grid_freq_hz": f_hz,
+                    "snr_db": snr,
+                    "dominant_harmonic_hz": dom,
+                },
+            )
+            rows_written += 1
+            status = "LOCKED" if snr >= 6.5 else "WEAK"
+            print(
+                f"[{ts_ist.strftime('%H:%M:%S IST')}] {f_hz:.5f} Hz | SNR {snr:5.2f} dB ({status}) | Dom {dom} Hz | rows={rows_written}",
+                flush=True,
+            )
+            if max_seconds > 0 and rows_written >= max_seconds:
+                stop_flag = True
+                break
+    print(f"Stopped cleanly. Total ENF readings logged: {rows_written}")
+
+
 def main() -> None:
-    default_mode = "dshow" if platform.system() == "Windows" else "pulse"
+    default_mode = "dshow" if platform.system() == "Windows" else "parec"
     parser = argparse.ArgumentParser(description="Continuous 50 Hz Indian ENF Grid Logger")
-    parser.add_argument("--mode", choices=["dshow", "pulse", "alsa"], default=default_mode)
+    parser.add_argument("--mode", choices=["dshow", "pulse", "parec", "alsa", "termux-api"], default=default_mode)
     parser.add_argument("--device", type=str, default=None, help="Audio input device name")
     parser.add_argument("--list-devices", action="store_true", help="List Windows dshow audio devices")
     parser.add_argument("--out-dir", type=Path, default=Path(__file__).resolve().parent / "data" / "live_enf")
@@ -298,6 +397,10 @@ def main() -> None:
         return
     if args.test_wav:
         run_wav_smoke_test(args.test_wav, max_seconds=args.max_seconds or 10)
+        return
+
+    if args.mode == "termux-api":
+        run_termux_api_loop(args.out_dir, max_seconds=args.max_seconds)
         return
 
     run_live_loop(args.mode, args.device, args.out_dir, max_seconds=args.max_seconds)
