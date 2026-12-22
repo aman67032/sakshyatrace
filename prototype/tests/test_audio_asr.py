@@ -8,7 +8,7 @@ PROTOTYPE = Path(__file__).resolve().parents[1]
 if str(PROTOTYPE) not in sys.path:
     sys.path.insert(0, str(PROTOTYPE))
 
-from audio_asr import detect_sensitive_disclosures, normalize_spoken_digits
+from audio_asr import detect_sensitive_disclosures, normalize_spoken_digits, redact_sensitive_text
 
 
 def test_normalize_spoken_english_and_hindi_digits() -> None:
@@ -43,3 +43,19 @@ def test_benign_general_talk_zero_false_positives() -> None:
     ]
     for line in benign:
         assert detect_sensitive_disclosures(line, 0.0, 5.0) == []
+        assert redact_sensitive_text(line) == line
+
+
+def test_redact_sensitive_text_masks_spoken_and_numeric_secrets() -> None:
+    masked_pin = redact_sensitive_text("My UPI PIN is four, eight, two, nine right now")
+    assert "4829" not in masked_pin
+    assert "four" not in masked_pin.lower()
+    assert "••••" in masked_pin
+
+    masked_otp = redact_sensitive_text("Sir your OTP is 987654 share fast")
+    assert "987654" not in masked_otp
+    assert "••••••" in masked_otp
+
+    masked_cvv = redact_sensitive_text("CVV is 321 on the back")
+    assert "321" not in masked_cvv
+    assert "••••" in masked_cvv

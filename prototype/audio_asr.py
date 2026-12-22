@@ -121,6 +121,32 @@ def _mask_secret(raw_secret: str) -> str:
     return "•" * max(4, min(len(digits), 12))
 
 
+def redact_sensitive_text(text: str) -> str:
+    """Mask any spoken PIN / OTP / CVV / password in transcript text; leave benign text untouched."""
+    normalized = normalize_spoken_digits(text)
+    redacted = normalized
+    changed = False
+
+    for dtype, _label, regex in SENSITIVE_PATTERNS:
+        def _repl(m: re.Match[str], _dtype: str = dtype) -> str:
+            nonlocal changed
+            secret_raw = m.group(1)
+            compact = re.sub(r"[^A-Za-z0-9]", "", secret_raw)
+            if _dtype in ("PIN_DISCLOSURE", "OTP_DISCLOSURE") and not (4 <= len(compact) <= 8):
+                return m.group(0)
+            if _dtype == "CVV_DISCLOSURE" and not (3 <= len(compact) <= 4):
+                return m.group(0)
+            changed = True
+            s0, s1 = m.span(1)
+            base = m.start()
+            full = m.group(0)
+            return full[: s0 - base] + _mask_secret(secret_raw) + full[s1 - base :]
+
+        redacted = regex.sub(_repl, redacted)
+
+    return redacted if changed else text
+
+
 def detect_sensitive_disclosures(text: str, start_sec: float = 0.0, end_sec: float = 0.0) -> List[Dict[str, Any]]:
     """Detect spoken PIN / OTP / CVV / password disclosures with redacted excerpts."""
     normalized = normalize_spoken_digits(text)
@@ -326,11 +352,12 @@ def transcribe_and_scan_audio(
             continue
         start_s = round(float(seg.start), 2)
         end_s = round(float(seg.end), 2)
+        safe_txt = redact_sensitive_text(txt)
         segments.append(
             {
                 "start_sec": start_s,
                 "end_sec": end_s,
-                "text": txt,
+                "text": safe_txt,
             }
         )
         disclosures.extend(detect_sensitive_disclosures(txt, start_s, end_s))
@@ -341,7 +368,7 @@ def transcribe_and_scan_audio(
                     "start_sec": start_s,
                     "end_sec": end_s,
                     "locator": f"audio:sec_{start_s:.1f}-{end_s:.1f}",
-                    "text": txt[:160],
+                    "text": safe_txt[:160],
                     **intent,
                 }
             )
@@ -351,7 +378,18 @@ def transcribe_and_scan_audio(
         combined = f"{segments[i]['text']} {segments[i + 1]['text']}"
         s_start = segments[i]["start_sec"]
         s_end = segments[i + 1]["end_sec"]
-        for hit in detect_sensitive_disclosures(combined, s_start, s_end):
+        split_hits = detect_sensitive_disclosures(combined, s_start, s_end)
+        if split_hits:
+            # Redact standalone digit run in the second segment so split secrets never leak
+            segments[i + 1]["text"] = re.sub(
+                r"\b[0-9][0-9\s,\-]{2,12}[0-9]\b",
+                lambda m: _mask_secret(m.group(0)),
+                normalize_spoken_digits(segments[i + 1]["text"]),
+            )
+            for lead in intent_leads:
+                if lead["start_sec"] == segments[i + 1]["start_sec"]:
+                    lead["text"] = segments[i + 1]["text"][:160]
+        for hit in split_hits:
             if not any(
                 d["disclosure_type"] == hit["disclosure_type"]
                 and d["digit_count"] == hit["digit_count"]
