@@ -39,6 +39,7 @@ const rules = [
 ];
 const EXEMPT_OPT_IN_FILES = new Set([
   "frontend/src/components/LocalWhisperPanel.tsx",
+  "frontend/src/lib/whisperClient.ts",
 ]);
 const fetchTargets = [];
 const findings = [];

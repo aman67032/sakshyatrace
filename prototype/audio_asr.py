@@ -418,7 +418,7 @@ def transcribe_and_scan_audio(
     language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Transcribe local audio/video offline with faster-whisper and scan for sensitive disclosures."""
-    resolved_size = model_size or os.environ.get("SAKSHYA_WHISPER_MODEL", "small")
+    resolved_size = model_size or os.environ.get("SAKSHYA_WHISPER_MODEL", "base")
     if not is_asr_available():
         return {
             "available": False,
@@ -436,7 +436,7 @@ def transcribe_and_scan_audio(
         audio_input,
         language=language,
         vad_filter=True,
-        beam_size=5,
+        beam_size=1,
         condition_on_previous_text=False,
     )
 
@@ -444,66 +444,34 @@ def transcribe_and_scan_audio(
     disclosures: List[Dict[str, Any]] = []
     intent_leads: List[Dict[str, Any]] = []
 
-    def _consume_segments(gen: Any) -> None:
-        for seg in gen:
-            txt = (seg.text or "").strip()
-            if not txt:
-                continue
-            start_s = round(float(seg.start), 2)
-            end_s = round(float(seg.end), 2)
-            safe_txt = redact_sensitive_text(txt)
-            segments.append(
+    for seg in segments_gen:
+        txt = (seg.text or "").strip()
+        if not txt:
+            continue
+        start_s = round(float(seg.start), 2)
+        end_s = round(float(seg.end), 2)
+        safe_txt = redact_sensitive_text(txt)
+        segments.append(
+            {
+                "start_sec": start_s,
+                "end_sec": end_s,
+                "text": safe_txt,
+            }
+        )
+        disclosures.extend(detect_sensitive_disclosures(txt, start_s, end_s))
+        intent = score_transcript_intent(txt)
+        if intent:
+            intent_leads.append(
                 {
                     "start_sec": start_s,
                     "end_sec": end_s,
-                    "text": safe_txt,
+                    "locator": f"audio:sec_{start_s:.1f}-{end_s:.1f}",
+                    "text": safe_txt[:160],
+                    **intent,
                 }
             )
-            disclosures.extend(detect_sensitive_disclosures(txt, start_s, end_s))
-            intent = score_transcript_intent(txt)
-            if intent:
-                intent_leads.append(
-                    {
-                        "start_sec": start_s,
-                        "end_sec": end_s,
-                        "locator": f"audio:sec_{start_s:.1f}-{end_s:.1f}",
-                        "text": safe_txt[:160],
-                        **intent,
-                    }
-                )
 
-    _consume_segments(segments_gen)
-
-    # If Hindi/Urdu detected and primary pass missed disclosures/intent, run translate->English pass
     det_lang = getattr(info, "language", None)
-    if det_lang in ("hi", "ur") and not disclosures and not intent_leads:
-        en_gen, _ = model.transcribe(
-            audio_input,
-            language=det_lang,
-            task="translate",
-            vad_filter=True,
-            beam_size=5,
-            condition_on_previous_text=False,
-        )
-        for seg in en_gen:
-            txt = (seg.text or "").strip()
-            if not txt:
-                continue
-            start_s = round(float(seg.start), 2)
-            end_s = round(float(seg.end), 2)
-            safe_txt = redact_sensitive_text(txt)
-            disclosures.extend(detect_sensitive_disclosures(txt, start_s, end_s))
-            intent = score_transcript_intent(txt)
-            if intent:
-                intent_leads.append(
-                    {
-                        "start_sec": start_s,
-                        "end_sec": end_s,
-                        "locator": f"audio:sec_{start_s:.1f}-{end_s:.1f}",
-                        "text": safe_txt[:160],
-                        **intent,
-                    }
-                )
 
     # Also scan rolling 2-segment window in case "my PIN is" and "4 8 2 9" split across segments
     for i in range(len(segments) - 1):
