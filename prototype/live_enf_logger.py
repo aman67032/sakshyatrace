@@ -1,0 +1,307 @@
+"""Continuous Live Indian 50 Hz ENF Grid Logger (Windows, Linux, macOS & Android Termux).
+
+Pure NumPy + Python stdlib + ffmpeg (no SciPy required so it installs cleanly on Termux).
+Streams 800 Hz mono 16-bit PCM directly from the microphone (zero audio files saved to disk),
+computes SNR-weighted 50/100/150/200 Hz multi-harmonic ENF every 1 second over an 8-second
+rolling Hann window (49.82–50.18 Hz Indian CERC band), and appends 1 row/sec to a daily CSV.
+
+Usage:
+  Windows (auto-pick first mic):   python prototype/live_enf_logger.py
+  Windows (list mics):             python prototype/live_enf_logger.py --list-devices
+  Windows (specific mic):          python prototype/live_enf_logger.py --device "Microphone Array (...)"
+  Android Termux (PulseAudio):     python live_enf_logger.py --mode pulse --out-dir /sdcard/Download/SakshyaTrace_ENF
+  Offline smoke test on WAV:       python prototype/live_enf_logger.py --test-wav prototype/data/real_enf_india/phone1_145024.wav --max-seconds 15
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import os
+import platform
+import re
+import signal
+import subprocess
+import sys
+import wave
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+import numpy as np
+
+IST = timezone(timedelta(hours=5, minutes=30))
+FS = 800
+WIN_SEC = 8
+WIN_SAMPLES = FS * WIN_SEC
+HOP_SAMPLES = FS  # 1 second
+NFFT = 32768  # 0.0244 Hz bin spacing -> sub-mHz with quadratic interpolation
+HARMONICS = (1, 2, 3, 4)  # 50, 100, 150, 200 Hz
+F_LO_BASE = 49.82
+F_HI_BASE = 50.18
+MIN_HARM_SNR_DB = 3.0
+
+
+class RollingEnfEstimator:
+    """Fast real-time multi-harmonic ENF estimator using pure NumPy FFT."""
+
+    def __init__(self, fs: int = FS, win_samples: int = WIN_SAMPLES, nfft: int = NFFT) -> None:
+        self.fs = fs
+        self.win_samples = win_samples
+        self.nfft = nfft
+        self.hann = np.hanning(win_samples).astype(np.float64)
+        self.freqs_axis = np.fft.rfftfreq(nfft, d=1.0 / fs)
+        self.df = float(self.freqs_axis[1] - self.freqs_axis[0])
+        self.bands = []
+        for k in HARMONICS:
+            if k * 53.0 >= fs / 2.0:
+                continue
+            enf_idx = np.where((self.freqs_axis >= k * F_LO_BASE) & (self.freqs_axis <= k * F_HI_BASE))[0]
+            center = k * 50.0
+            noise_mask = ((self.freqs_axis >= center - 2.2) & (self.freqs_axis <= center - 0.65)) | (
+                (self.freqs_axis >= center + 0.65) & (self.freqs_axis <= center + 2.2)
+            )
+            self.bands.append((k, enf_idx, noise_mask))
+
+    def estimate(self, pcm_float: np.ndarray) -> Tuple[float, float, int]:
+        """Return (fused_freq_hz, max_snr_db, dominant_harmonic_hz)."""
+        seg = (pcm_float - np.mean(pcm_float)) * self.hann
+        spec = np.abs(np.fft.rfft(seg, n=self.nfft)) ** 2
+
+        w_sum = 0.0
+        w_tot = 0.0
+        best_snr = -99.0
+        best_f = 50.0
+        best_k = 1
+
+        for k, enf_idx, noise_mask in self.bands:
+            pk = int(enf_idx[int(np.argmax(spec[enf_idx]))])
+            if 0 < pk < len(spec) - 1:
+                a = np.log(max(float(spec[pk - 1]), 1e-30))
+                b = np.log(max(float(spec[pk]), 1e-30))
+                g = np.log(max(float(spec[pk + 1]), 1e-30))
+                den = a - 2.0 * b + g
+                p = float(np.clip(0.5 * (a - g) / den if abs(den) > 1e-18 else 0.0, -0.5, 0.5))
+                est_f = float(self.freqs_axis[pk] + p * self.df) / k
+            else:
+                est_f = float(self.freqs_axis[pk]) / k
+
+            noise_med = float(np.median(spec[noise_mask])) + 1e-30
+            snr_db = float(10.0 * np.log10(max(float(spec[pk]), 1e-30) / noise_med))
+
+            if snr_db > best_snr:
+                best_snr = snr_db
+                best_f = est_f
+                best_k = k
+            if snr_db >= MIN_HARM_SNR_DB:
+                w = min(1000.0, max(0.0, (10.0 ** (snr_db / 10.0)) - 1.0))
+                w_sum += w * est_f
+                w_tot += w
+
+        fused_f = (w_sum / w_tot) if w_tot > 1e-9 else best_f
+        return round(fused_f, 5), round(best_snr, 2), best_k * 50
+
+
+def list_windows_audio_devices() -> List[str]:
+    proc = subprocess.run(
+        ["ffmpeg", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    devices: List[str] = []
+    for line in proc.stderr.splitlines():
+        if "(audio)" in line:
+            m = re.search(r'"([^"]+)"', line)
+            if m:
+                devices.append(m.group(1))
+    return devices
+
+
+def build_ffmpeg_capture_cmd(mode: str, device: Optional[str]) -> List[str]:
+    if mode == "dshow":
+        dev = device
+        if not dev:
+            devs = list_windows_audio_devices()
+            if not devs:
+                raise RuntimeError("No Windows audio input devices found via ffmpeg dshow.")
+            dev = devs[0]
+            print(f"Auto-selected microphone: {dev}")
+        return [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "dshow",
+            "-i",
+            f"audio={dev}",
+            "-ac",
+            "1",
+            "-ar",
+            str(FS),
+            "-f",
+            "s16le",
+            "pipe:1",
+        ]
+    if mode == "pulse":
+        dev = device or "default"
+        return [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "pulse",
+            "-i",
+            dev,
+            "-ac",
+            "1",
+            "-ar",
+            str(FS),
+            "-f",
+            "s16le",
+            "pipe:1",
+        ]
+    if mode == "alsa":
+        dev = device or "default"
+        return [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "alsa",
+            "-i",
+            dev,
+            "-ac",
+            "1",
+            "-ar",
+            str(FS),
+            "-f",
+            "s16le",
+            "pipe:1",
+        ]
+    raise ValueError(f"Unsupported capture mode: {mode}")
+
+
+def _csv_for_now(out_dir: Path, now_ist: datetime) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    return out_dir / f"india_enf_live_{now_ist.strftime('%Y%m%d')}.csv"
+
+
+def _append_row(csv_path: Path, row: dict) -> None:
+    is_new = not csv_path.exists() or csv_path.stat().st_size == 0
+    with csv_path.open("a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["timestamp_utc", "timestamp_ist", "grid_freq_hz", "snr_db", "dominant_harmonic_hz"],
+        )
+        if is_new:
+            writer.writeheader()
+        writer.writerow(row)
+
+
+def run_wav_smoke_test(wav_path: Path, max_seconds: int) -> None:
+    with wave.open(str(wav_path), "rb") as wf:
+        assert wf.getframerate() == FS, f"Expected {FS} Hz WAV, got {wf.getframerate()}"
+        raw = wf.readframes(min(wf.getnframes(), FS * (WIN_SEC + max_seconds)))
+    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+    est = RollingEnfEstimator()
+    n_steps = 1 + (len(samples) - WIN_SAMPLES) // HOP_SAMPLES
+    for i in range(min(max_seconds, n_steps)):
+        chunk = samples[i * HOP_SAMPLES : i * HOP_SAMPLES + WIN_SAMPLES]
+        f_hz, snr, dom = est.estimate(chunk)
+        print(f"[test t={i + 4:2d}s] {f_hz:.5f} Hz | SNR {snr:5.2f} dB | Dom {dom} Hz")
+
+
+def run_live_loop(mode: str, device: Optional[str], out_dir: Path, max_seconds: int = 0) -> None:
+    cmd = build_ffmpeg_capture_cmd(mode, device)
+    est = RollingEnfEstimator()
+    buf = np.zeros(WIN_SAMPLES, dtype=np.float64)
+    filled = 0
+    rows_written = 0
+    stop_flag = False
+
+    def _handle_sig(_sig, _frame) -> None:
+        nonlocal stop_flag
+        stop_flag = True
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_sig)
+
+    print(f"Starting continuous 50 Hz Indian ENF logger -> {out_dir}")
+    print("Press Ctrl+C to stop cleanly. Warming up 8-second window...")
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdout is not None
+    bytes_per_hop = HOP_SAMPLES * 2  # 16-bit mono
+
+    try:
+        while not stop_flag:
+            raw = proc.stdout.read(bytes_per_hop)
+            if not raw or len(raw) < bytes_per_hop:
+                err_msg = proc.stderr.read().decode("utf-8", errors="replace").strip() if proc.stderr else ""
+                if err_msg:
+                    print(f"ffmpeg stopped: {err_msg}", file=sys.stderr)
+                break
+            hop = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+            buf = np.roll(buf, -HOP_SAMPLES)
+            buf[-HOP_SAMPLES:] = hop
+            filled += HOP_SAMPLES
+            if filled < WIN_SAMPLES:
+                continue
+
+            now_utc = datetime.now(timezone.utc)
+            now_ist = now_utc.astimezone(IST)
+            f_hz, snr, dom = est.estimate(buf)
+            csv_path = _csv_for_now(out_dir, now_ist)
+            _append_row(
+                csv_path,
+                {
+                    "timestamp_utc": now_utc.isoformat(),
+                    "timestamp_ist": now_ist.isoformat(),
+                    "grid_freq_hz": f_hz,
+                    "snr_db": snr,
+                    "dominant_harmonic_hz": dom,
+                },
+            )
+            rows_written += 1
+            status = "LOCKED" if snr >= 6.5 else "WEAK"
+            print(
+                f"[{now_ist.strftime('%H:%M:%S IST')}] {f_hz:.5f} Hz | SNR {snr:5.2f} dB ({status}) | Dom {dom} Hz | rows={rows_written}",
+                flush=True,
+            )
+            if max_seconds > 0 and rows_written >= max_seconds:
+                break
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        print(f"Stopped cleanly. Total ENF readings logged: {rows_written}")
+
+
+def main() -> None:
+    default_mode = "dshow" if platform.system() == "Windows" else "pulse"
+    parser = argparse.ArgumentParser(description="Continuous 50 Hz Indian ENF Grid Logger")
+    parser.add_argument("--mode", choices=["dshow", "pulse", "alsa"], default=default_mode)
+    parser.add_argument("--device", type=str, default=None, help="Audio input device name")
+    parser.add_argument("--list-devices", action="store_true", help="List Windows dshow audio devices")
+    parser.add_argument("--out-dir", type=Path, default=Path(__file__).resolve().parent / "data" / "live_enf")
+    parser.add_argument("--max-seconds", type=int, default=0, help="Stop after N readings (0 = run forever)")
+    parser.add_argument("--test-wav", type=Path, default=None, help="Run offline smoke test on an 800 Hz WAV")
+    args = parser.parse_args()
+
+    if args.list_devices:
+        for idx, d in enumerate(list_windows_audio_devices()):
+            print(f"[{idx}] {d}")
+        return
+    if args.test_wav:
+        run_wav_smoke_test(args.test_wav, max_seconds=args.max_seconds or 10)
+        return
+
+    run_live_loop(args.mode, args.device, args.out_dir, max_seconds=args.max_seconds)
+
+
+if __name__ == "__main__":
+    main()
