@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SakshyaTrace — System Architecture</title>
+  <!-- Self-contained offline rendering. Pinned SRI scripts below power optional PNG/PDF export only. -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --canvas: #e8edf3;
+      --surface: #ffffff;
+      --subtle: #f1f5f9;
+      --line: #cbd5e1;
+      --line-strong: #94a3b8;
+      --ink: #0f172a;
+      --ink-2: #1e293b;
+      --muted: #475569;
+      --navy: #163a6b;
+      --navy-hover: #0f294d;
+      --teal: #0b5e70;
+      --crimson: #991b1b;
+      --amber: #92400e;
+      --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      padding: 20px 18px 36px;
+      line-height: 1.45;
+    }
+
+    .sheet {
+      max-width: 1240px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-top: 4px solid var(--navy);
+      border-radius: 6px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    .doc-header {
+      padding: 18px 26px 14px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: #ffffff;
+    }
+
+    h1 {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .doc-sub {
+      margin-top: 4px;
+      font-size: 13.5px;
+      color: var(--muted);
+      max-width: 72ch;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toolbar button {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      background: var(--surface);
+      border: 1.5px solid var(--line-strong);
+      border-radius: 5px;
+      padding: 7px 13px;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .toolbar button:hover {
+      background: var(--subtle);
+      border-color: var(--navy);
+      color: var(--navy);
+    }
+
+    .toolbar button.primary {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+
+    .toolbar button.primary:hover {
+      background: var(--navy-hover);
+      border-color: var(--navy-hover);
+    }
+
+    .toolbar button:focus-visible {
+      outline: 2px solid var(--navy);
+      outline-offset: 2px;
+    }
+
+    .diagram-plate {
+      padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--line);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #ffffff;
+    }
+
+    .diagram-plate svg {
+      width: 100%;
+      min-width: 980px;
+      height: auto;
+      display: block;
+    }
+
+    /* High-contrast haloed SVG flow labels */
+    .flow-label {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      paint-order: stroke;
+      stroke: #edf2f7;
+      stroke-width: 5px;
+      stroke-linejoin: round;
+    }
+
+    .flow-label-white {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 5px;
+      stroke-linejoin: round;
+    }
+
+    .tables-wrap {
+      padding: 20px 26px 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 24px;
+    }
+
+    .tables-wrap > div { min-width: 0; }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 10px;
+      letter-spacing: -0.01em;
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-2);
+      background: var(--subtle);
+      padding: 8px 10px;
+      border-bottom: 1.5px solid var(--line);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink-2);
+      vertical-align: top;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    td.num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    td strong { color: var(--ink); font-weight: 700; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--navy);
+      background: #eef3f9;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    .doc-footer {
+      padding: 12px 26px;
+      background: var(--subtle);
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    @media (max-width: 920px) {
+      .tables-wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 10px 8px 24px; }
+      .doc-header { padding: 14px 16px; }
+      .diagram-plate { padding: 12px 14px; }
+      .tables-wrap { padding: 16px; }
+      .doc-footer { padding: 12px 16px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .sheet { border: none; border-top: 4px solid var(--navy); box-shadow: none; border-radius: 0; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet" id="report-container">
+    <header class="doc-header">
+      <div>
+        <h1>SakshyaTrace — System Architecture</h1>
+        <p class="doc-sub">
+          India 1930 cyber-forensics topology: zero-upload citizen triage, immutable BSA §63(4) evidence vaults, and 50 Hz national ENF consensus.
+        </p>
+      </div>
+      <div class="toolbar" role="group" aria-label="Export diagram">
+        <button type="button" onclick="copyAsImage(this)">Copy PNG</button>
+        <button type="button" onclick="downloadPNG(this)">Download PNG</button>
+        <button type="button" class="primary" onclick="downloadPDF(this)">Export PDF</button>
+      </div>
+    </header>
+
+    <section class="diagram-plate" aria-label="System topology diagram">
+      <svg viewBox="0 0 1160 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svg-title svg-desc">
+        <title id="svg-title">SakshyaTrace National 1930 System Architecture</title>
+        <desc id="svg-desc">High-contrast architecture diagram connecting Citizen zero-upload browser triage, 1930 Cyber Cell Workbench, 50-sensor Indian grid ENF network, Sovereign Cloud APIs and workers, and immutable storage.</desc>
+        <defs>
+          <filter id="card-shadow" x="-4%" y="-6%" width="108%" height="118%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.09"/>
+          </filter>
+          <marker id="arr-ink" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#1e293b"/>
+          </marker>
+          <marker id="arr-navy" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#163a6b"/>
+          </marker>
+          <marker id="arr-teal" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#0b5e70"/>
+          </marker>
+          <marker id="arr-crimson" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#991b1b"/>
+          </marker>
+          <marker id="arr-amber" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#b45309"/>
+          </marker>
+        </defs>
+
+        <!-- Clean white outer plate -->
+        <rect x="0" y="0" width="1160" height="660" fill="#ffffff"/>
+
+        <!-- ================= HIGH-CONTRAST TRUST ZONES ================= -->
+        <!-- Citizen Zero-Upload Boundary -->
+        <rect x="12" y="12" width="234" height="236" rx="7" fill="#e0f2f5" stroke="#0b5e70" stroke-width="1.6" stroke-dasharray="6,4"/>
+        <text x="24" y="32" fill="#0b5e70" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" font-weight="700">ZERO-UPLOAD EDGE</text>
+        <text x="24" y="46" fill="#1e293b" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10" font-weight="600">Browser-only · 0 B uploaded</text>
+
+        <!-- India Sovereign Cloud Region -->
+        <rect x="292" y="12" width="856" height="584" rx="7" fill="#edf2f7" stroke="#64748b" stroke-width="1.5" stroke-dasharray="8,4"/>
+        <text x="308" y="32" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" font-weight="700">INDIA SOVEREIGN CLOUD · ap-south-1 (Mumbai) + ap-south-2 DR (Hyderabad)</text>
+
+        <!-- Auth Security Perimeter -->
+        <rect x="310" y="168" width="208" height="176" rx="6" fill="#fee2e2" fill-opacity="0.7" stroke="#991b1b" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="322" y="185" fill="#991b1b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">AUTH PERIMETER :443</text>
+
+        <!-- ================= BOLD 2PX ORTHOGONAL CONNECTORS ================= -->
+        <!-- 1: Edge CDN -> Citizen /verify -->
+        <line x1="322" y1="106" x2="236" y2="106" stroke="#0b5e70" stroke-width="2" stroke-dasharray="6,3" marker-end="url(#arr-teal)"/>
+        <text x="278" y="97" fill="#0b5e70" class="flow-label-white" text-anchor="middle">1 · Static JS</text>
+
+        <!-- 2: Cyber Cell -> API Gateway -->
+        <line x1="234" y1="302" x2="320" y2="302" stroke="#991b1b" stroke-width="2.1" marker-end="url(#arr-crimson)"/>
+        <text x="276" y="292" fill="#991b1b" class="flow-label-white" text-anchor="middle">2 · HMAC/TLS</text>
+
+        <!-- 3: Cyber Cell -> Direct Presigned Upload to WORM Vault -->
+        <path d="M 129 344 L 129 376 L 964 376 L 964 264" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arr-amber)"/>
+        <text x="415" y="369" fill="#92400e" class="flow-label" text-anchor="middle">3 · Direct Presigned Multipart Upload (SHA-256 · 27.8 MB/s · bypasses 4.5 MB cap)</text>
+
+        <!-- Gateway -> Case & Vault API -->
+        <line x1="506" y1="302" x2="564" y2="302" stroke="#1e293b" stroke-width="2" marker-end="url(#arr-ink)"/>
+        <text x="535" y="293" fill="#1e293b" class="flow-label" text-anchor="middle">mTLS</text>
+
+        <!-- 4: Case & Vault API -> PostgreSQL Multi-AZ -->
+        <path d="M 750 286 L 814 286 L 814 104 L 886 104" fill="none" stroke="#163a6b" stroke-width="2" marker-end="url(#arr-navy)"/>
+        <text x="814" y="95" fill="#163a6b" class="flow-label" text-anchor="middle">4 · Case + Hash Chain</text>
+
+        <!-- 5: Case & Vault API -> Forensic Queue -->
+        <line x1="658" y1="344" x2="658" y2="412" stroke="#b45309" stroke-width="2" marker-end="url(#arr-amber)"/>
+        <text x="714" y="399" fill="#92400e" class="flow-label" text-anchor="middle">5 · Enqueue Job</text>
+
+        <!-- Queue -> CPU & GPU Workers -->
+        <path d="M 596 452 L 596 474 L 424 474 L 424 494" fill="none" stroke="#1e293b" stroke-width="1.9" marker-end="url(#arr-ink)"/>
+        <path d="M 718 452 L 718 474 L 718 494" fill="none" stroke="#1e293b" stroke-width="1.9" marker-end="url(#arr-ink)"/>
+
+        <!-- 6: GPU Workers -> ENF Consensus Cache -->
+        <path d="M 796 496 L 796 432 L 886 432" fill="none" stroke="#0b5e70" stroke-width="2" marker-end="url(#arr-teal)"/>
+        <text x="826" y="421" fill="#0b5e70" class="flow-label" text-anchor="middle">6 · 1-Hz ENF Match</text>
+
+        <!-- 7: 50 Hz Sensors -> ENF Ingest / CPU Workers -->
+        <line x1="234" y1="534" x2="320" y2="534" stroke="#0b5e70" stroke-width="2.1" marker-end="url(#arr-teal)"/>
+        <text x="276" y="524" fill="#0b5e70" class="flow-label-white" text-anchor="middle">7 · 1-Hz Stream</text>
+
+        <!-- ENF Ingest -> TimescaleDB (Consensus Median) -->
+        <path d="M 424 574 L 424 588 L 1006 588 L 1006 576" fill="none" stroke="#163a6b" stroke-width="1.8" stroke-dasharray="6,3" marker-end="url(#arr-navy)"/>
+        <text x="714" y="591" fill="#163a6b" class="flow-label" text-anchor="middle">Consensus Median (50 sensors → 5.5 MB/day · 14.1 GB / 7 yrs)</text>
+
+        <!-- TimescaleDB -> ENF Consensus Cache -->
+        <line x1="1006" y1="496" x2="1006" y2="468" stroke="#0b5e70" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-teal)"/>
+
+        <!-- ================= CRISP HIGH-CONTRAST COMPONENT NODES ================= -->
+
+        <!-- Citizen /verify (Teal header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="26" y="58" width="206" height="98" rx="6" fill="#ffffff" stroke="#0b5e70" stroke-width="1.8"/>
+          <path d="M 27 64 Q 27 59 32 59 L 226 59 Q 231 59 231 64 L 231 85 L 27 85 Z" fill="#0b5e70"/>
+          <text x="38" y="76" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">Citizen /verify</text>
+          <text x="38" y="102" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">100% Client-Side Sandbox</text>
+          <text x="38" y="118" fill="#334155" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5">OCR · EXIF · ELA · ENF</text>
+          <text x="38" y="132" fill="#334155" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5">Hinglish Scam Classifier</text>
+          <text x="38" y="148" fill="#0b5e70" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">500k DAU · 0 B stored</text>
+        </g>
+
+        <!-- Offline Court Verifier -->
+        <g filter="url(#card-shadow)">
+          <rect x="26" y="172" width="206" height="62" rx="6" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+          <text x="38" y="193" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">Offline Court Verifier</text>
+          <text x="38" y="210" fill="#1e293b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="600">verify_bundle.py · BSA §63(4)</text>
+          <text x="38" y="225" fill="#475569" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="9.5">Air-gapped SHA-256 chain check</text>
+        </g>
+
+        <!-- 1930 Cyber Cell Workbench (Navy header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="26" y="264" width="206" height="80" rx="6" fill="#ffffff" stroke="#163a6b" stroke-width="1.8"/>
+          <path d="M 27 270 Q 27 265 32 265 L 226 265 Q 231 265 231 270 L 231 290 L 27 290 Z" fill="#163a6b"/>
+          <text x="38" y="282" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">1930 Cyber Cell</text>
+          <text x="38" y="307" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">25k Investigators · Workbench</text>
+          <text x="38" y="323" fill="#163a6b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">100k evidence uploads/day</text>
+          <text x="38" y="337" fill="#475569" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9">Client SHA-256 before upload</text>
+        </g>
+
+        <!-- 50-Sensor Indian Grid Network (Teal header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="26" y="494" width="206" height="80" rx="6" fill="#ffffff" stroke="#0b5e70" stroke-width="1.8"/>
+          <path d="M 27 500 Q 27 495 32 495 L 226 495 Q 231 495 231 500 L 231 520 L 27 520 Z" fill="#0b5e70"/>
+          <text x="38" y="512" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">50 Hz Grid Sensors</text>
+          <text x="38" y="537" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">50 nodes · 5 Indian Grids</text>
+          <text x="38" y="552" fill="#334155" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5">100/200 Hz Harmonic Lock</text>
+          <text x="38" y="566" fill="#0b5e70" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">50–100 writes/s · 6.4 KB/s</text>
+        </g>
+
+        <!-- Global Edge CDN + WAF -->
+        <g filter="url(#card-shadow)">
+          <rect x="322" y="68" width="184" height="76" rx="6" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+          <path d="M 323 74 Q 323 69 328 69 L 500 69 Q 505 69 505 74 L 505 94 L 323 94 Z" fill="#334155"/>
+          <text x="334" y="86" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">Edge CDN + WAF</text>
+          <text x="334" y="112" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Vercel / CloudFront</text>
+          <text x="334" y="130" fill="#1e293b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="600">35 peak QPS · Static /verify</text>
+        </g>
+
+        <!-- Auth & Isolation (Crimson header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="322" y="196" width="184" height="62" rx="6" fill="#ffffff" stroke="#991b1b" stroke-width="1.7"/>
+          <path d="M 323 202 Q 323 197 328 197 L 500 197 Q 505 197 505 202 L 505 220 L 323 220 Z" fill="#991b1b"/>
+          <text x="334" y="213" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" font-weight="700">Auth &amp; Isolation</text>
+          <text x="334" y="236" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="600">HMAC-SHA256 · OIDC · RBAC</text>
+          <text x="334" y="250" fill="#991b1b" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="9" font-weight="600">Per-workspace vault isolation</text>
+        </g>
+
+        <!-- API Gateway / LB (Crimson border) -->
+        <g filter="url(#card-shadow)">
+          <rect x="322" y="270" width="184" height="62" rx="6" fill="#ffffff" stroke="#991b1b" stroke-width="1.7"/>
+          <path d="M 323 276 Q 323 271 328 271 L 500 271 Q 505 271 505 276 L 505 294 L 323 294 Z" fill="#991b1b"/>
+          <text x="334" y="287" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" font-weight="700">API Gateway / LB</text>
+          <text x="334" y="310" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="600">Rate Limit · TLS 1.3</text>
+          <text x="334" y="324" fill="#475569" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="9">Health checks &amp; routing</text>
+        </g>
+
+        <!-- Case & Vault API (Slate header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="566" y="264" width="184" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1.8"/>
+          <path d="M 567 270 Q 567 265 572 265 L 744 265 Q 749 265 749 270 L 749 290 L 567 290 Z" fill="#1e293b"/>
+          <text x="578" y="282" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">Case &amp; Vault API</text>
+          <text x="578" y="307" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Next.js + FastAPI Core</text>
+          <text x="578" y="322" fill="#334155" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5">Presign · Claim Ledger</text>
+          <text x="578" y="336" fill="#163a6b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9" font-weight="700">BSA §63(4) Bundle Export</text>
+        </g>
+
+        <!-- Forensic Event Queue (Warm Amber pill) -->
+        <g filter="url(#card-shadow)">
+          <rect x="548" y="414" width="220" height="38" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+          <text x="658" y="437" fill="#78350f" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" font-weight="700" text-anchor="middle">Forensic Queue (Kafka / SQS)</text>
+        </g>
+
+        <!-- CPU Forensic Workers -->
+        <g filter="url(#card-shadow)">
+          <rect x="322" y="494" width="206" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1.7"/>
+          <path d="M 323 500 Q 323 495 328 495 L 522 495 Q 527 495 527 500 L 527 520 L 323 520 Z" fill="#334155"/>
+          <text x="334" y="512" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" font-weight="700">ENF Ingest &amp; CPU Pool</text>
+          <text x="334" y="537" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10" font-weight="600">Evidence Firewall · Money Tracer</text>
+          <text x="334" y="552" fill="#334155" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9">FIFO/Pro-Rata/LIBR · FFmpeg</text>
+          <text x="334" y="566" fill="#166534" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9" font-weight="700">Classical DSP Fallback Ready</text>
+        </g>
+
+        <!-- GPU ENF & AI Workers -->
+        <g filter="url(#card-shadow)">
+          <rect x="598" y="494" width="224" height="80" rx="6" fill="#ffffff" stroke="#0b5e70" stroke-width="1.7"/>
+          <path d="M 599 500 Q 599 495 604 495 L 816 495 Q 821 495 821 500 L 821 520 L 599 520 Z" fill="#0b5e70"/>
+          <text x="610" y="512" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" font-weight="700">GPU ENF &amp; AI Pool</text>
+          <text x="610" y="537" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="600">EnfPresenceNet (AUC 0.993)</text>
+          <text x="610" y="552" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="600">EnfSplice1DCNN (AUC 0.991)</text>
+          <text x="610" y="566" fill="#0b5e70" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9" font-weight="700">2–4 GPUs · DECISION_SUPPORT</text>
+        </g>
+
+        <!-- PostgreSQL Multi-AZ (Navy header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="888" y="60" width="238" height="88" rx="6" fill="#ffffff" stroke="#163a6b" stroke-width="1.8"/>
+          <path d="M 889 66 Q 889 61 894 61 L 1120 61 Q 1125 61 1125 66 L 1125 87 L 889 87 Z" fill="#163a6b"/>
+          <text x="900" y="78" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">PostgreSQL (Multi-AZ)</text>
+          <text x="900" y="104" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Cases · Findings · Claim Ledger</text>
+          <text x="900" y="120" fill="#1e293b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5">SHA-256 Hash-Chained Reviews</text>
+          <text x="900" y="138" fill="#163a6b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">Sharded by State at 100×</text>
+        </g>
+
+        <!-- S3 / R2 WORM Evidence Vault (Navy header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="888" y="172" width="238" height="90" rx="6" fill="#ffffff" stroke="#163a6b" stroke-width="1.8"/>
+          <path d="M 889 178 Q 889 173 894 173 L 1120 173 Q 1125 173 1125 178 L 1125 199 L 889 199 Z" fill="#163a6b"/>
+          <text x="900" y="190" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="700">WORM Evidence Vault</text>
+          <text x="900" y="216" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">S3 / R2 Object Lock (Immutable)</text>
+          <text x="900" y="233" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">800 GB/day · 2.0 PB (7-yr BSA)</text>
+          <text x="900" y="251" fill="#92400e" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">90d Hot → Glacier Archive</text>
+        </g>
+
+        <!-- ENF Consensus Cache (Teal header band) -->
+        <g filter="url(#card-shadow)">
+          <rect x="888" y="400" width="238" height="66" rx="6" fill="#ffffff" stroke="#0b5e70" stroke-width="1.8"/>
+          <path d="M 889 406 Q 889 401 894 401 L 1120 401 Q 1125 401 1125 406 L 1125 424 L 889 424 Z" fill="#0b5e70"/>
+          <text x="900" y="417" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" font-weight="700">ENF Consensus Cache</text>
+          <text x="900" y="441" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="600">Redis / RAM · 14.1 GB (7 yrs)</text>
+          <text x="900" y="457" fill="#0b5e70" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">&lt; 1 s Blind Timestamp Search</text>
+        </g>
+
+        <!-- TimescaleDB Raw ENF -->
+        <g filter="url(#card-shadow)">
+          <rect x="888" y="494" width="238" height="80" rx="6" fill="#ffffff" stroke="#163a6b" stroke-width="1.7"/>
+          <path d="M 889 500 Q 889 495 894 495 L 1120 495 Q 1125 495 1125 500 L 1125 520 L 889 520 Z" fill="#334155"/>
+          <text x="900" y="512" fill="#ffffff" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" font-weight="700">TimescaleDB ENF Archive</text>
+          <text x="900" y="537" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10" font-weight="600">Raw 50-Sensor 1-Hz Stream</text>
+          <text x="900" y="552" fill="#1e293b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5">276.5 MB/day · 706 GB (7 yrs)</text>
+          <text x="900" y="566" fill="#163a6b" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9" font-weight="700">Gap-Safe 1-Hz Resampling</text>
+        </g>
+
+        <!-- ================= CRISP HIGH-CONTRAST LEGEND ================= -->
+        <rect x="12" y="612" width="1136" height="38" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+        <text x="28" y="635" fill="#0f172a" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" font-weight="700">KEY</text>
+
+        <rect x="74" y="625" width="14" height="12" rx="2" fill="#163a6b"/>
+        <text x="95" y="635" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Chain-of-Custody &amp; Vault</text>
+
+        <rect x="254" y="625" width="14" height="12" rx="2" fill="#0b5e70"/>
+        <text x="275" y="635" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Zero-Upload Edge &amp; ENF</text>
+
+        <rect x="436" y="625" width="14" height="12" rx="2" fill="#991b1b"/>
+        <text x="457" y="635" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Auth / Security</text>
+
+        <rect x="576" y="625" width="14" height="12" rx="2" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+        <text x="597" y="635" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Async Queue / Upload</text>
+
+        <line x1="756" y1="631" x2="788" y2="631" stroke="#1e293b" stroke-width="2.2"/>
+        <text x="796" y="635" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Sync Call</text>
+
+        <line x1="874" y1="631" x2="906" y2="631" stroke="#b45309" stroke-width="2.2" stroke-dasharray="6,3"/>
+        <text x="914" y="635" fill="#0f172a" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" font-weight="600">Presigned / Async / Consensus</text>
+      </svg>
+    </section>
+
+    <section class="tables-wrap" aria-label="Capacity and resilience specifications">
+      <div>
+        <h2 class="section-title">Capacity Ledger (botec.py)</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Workload</th>
+                <th>Peak QPS</th>
+                <th>Daily</th>
+                <th>7-Yr BSA</th>
+                <th>Architectural Choice</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Citizen /verify</strong></td>
+                <td class="num">35</td>
+                <td class="num">0 B</td>
+                <td class="num">0 B</td>
+                <td>Browser WASM/Canvas; static CDN only</td>
+              </tr>
+              <tr>
+                <td><strong>Evidence Vault</strong></td>
+                <td class="num">3.5</td>
+                <td class="num">800 GB</td>
+                <td class="num">2.0 PB</td>
+                <td>Presigned WORM Object Lock + 90d Glacier</td>
+              </tr>
+              <tr>
+                <td><strong>50 Hz Sensors</strong></td>
+                <td class="num">100</td>
+                <td class="num">276 MB</td>
+                <td class="num">706 GB</td>
+                <td>1-Hz consensus ring is <strong>14.1 GB</strong> (RAM)</td>
+              </tr>
+              <tr>
+                <td><strong>GPU Workers</strong></td>
+                <td class="num">1.1</td>
+                <td class="num">30k clips</td>
+                <td class="num">—</td>
+                <td>2–4 L4/T4 GPUs; Kafka/SQS backpressure</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Failure-Mode Degradation</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Failure</th>
+                <th>Graceful Degradation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>GPU Pool Down</strong></td>
+                <td>Classical 100/200 Hz STFT + Pearson <em>r</em> on CPU (~410 ms–2 s); tagged <code>CLASSICAL_ONLY</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Sensor Offline</strong></td>
+                <td>50-sensor quorum across 5 grids + gap-safe 1-Hz NaN resampling.</td>
+              </tr>
+              <tr>
+                <td><strong>PDF Injection</strong></td>
+                <td>Evidence Firewall strips white-text, <code>3 Tr</code>, and bidi overrides pre-AI.</td>
+              </tr>
+              <tr>
+                <td><strong>Mumbai Outage</strong></td>
+                <td>Failover to <code>ap-south-2</code> Hyderabad (RPO &lt; 5m); <code>/verify</code> stays 100% online.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="doc-footer">
+      <span>SakshyaTrace · Companion: docs/design/sakshyatrace-scale-design.md</span>
+      <span>AI outputs strictly DECISION_SUPPORT_ONLY</span>
+    </footer>
+  </main>
+
+  <script>
+    async function captureCanvas() {
+      const el = document.getElementById('report-container');
+      const r = el.getBoundingClientRect();
+      const pad = 20;
+      return html2canvas(document.body, {
+        backgroundColor: '#e8edf3',
+        scale: 2,
+        useCORS: true,
+        ignoreElements: (node) => node.classList && node.classList.contains('toolbar'),
+        x: Math.max(0, r.left + window.scrollX - pad),
+        y: Math.max(0, r.top + window.scrollY - pad),
+        width: r.width + pad * 2,
+        height: r.height + pad * 2
+      });
+    }
+
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const canvas = await captureCanvas();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = 'Copied';
+      } catch (e) {
+        btn.textContent = 'Copy Failed';
+      }
+      setTimeout(() => { btn.textContent = orig; }, 1800);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = 'Exporting...';
+      try {
+        const canvas = await captureCanvas();
+        const link = document.createElement('a');
+        link.download = 'sakshyatrace-architecture.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = 'Saved PNG';
+      } catch (e) {
+        btn.textContent = 'Export Failed';
+      }
+      setTimeout(() => { btn.textContent = orig; }, 1800);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = 'Exporting...';
+      try {
+        const canvas = await captureCanvas();
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({
+          orientation,
+          unit: 'px',
+          format: [canvas.width, canvas.height],
+          hotfixes: ['px_scaling']
+        });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('sakshyatrace-architecture.pdf');
+        btn.textContent = 'Saved PDF';
+      } catch (e) {
+        btn.textContent = 'Export Failed';
+      }
+      setTimeout(() => { btn.textContent = orig; }, 1800);
+    }
+  </script>
+</body>
+</html>

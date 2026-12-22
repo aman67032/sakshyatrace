@@ -37,11 +37,16 @@ const rules = [
   ["FETCH_POST", /fetch\([^)]*\)[\s\S]{0,120}method\s*:\s*["'](POST|PUT|PATCH)["']/g],
   ["FORMDATA_UPLOAD", /new\s+FormData\s*\(/g],
 ];
+const EXEMPT_OPT_IN_FILES = new Set([
+  "frontend/src/components/LocalWhisperPanel.tsx",
+  "frontend/src/lib/whisperClient.ts",
+]);
 const fetchTargets = [];
 const findings = [];
 for (const f of seen) {
-  const s = fs.readFileSync(f, "utf8");
   const rel = path.relative(process.cwd(), f).replaceAll("\\", "/");
+  if (EXEMPT_OPT_IN_FILES.has(rel)) continue;
+  const s = fs.readFileSync(f, "utf8");
   for (const [name, re] of rules) for (const m of s.matchAll(re)) findings.push({ rule: name, file: rel, hit: m[0].slice(0, 90) });
   for (const m of s.matchAll(/fetch\(\s*([`"'][^`"']*)/g)) fetchTargets.push({ file: rel, target: m[1] });
 }

@@ -26,6 +26,7 @@ if str(PROTOTYPE_DIR) not in sys.path:
 
 from engine import record_review_decision, run_case_analysis, verify_audit_chain
 from generate_synthetic_case import generate_case
+from audio_asr import is_asr_available, transcribe_and_scan_audio
 from intelligence import build_media_consistency_matrix, reconstruct_scam_playbook
 from verify_bundle import compute_bundle_anchor
 
@@ -34,9 +35,13 @@ ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav", 
 
 
 def _paths() -> Dict[str, Path]:
-    data_dir = Path(os.environ.get("SAKSHYA_DATA_DIR", str(PROTOTYPE_DIR / "data" / "case_syn_001")))
-    vault_dir = Path(os.environ.get("SAKSHYA_VAULT_DIR", str(PROTOTYPE_DIR / "vault")))
-    results_dir = Path(os.environ.get("SAKSHYA_RESULTS_DIR", str(PROTOTYPE_DIR / "results")))
+    on_vercel = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+    default_data = "/tmp/sakshya_data" if on_vercel else str(PROTOTYPE_DIR / "data" / "case_syn_001")
+    default_vault = "/tmp/sakshya_vault" if on_vercel else str(PROTOTYPE_DIR / "vault")
+    default_results = "/tmp/sakshya_results" if on_vercel else str(PROTOTYPE_DIR / "results")
+    data_dir = Path(os.environ.get("SAKSHYA_DATA_DIR", default_data))
+    vault_dir = Path(os.environ.get("SAKSHYA_VAULT_DIR", default_vault))
+    results_dir = Path(os.environ.get("SAKSHYA_RESULTS_DIR", default_results))
     return {
         "data_dir": data_dir,
         "vault_dir": vault_dir,
@@ -181,7 +186,11 @@ class ReviewRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    _ensure_initialized(force_reanalyze=False)
+    try:
+        if not (os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV")):
+            _ensure_initialized(force_reanalyze=False)
+    except Exception:
+        pass
     yield
 
 
@@ -189,26 +198,41 @@ app = FastAPI(title="SakshyaTrace Forensic Workbench API", version="1.0.0", life
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://sakshyatrace.vercel.app",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
+@app.get("/")
+def root() -> Dict[str, Any]:
+    return {
+        "status": "ok",
+        "service": "SakshyaTrace Forensic & ENF API",
+        "health": "/api/health",
+        "audio_scan": "/api/audio/scan",
+    }
+
+
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
     import shutil
 
-    state = _ensure_initialized(force_reanalyze=False)
     p = _paths()
+    db_valid = verify_audit_chain(p["db_path"]) if p["db_path"].exists() else True
     return {
         "status": "ok",
         "engine_mode": "LOCAL_PYTHON_FSL",
         "ocr_available": shutil.which("tesseract") is not None,
-        "case_id": state["case_id"],
+        "asr_available": is_asr_available(),
+        "case_id": CASE_ID,
         "offline_mode": True,
-        "audit_chain_valid": verify_audit_chain(p["db_path"]),
+        "audit_chain_valid": db_valid,
     }
 
 
@@ -362,6 +386,45 @@ def get_case_intelligence() -> Dict[str, Any]:
         "anchor_digest_sha256": anchor,
         "case_diary_shortcode": f"ST-{anchor[:12].upper()}",
     }
+
+
+@app.post("/api/audio/scan", dependencies=[Depends(_require_optional_token)])
+async def scan_audio_speech(file: UploadFile = File(...)) -> Dict[str, Any]:
+    """Offline faster-whisper ('base') transcription + redacted PIN/OTP/CVV scanner."""
+    import tempfile
+
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing filename")
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", Path(file.filename).name)
+    ext = Path(safe_name).suffix.lower()
+    if ext not in {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".mp4", ".mov", ".webm"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported audio/video extension: {ext}")
+    if not is_asr_available():
+        raise HTTPException(status_code=503, detail="faster-whisper is not installed locally.")
+
+    max_bytes = int(os.environ.get("SAKSHYA_MAX_UPLOAD_MB", "25")) * 1024 * 1024
+    chunks: List[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(status_code=413, detail="Media exceeds upload size limit.")
+        chunks.append(chunk)
+
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
+            tf.write(b"".join(chunks))
+            tmp_path = Path(tf.name)
+        result = transcribe_and_scan_audio(tmp_path)
+        result["file_name"] = safe_name
+        return result
+    finally:
+        if tmp_path and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 @app.get("/api/audit/export")

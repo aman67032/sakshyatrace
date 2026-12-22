@@ -13,6 +13,7 @@
     "frontend/src/lib/semanticAi.ts",
     "frontend/src/data/hinglish_semantic_model.json",
     "frontend/src/lib/ocrScanner.ts",
+    "frontend/src/lib/whisperClient.ts",
     "frontend/src/components/BsaCertificateModal.tsx",
     "frontend/src/components/VideoForensicInspector.tsx",
     "frontend/src/lib/videoPrivacyScanner.ts",
