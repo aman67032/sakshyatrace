@@ -12,6 +12,7 @@ import {
   Plus,
 } from "lucide-react";
 import type { EvidenceFile, Finding } from "@/lib/types";
+import { LocalWhisperPanel } from "@/components/LocalWhisperPanel";
 
 interface Props {
   files: EvidenceFile[];
@@ -100,7 +101,9 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
   const remaining = filtered.length - shown.length;
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.08fr_0.92fr]">
+    <div className="space-y-5">
+      <LocalWhisperPanel />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.08fr_0.92fr]">
       {/* Left Column: Case Files */}
       <section className="flex flex-col rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-2">
@@ -311,6 +314,7 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
           </li>
         </ul>
       </section>
+      </div>
     </div>
   );
 }

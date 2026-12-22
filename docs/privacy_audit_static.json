@@ -18,8 +18,7 @@
     "frontend/src/components/VideoForensicInspector.tsx",
     "frontend/src/lib/videoPrivacyScanner.ts",
     "frontend/src/lib/opticalEnf.ts",
-    "frontend/src/lib/claimLedger.ts",
-    "frontend/src/components/BrandLogo.tsx"
+    "frontend/src/lib/claimLedger.ts"
   ],
   "findings": [],
   "fetch_targets": [

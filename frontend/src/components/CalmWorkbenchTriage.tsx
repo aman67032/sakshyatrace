@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { CasePayload, Finding, ReviewDecision } from "@/lib/types";
+import { getOtherSideForFinding } from "@/lib/claimLedger";
 
 interface Props {
   data: CasePayload;
@@ -271,32 +272,44 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
               </p>
             </div>
 
-            {/* Option A vs Option B comparison cards */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-lg border border-[#bfcfde] bg-[#eef3f7]/70 p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#081825]">
-                  Option A
-                </div>
-                <div className="mt-1.5 text-base font-semibold text-[#0b0b0b]">
-                  Confirm as suspicious
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">
-                  Keep this finding flagged as an issue to include in the final draft report.
-                </p>
-              </div>
+            {/* Option A vs Option B ("The Other Side" competing hypothesis) */}
+            {(() => {
+              const otherSide = getOtherSideForFinding(selected);
+              return (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="rounded-lg border border-[#bfcfde] bg-[#eef3f7]/70 p-5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#081825]">
+                      Option A · Confirm Lead
+                    </div>
+                    <div className="mt-1.5 text-base font-semibold text-[#0b0b0b]">
+                      Confirm as suspicious
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">
+                      Keep this finding flagged as an issue to include in the final BSA draft report.
+                    </p>
+                    <p className="mt-2 font-mono text-[10.5px] text-[#536575]">
+                      DECISION_SUPPORT_ONLY · human sign-off required
+                    </p>
+                  </div>
 
-              <div className="rounded-lg border border-[#bfcfde] bg-[#fff8e6]/70 p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#940400]">
-                  Option B
+                  <div className="rounded-lg border border-[#bfcfde] bg-[#fff8e6]/70 p-5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#940400]">
+                      Option B · The Other Side
+                    </div>
+                    <div className="mt-1.5 text-base font-semibold text-[#0b0b0b]">
+                      Reject / Benign Alternative
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">
+                      {otherSide.alternative_explanations[0] ?? otherSide.evidence_against_alert}
+                    </p>
+                    <p className="mt-2 text-[11px] leading-relaxed text-[#536575]">
+                      <strong className="text-[#0b0b0b]">Lawful verification:</strong>{" "}
+                      {otherSide.lawful_next_step}
+                    </p>
+                  </div>
                 </div>
-                <div className="mt-1.5 text-base font-semibold text-[#0b0b0b]">
-                  Reject / harmless
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">
-                  Mark this alert as benign (for example, expected re-compression or valid timestamp).
-                </p>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Primary Confirm / Reject + Next buttons (>=44px height) */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
