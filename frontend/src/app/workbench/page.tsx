@@ -648,6 +648,7 @@ export default function WorkbenchPage() {
                 <AiIntelligenceGraphView
                   files={data.evidence_files}
                   findings={data.findings}
+                  events={data.events}
                   onSelectFinding={() => setActiveTab("ISSUES")}
                 />
               )}
@@ -655,6 +656,8 @@ export default function WorkbenchPage() {
               {activeTab === "FILES" && (
                 <FilesVaultView
                   files={data.evidence_files}
+                  events={data.events}
+                  findings={data.findings}
                   busy={busy}
                   localPrivacyMode={localPrivacyMode}
                   onToggleLocalPrivacyMode={setLocalPrivacyMode}
