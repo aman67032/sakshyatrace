@@ -28,6 +28,8 @@ SEMANTIC_MODEL_PATH = ROOT_DIR / "frontend" / "src" / "data" / "hinglish_semanti
 _MODEL_CACHE: Dict[str, Any] = {}
 _SEMANTIC_CACHE: Optional[Dict[str, Any]] = None
 
+DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
 SPOKEN_DIGITS: Dict[str, str] = {
     "zero": "0",
     "oh": "0",
@@ -52,14 +54,51 @@ SPOKEN_DIGITS: Dict[str, str] = {
     "saat": "7",
     "aath": "8",
     "nau": "9",
+    # Devanagari spoken digits
+    "शून्य": "0",
+    "जीरो": "0",
+    "एक": "1",
+    "दो": "2",
+    "तीन": "3",
+    "चार": "4",
+    "पांच": "5",
+    "पाँच": "5",
+    "छह": "6",
+    "छः": "6",
+    "छे": "6",
+    "सात": "7",
+    "आठ": "8",
+    "नौ": "9",
 }
+
+# Normalize Devanagari & spaced/dotted acronyms into canonical tokens before matching
+_KEYWORD_NORMALIZERS: List[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bo\.?\s*t\.?\s*p\.?\b", re.IGNORECASE), "otp"),
+    (re.compile(r"\bc\.?\s*v\.?\s*[vc]\.?\b", re.IGNORECASE), "cvv"),
+    (re.compile(r"\bp\.?\s*i\.?\s*n\.?\b", re.IGNORECASE), "pin"),
+    (re.compile(r"ओ\.?\s*टी\.?\s*पी\.?"), "otp"),
+    (re.compile(r"सी\.?\s*वी\.?\s*वी\.?"), "cvv"),
+    (re.compile(r"पिन"), "pin"),
+    (re.compile(r"पासवर्ड|पासकोड"), "password"),
+]
+
+# Flexible gap (up to 32 chars of non-digit filler words like "aaya hai", "note karo", "batao")
+_GAP = r"[^0-9]{0,32}?"
 
 SENSITIVE_PATTERNS: List[tuple[str, str, re.Pattern[str]]] = [
     (
         "PIN_DISCLOSURE",
         "PIN",
         re.compile(
-            r"\b(?:upi\s*|atm\s*|dummy\s*|temporary\s*)?pin(?:\s+number|\s+code)?\s+(?:is|hai|:|-)?\s*([0-9][0-9\s,\-]{2,10}[0-9])\b",
+            rf"\b(?:upi\s*|atm\s*|dummy\s*|temporary\s*|debit\s*|card\s*)?pin(?:\s+number|\s+code)?{_GAP}([0-9][0-9\s,\-\.]{{2,12}}[0-9])\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "PIN_DISCLOSURE",
+        "PIN",
+        re.compile(
+            rf"\b([0-9][0-9\s,\-]{{2,10}}[0-9])\s+(?:is\s+my\s+|mera\s+|hai\s+mera\s+|is\s+the\s+)?(?:upi\s*|atm\s*)?pin\b",
             re.IGNORECASE,
         ),
     ),
@@ -67,7 +106,15 @@ SENSITIVE_PATTERNS: List[tuple[str, str, re.Pattern[str]]] = [
         "OTP_DISCLOSURE",
         "OTP",
         re.compile(
-            r"\b(?:otp|one\s+time\s+password|verification\s+code)(?:\s+number)?\s+(?:is|hai|:|-)?\s*([0-9][0-9\s,\-]{2,12}[0-9])\b",
+            rf"\b(?:otp|one\s+time\s+password|verification\s+code)(?:\s+number)?{_GAP}([0-9][0-9\s,\-\.]{{2,14}}[0-9])\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "OTP_DISCLOSURE",
+        "OTP",
+        re.compile(
+            rf"\b([0-9][0-9\s,\-]{{2,12}}[0-9])\s+(?:is\s+my\s+|mera\s+|hai\s+mera\s+|is\s+the\s+)?otp\b",
             re.IGNORECASE,
         ),
     ),
@@ -75,7 +122,7 @@ SENSITIVE_PATTERNS: List[tuple[str, str, re.Pattern[str]]] = [
         "CVV_DISCLOSURE",
         "CVV",
         re.compile(
-            r"\b(?:cvv|cvc|security\s+code)(?:\s+number)?\s+(?:is|hai|:|-)?\s*([0-9][0-9\s,\-]{1,6}[0-9])\b",
+            rf"\b(?:cvv|cvc|security\s+code)(?:\s+number)?{_GAP}([0-9][0-9\s,\-\.]{{1,7}}[0-9])\b",
             re.IGNORECASE,
         ),
     ),
@@ -87,6 +134,12 @@ SENSITIVE_PATTERNS: List[tuple[str, str, re.Pattern[str]]] = [
             re.IGNORECASE,
         ),
     ),
+]
+
+DEVANAGARI_SCAM_RULES: List[tuple[str, re.Pattern[str]]] = [
+    ("AUTHORITY_IMPERSONATION", re.compile(r"डिजिटल\s*अरेस्ट|सीबीआई|पुलिस|अरेस्ट\s*वारंट|आरबीआई|इनकम\s*टैक्स|कस्टम")),
+    ("URGENT_PAYMENT_PRESSURE", re.compile(r"अकाउंट\s*फ्रीज|खाता\s*बंद|तुरंत\s*पैसे|ट्रांसफर\s*करो|ट्रांसफर\s*करें|ब्लॉक\s*हो\s*जाएगा")),
+    ("CREDENTIAL_HARVESTING", re.compile(r"ओटीपी\s*बता|पिन\s*बता|सीवीवी\s*बता|स्क्रीन\s*शेयर|एनीडेस्क")),
 ]
 
 
@@ -101,8 +154,11 @@ def is_asr_available() -> bool:
 
 
 def normalize_spoken_digits(text: str) -> str:
-    """Convert spoken digit words (English / basic Hindi) into contiguous ASCII digits."""
-    tokens = re.findall(r"[A-Za-z0-9]+|[^\sA-Za-z0-9]+", text)
+    """Convert Devanagari numerals, spoken digit words (English/Hindi), and spaced acronyms."""
+    s = text.translate(DEVANAGARI_DIGITS)
+    for pat, repl in _KEYWORD_NORMALIZERS:
+        s = pat.sub(repl, s)
+    tokens = re.findall(r"[\w\u0900-\u097F]+|[^\s\w\u0900-\u097F]+", s)
     out: List[str] = []
     for tok in tokens:
         low = tok.lower()
@@ -112,7 +168,7 @@ def normalize_spoken_digits(text: str) -> str:
             out.append(tok)
     joined = " ".join(out)
     # Collapse separators like "4 , 8 , 2 , 9" or "4 8 2 9" into "4829"
-    joined = re.sub(r"(?<=\d)[\s,\-]+(?=\d)", "", joined)
+    joined = re.sub(r"(?<=\d)[\s,\-\.]+(?=\d)", "", joined)
     return joined
 
 
@@ -192,9 +248,18 @@ def _load_semantic_model() -> Optional[Dict[str, Any]]:
 
 
 def score_transcript_intent(text: str, min_prob: float = 0.48) -> Optional[Dict[str, Any]]:
-    """Run offline Hinglish cyber-intent v2 model on transcribed speech segment."""
+    """Run offline Hinglish cyber-intent v2 model (plus Devanagari scam cues) on speech."""
+    if not text.strip():
+        return None
+    for cls_name, pat in DEVANAGARI_SCAM_RULES:
+        if pat.search(text):
+            return {
+                "predicted_class": cls_name,
+                "probability": 0.85,
+                "model_id": "sakshyatrace-devanagari-scam-cue-v1",
+            }
     model = _load_semantic_model()
-    if not model or not text.strip():
+    if not model:
         return None
     tokens = re.findall(r"\b\w+\b", text.lower())
     if not tokens:
@@ -338,6 +403,7 @@ def transcribe_and_scan_audio(
         language=language,
         vad_filter=True,
         beam_size=5,
+        initial_prompt="UPI PIN, ATM PIN, OTP, CVV, bank verification, digital arrest, CBI, RBI, police, account freeze, transfer money.",
     )
 
     segments: List[Dict[str, Any]] = []

@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 
 async function probePythonCapabilities(): Promise<{
   python_backend_connected: boolean;
+  python_api_url: string | null;
   asr_available: boolean;
   ocr_available: boolean;
 }> {
@@ -12,6 +13,7 @@ async function probePythonCapabilities(): Promise<{
   if (!pyUrl) {
     return {
       python_backend_connected: false,
+      python_api_url: null,
       asr_available: false,
       ocr_available: false,
     };
@@ -27,6 +29,7 @@ async function probePythonCapabilities(): Promise<{
     if (!res.ok) {
       return {
         python_backend_connected: false,
+        python_api_url: null,
         asr_available: false,
         ocr_available: false,
       };
@@ -37,12 +40,14 @@ async function probePythonCapabilities(): Promise<{
     };
     return {
       python_backend_connected: true,
+      python_api_url: pyUrl,
       asr_available: data.asr_available === true,
       ocr_available: data.ocr_available === true,
     };
   } catch {
     return {
       python_backend_connected: false,
+      python_api_url: null,
       asr_available: false,
       ocr_available: false,
     };

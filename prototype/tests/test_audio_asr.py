@@ -59,3 +59,19 @@ def test_redact_sensitive_text_masks_spoken_and_numeric_secrets() -> None:
     masked_cvv = redact_sensitive_text("CVV is 321 on the back")
     assert "321" not in masked_cvv
     assert "••••" in masked_cvv
+
+
+def test_devanagari_and_flexible_hinglish_disclosures() -> None:
+    hi_pin = detect_sensitive_disclosures("मेरा पिन चार आठ दो नौ है", 2.0, 5.0)
+    assert len(hi_pin) == 1
+    assert hi_pin[0]["disclosure_type"] == "PIN_DISCLOSURE"
+    assert "4829" not in hi_pin[0]["redacted_excerpt"]
+
+    hi_otp = detect_sensitive_disclosures("ओ टी पी आया है 5 6 7 8 9 0", 6.0, 10.0)
+    assert len(hi_otp) == 1
+    assert hi_otp[0]["disclosure_type"] == "OTP_DISCLOSURE"
+    assert "567890" not in hi_otp[0]["redacted_excerpt"]
+
+    rev_pin = detect_sensitive_disclosures("4829 mera UPI PIN hai", 11.0, 14.0)
+    assert len(rev_pin) == 1
+    assert rev_pin[0]["disclosure_type"] == "PIN_DISCLOSURE"

@@ -48,6 +48,7 @@ export default function CitizenAudioScanPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [asrAvailable, setAsrAvailable] = useState<boolean | null>(null);
+  const [apiBase, setApiBase] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<AsrResponse | null>(null);
@@ -56,8 +57,11 @@ export default function CitizenAudioScanPage() {
     let active = true;
     fetch("/api/health", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((json: { asr_available?: boolean } | null) => {
-        if (active) setAsrAvailable(json?.asr_available === true);
+      .then((json: { asr_available?: boolean; python_api_url?: string | null } | null) => {
+        if (active) {
+          setAsrAvailable(json?.asr_available === true);
+          if (json?.python_api_url) setApiBase(json.python_api_url);
+        }
       })
       .catch(() => {
         if (active) setAsrAvailable(false);
@@ -74,7 +78,8 @@ export default function CitizenAudioScanPage() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const res = await fetch("/api/audio/scan", { method: "POST", body: form });
+      const endpoint = apiBase ? `${apiBase}/api/audio/scan` : "/api/audio/scan";
+      const res = await fetch(endpoint, { method: "POST", body: form });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { detail?: string };
         throw new Error(body.detail || `HTTP ${res.status}`);
