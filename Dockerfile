@@ -2,6 +2,9 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    SAKSHYA_DATA_DIR=/tmp/sakshya_data \
+    SAKSHYA_VAULT_DIR=/tmp/sakshya_vault \
+    SAKSHYA_RESULTS_DIR=/tmp/sakshya_results \
     SAKSHYA_WHISPER_DEVICE=cpu \
     SAKSHYA_WHISPER_COMPUTE=int8 \
     SAKSHYA_WHISPER_DIR=/app/prototype/models/faster_whisper
