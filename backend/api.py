@@ -317,15 +317,43 @@ def get_case_intelligence() -> Dict[str, Any]:
     state = _ensure_initialized(force_reanalyze=False)
     payload = _compose_case_payload(state)
     playbook = reconstruct_scam_playbook(payload["events"], payload["findings"])
-    media_matrices = [
-        build_media_consistency_matrix(
-            file_name=ef["original_name"],
-            source_type=ef["source_type"],
-            is_whatsapp_reencoded="WA" in ef["original_name"].upper(),
+    findings_by_file: Dict[str, List[Dict[str, Any]]] = {}
+    for fnd in payload["findings"]:
+        for ptr in fnd.get("evidence_pointers", []):
+            findings_by_file.setdefault(ptr["file_id"], []).append(fnd)
+
+    media_matrices = []
+    for ef in payload["evidence_files"]:
+        if ef["source_type"] not in ("IMAGE", "AUDIO_WAV", "VIDEO_MP4"):
+            continue
+        file_fnds = findings_by_file.get(ef["file_id"], [])
+        img_fnd = next((f for f in file_fnds if f["finding_id"].startswith("FND-IMG-")), None)
+        djpeg_fnd = next((f for f in file_fnds if f["finding_id"].startswith("FND-DJPEG-")), None)
+        img_meta = (img_fnd or {}).get("metadata") or {}
+        is_wa = (
+            bool(img_meta.get("wa_profile_compatible"))
+            if ef["source_type"] == "IMAGE" and img_fnd
+            else "WA" in ef["original_name"].upper()
         )
-        for ef in payload["evidence_files"]
-        if ef["source_type"] in ("IMAGE", "AUDIO_WAV", "VIDEO_MP4")
-    ]
+        meta_status = (
+            "SPOOFED_OR_EDITOR_BITSTREAM"
+            if img_fnd and img_fnd["category"] == "METADATA_TAMPER"
+            else None
+        )
+        ela_status = (
+            f"DJPEG_SPLICE_CANDIDATE_Q1_{djpeg_fnd['metadata'].get('estimated_pre_wa_q1')}"
+            if djpeg_fnd
+            else None
+        )
+        media_matrices.append(
+            build_media_consistency_matrix(
+                file_name=ef["original_name"],
+                source_type=ef["source_type"],
+                is_whatsapp_reencoded=is_wa,
+                metadata_status=meta_status,
+                ela_status=ela_status,
+            )
+        )
     anchor = compute_bundle_anchor(payload)
     return {
         "case_id": payload["case_id"],

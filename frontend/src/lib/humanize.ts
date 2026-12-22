@@ -38,18 +38,24 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
     }
     case "METADATA_TAMPER": {
       const isImage = f.finding_id.startsWith("FND-IMG-") || f.evidence_pointers.some((p) => p.locator.startsWith("image:"));
+      const spoofReasons = Array.isArray(m.spoof_reasons) ? (m.spoof_reasons as string[]) : [];
       const prod = m.producer ? String(m.producer) : isImage ? "an image editor" : "an external editor";
       const hrs = typeof m.mod_delta_hours === "number" ? Math.round(m.mod_delta_hours / 24) : null;
+      const isBitstreamSpoof = isImage && prod === "Non-WhatsApp JPEG Encoder" && spoofReasons.length > 0;
       return {
-        title: isImage
-          ? `Image metadata contains ${prod.split(" ")[0]} edit signature`
-          : `PDF receipt edited in ${prod.split(" ")[0]}${hrs !== null ? ` ~${hrs} days later` : ""}`,
-        subtitle: isImage
-          ? "Header XMP/EXIF bytes show an editing tool signature (Photoshop, GIMP, or Canva)."
-          : "File metadata and font layers indicate the document was modified after creation.",
+        title: isBitstreamSpoof
+          ? "WhatsApp filename alibi contradicted by JPEG bitstream"
+          : isImage
+            ? `Image header contains ${prod.split(" ")[0]} edit signature`
+            : `PDF receipt edited in ${prod.split(" ")[0]}${hrs !== null ? ` ~${hrs} days later` : ""}`,
+        subtitle: isBitstreamSpoof
+          ? `${spoofReasons.join(" · ")}. Genuine WhatsApp photo transcodes emit 4:2:0 JFIF compression.`
+          : isImage
+            ? "Header XMP/EXIF/IRB bytes show an editing tool signature (Photoshop, GIMP, Canva, or 8BIM)."
+            : "File metadata and font layers indicate the document was modified after creation.",
         priority: "critical",
-        badgeLabel: isImage ? "Edited image" : "Edited PDF",
-        nextStepHint: "Review the metadata red flags and inspect the original file to verify.",
+        badgeLabel: isBitstreamSpoof ? "Spoofed WA container" : isImage ? "Edited image" : "Edited PDF",
+        nextStepHint: "Inspect DQT/subsampling parameters and cross-check any payment UTR against the bank CSV.",
       };
     }
     case "ENF_SPLICE_DETECTED": {
@@ -142,17 +148,28 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
         };
       }
       const hasExif = Boolean(m.has_exif);
+      const preWaQ1 = typeof m.estimated_pre_wa_q1 === "number" ? m.estimated_pre_wa_q1 : null;
+      const q2 = typeof m.estimated_q2 === "number" ? m.estimated_q2 : null;
+      const chroma = typeof m.chroma_subsampling === "string" && m.chroma_subsampling !== "N/A" ? m.chroma_subsampling : null;
+      const dqtNote =
+        preWaQ1 && q2
+          ? ` 8×8 DCT combs recovered pre-WhatsApp compression Q1≈${preWaQ1} → Q2≈${q2} with 0 splice outliers.`
+          : q2 && chroma
+            ? ` JFIF bitstream (${chroma}, Q≈${q2}) matches standard messaging compression.`
+            : "";
       return {
         title: hasExif
           ? "Image has intact camera EXIF metadata"
-          : "Image EXIF stripped (WhatsApp / screenshot — cannot verify via metadata)",
+          : preWaQ1 && q2
+            ? `EXIF stripped, but pre-WhatsApp Q1≈${preWaQ1} → Q2≈${q2} DCT history recovered`
+            : "Image EXIF stripped (WhatsApp / screenshot — cannot verify via metadata)",
         subtitle: hasExif
           ? "Standard camera EXIF headers are present and no Photoshop/Canva/GIMP editor signature was found."
-          : "WhatsApp and screenshots strip EXIF/editor tags automatically. Missing EXIF does NOT prove tampering, and it also does NOT prove the image is genuine — editor traces may have been wiped.",
+          : `WhatsApp and screenshots strip EXIF/editor tags automatically. Missing EXIF neither proves tampering nor guarantees authenticity.${dqtNote}`,
         priority: "info",
-        badgeLabel: hasExif ? "EXIF intact" : "Metadata stripped",
+        badgeLabel: hasExif ? "EXIF intact" : preWaQ1 ? `DCT Q1≈${preWaQ1} recovered` : "Metadata stripped",
         nextStepHint:
-          "Cross-check OCR amounts/UTRs against the bank statement CSV and inspect the ELA heatmap in Quick Look.",
+          "Cross-check OCR amounts/UTRs against the bank statement CSV and inspect ELA + 8×8 DCT heatmaps in Quick Look.",
       };
     }
     case "ENF_LOW_SNR_INCONCLUSIVE": {
@@ -213,6 +230,23 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "PIXEL_FORENSIC_ANOMALY": {
+      const isDjpeg = m.anomaly_type === "DJPEG_LAUNDERING_MISMATCH" || Boolean(m.laundered_patch);
+      const q1 = typeof m.estimated_pre_wa_q1 === "number" ? m.estimated_pre_wa_q1 : null;
+      const q2 = typeof m.estimated_q2 === "number" ? m.estimated_q2 : null;
+      const patch = (m.laundered_patch ?? null) as
+        | { x_px?: number; y_px?: number; w_px?: number; h_px?: number; effect_size_d?: number }
+        | null;
+      if (isDjpeg) {
+        return {
+          title: `Pre-WhatsApp edit indicator recovered from 8×8 DCT combs${q1 && q2 ? ` (Q1≈${q1} → Q2≈${q2})` : ""}`,
+          subtitle: patch?.w_px
+            ? `Even with EXIF stripped, background blocks retain Double-JPEG quantization while region (${patch.x_px},${patch.y_px}, ${patch.w_px}×${patch.h_px}) is single-compressed (d=${patch.effect_size_d}). Statistical indicator — verify visually & against bank CSV.`
+            : "Localized 8×8 DCT Double-Quantization mismatch survived messaging re-compression. Statistical indicator — corroborate with bank records.",
+          priority: "attention",
+          badgeLabel: "DCT splice indicator",
+          nextStepHint: "Open Quick Look to inspect the 8×8 DCT Double-Quantization heatmap and corroborate with bank CSV.",
+        };
+      }
       const clones = typeof m.clone_count === "number" ? m.clone_count : 0;
       return {
         title:

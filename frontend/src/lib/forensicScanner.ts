@@ -6,6 +6,8 @@ import {
   scanTextForFirewallAlerts,
   type FirewallAlert,
 } from "@/lib/evidenceFirewall";
+import { inspectJpegBitstream } from "@/lib/jpegForensics";
+import { analyzeImagePixels } from "@/lib/pixelForensics";
 
 export interface RawArtifactInput {
   name: string;
@@ -1179,30 +1181,135 @@ export async function scanArtifactBatch(
       });
     } else if (ef.source_type === "IMAGE") {
       const headLatin = decodeLatin1(input.bytes, Math.min(input.bytes.length, 65536));
-      const hasExif = headLatin.includes("Exif");
-      const hasPhotoshop = /photoshop|gimp|canva/i.test(headLatin);
+      const jrep = inspectJpegBitstream(input.bytes, ef.original_name);
+      const hasExif = jrep.isJpeg ? jrep.hasExifApp1 : headLatin.includes("Exif");
+      const nonJpegEditorHit = !jrep.isJpeg && /photoshop|gimp|canva|illustrator|figma/i.test(headLatin);
+      const spoofReasons = jrep.isJpeg
+        ? jrep.spoofReasons
+        : nonJpegEditorHit
+          ? ["Embedded PNG/image editor text chunk signature"]
+          : [];
+      const hasEditorSig = jrep.editorSignatures.length > 0 || nonJpegEditorHit;
+      const isTamperOrSpoof = spoofReasons.length > 0;
+
+      let djpegQ1: number | null = null;
+      let djpegDetected = false;
+      let launderedPatch: {
+        x_px: number;
+        y_px: number;
+        w_px: number;
+        h_px: number;
+        patch_sq_log_odds: number;
+        bg_dq_median_log_odds: number;
+        effect_size_d: number;
+      } | null = null;
+
+      if (typeof document !== "undefined" && input.objectUrl && jrep.isJpeg) {
+        try {
+          const pix = await analyzeImagePixels(input.objectUrl, input.bytes);
+          if (pix) {
+            djpegDetected = pix.djpegDetected;
+            djpegQ1 = pix.estimatedPreWaQ1;
+            if (pix.djpegLaunderedPatch) {
+              launderedPatch = {
+                x_px: pix.djpegLaunderedPatch.xPx,
+                y_px: pix.djpegLaunderedPatch.yPx,
+                w_px: pix.djpegLaunderedPatch.wPx,
+                h_px: pix.djpegLaunderedPatch.hPx,
+                patch_sq_log_odds: pix.djpegLaunderedPatch.patchSqLogOdds,
+                bg_dq_median_log_odds: pix.djpegLaunderedPatch.bgDqMedianLogOdds,
+                effect_size_d: pix.djpegLaunderedPatch.effectSizeD,
+              };
+            }
+          }
+        } catch {
+          // Safe fallback if browser image decode is unavailable
+        }
+      }
+
+      const baseImgMeta = {
+        has_exif: hasExif,
+        width: jrep.width || undefined,
+        height: jrep.height || undefined,
+        sof_type: jrep.isJpeg ? jrep.sofType : "NON_JPEG",
+        chroma_subsampling: jrep.isJpeg ? jrep.chromaSubsampling : "N/A",
+        estimated_q2: jrep.estimatedQ2,
+        wa_profile_compatible: jrep.waProfileCompatible,
+        djpeg_detected: djpegDetected,
+        estimated_pre_wa_q1: djpegQ1,
+      };
+
+      const bitstreamTag =
+        jrep.isJpeg && jrep.estimatedQ2 !== null
+          ? `${jrep.sofType}, ${jrep.chromaSubsampling}, Q≈${jrep.estimatedQ2}`
+          : hasExif
+            ? "camera EXIF present"
+            : "EXIF stripped";
+      const q1Clause =
+        djpegDetected && djpegQ1 && jrep.estimatedQ2
+          ? ` 8×8 DCT combs recovered pre-recompression Q1≈${djpegQ1} → Q2≈${jrep.estimatedQ2}.`
+          : "";
+
       findings.push({
         finding_id: `FND-IMG-${ef.file_id}`,
-        category: hasPhotoshop ? "METADATA_TAMPER" : "BENIGN_REENCODE_WARNING",
-        is_alert: hasPhotoshop,
-        confidence: hasPhotoshop ? "HIGH" : "INCONCLUSIVE",
-        uncertainty_reason: hasPhotoshop
-          ? null
-          : "Messaging apps (WhatsApp/Telegram) strip camera EXIF automatically; missing EXIF is not proof of forgery.",
-        summary: hasPhotoshop
-          ? `Image ${ef.original_name} contains image-editor XMP/EXIF signature.`
-          : `Image ${ef.original_name} (${hasExif ? "camera EXIF present" : "EXIF stripped like WhatsApp forward"}) — verify transaction UTR against bank CSV.`,
+        category: isTamperOrSpoof ? "METADATA_TAMPER" : "BENIGN_REENCODE_WARNING",
+        is_alert: isTamperOrSpoof,
+        confidence: isTamperOrSpoof ? (hasEditorSig ? "HIGH" : "MEDIUM") : "INCONCLUSIVE",
+        uncertainty_reason: isTamperOrSpoof
+          ? hasEditorSig
+            ? null
+            : "JPEG bitstream parameters contradict standard WhatsApp media transcoding; verify whether the file was renamed or exported from an editor."
+          : "WhatsApp and screenshots strip EXIF/editor tags automatically; missing EXIF neither proves tampering nor guarantees authenticity.",
+        summary: isTamperOrSpoof
+          ? `JPEG bitstream anomaly in ${ef.original_name} (${bitstreamTag}): ${spoofReasons.join("; ")}.`
+          : `Image ${ef.original_name} (${bitstreamTag}) — ${hasExif ? "camera EXIF intact" : "stripped-EXIF JFIF profile"}.${q1Clause} Verify transaction UTR against bank CSV.`,
         evidence_pointers: [
           {
             file_id: ef.file_id,
             original_name: ef.original_name,
             sha256: ef.sha256_hash,
-            locator: "image:header_exif",
-            raw_excerpt: `EXIF=${hasExif}, EditorTag=${hasPhotoshop}, Size=${input.bytes.length}B`,
+            locator: jrep.isJpeg ? "image:jpeg_dqt_sof_markers" : "image:header_exif",
+            raw_excerpt: jrep.isJpeg
+              ? `EXIF=${hasExif}, SOF=${jrep.sofType}, Chroma=${jrep.chromaSubsampling}, Q2=${jrep.estimatedQ2 ?? "n/a"}, PreWA_Q1=${djpegQ1 ?? "NONE"}${spoofReasons.length ? `, Reasons=${spoofReasons.join(" | ")}` : ""}`
+              : `EXIF=${hasExif}, EditorTag=${hasEditorSig}, Size=${input.bytes.length}B`,
           },
         ],
-        metadata: { has_exif: hasExif },
+        metadata: isTamperOrSpoof
+          ? {
+              ...baseImgMeta,
+              producer: hasEditorSig
+                ? jrep.editorSignatures.join(", ") || "Image Editor"
+                : "Non-WhatsApp JPEG Encoder",
+              spoof_reasons: spoofReasons,
+            }
+          : baseImgMeta,
       });
+
+      if (launderedPatch) {
+        findings.push({
+          finding_id: `FND-DJPEG-${ef.file_id}`,
+          category: "PIXEL_FORENSIC_ANOMALY",
+          is_alert: true,
+          confidence: "UNCERTAIN",
+          uncertainty_reason:
+            "8x8 DCT Double-Quantization mismatch indicates a localized single-compressed patch inside a double-compressed background (consistent with editing prior to WhatsApp re-encoding), requiring visual & ledger corroboration.",
+          summary: `Pre-recompression edit indicator in ${ef.original_name}: background exhibits Double-JPEG quantization (Q1≈${djpegQ1} → Q2≈${jrep.estimatedQ2}) while patch (${launderedPatch.x_px},${launderedPatch.y_px}, ${launderedPatch.w_px}×${launderedPatch.h_px}) lacks primary Q1 comb artifacts (d=${launderedPatch.effect_size_d}).`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: `image:dct_dq_x${launderedPatch.x_px}_y${launderedPatch.y_px}_${launderedPatch.w_px}x${launderedPatch.h_px}`,
+              raw_excerpt: `PreWA_Q1≈${djpegQ1} -> Q2≈${jrep.estimatedQ2} | SingleQ_Patch=(${launderedPatch.x_px},${launderedPatch.y_px},${launderedPatch.w_px}x${launderedPatch.h_px}) | d=${launderedPatch.effect_size_d}`,
+            },
+          ],
+          metadata: {
+            ...baseImgMeta,
+            anomaly_type: "DJPEG_LAUNDERING_MISMATCH",
+            laundered_patch: launderedPatch,
+          },
+        });
+      }
 
       if (typeof window !== "undefined" && input.objectUrl) {
         try {

@@ -142,3 +142,107 @@ def test_audit_chain_verification_and_tamper_detection(case_run):
     conn.commit()
     conn.close()
     assert verify_audit_chain(db_path) is False
+
+
+def test_jfif_spoofed_wa_alibi_and_djpeg_laundering_detection(tmp_path: Path):
+    import io
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    in_dir = tmp_path / "jpeg_forensics_in"
+    in_dir.mkdir()
+
+    rng = np.random.default_rng(19)
+    w, h = 800, 600
+    yy, xx = np.mgrid[0:h, 0:w]
+    base = (
+        172.0
+        + 26.0 * np.sin(xx / 13.0) * np.cos(yy / 17.0)
+        + 15.0 * np.cos((xx + yy) / 7.0)
+        + 11.0 * np.sin((2 * xx - yy) / 5.3)
+        + rng.normal(0, 9.0, size=(h, w))
+    )
+    rgb = np.stack([np.clip(base + 5, 0, 255), np.clip(base, 0, 255), np.clip(base - 6, 0, 255)], axis=-1).astype(
+        np.uint8
+    )
+    orig = Image.fromarray(rgb, mode="RGB")
+
+    # 1. Primary Q1 = 58 JPEG compression
+    b_q1 = io.BytesIO()
+    orig.save(b_q1, format="JPEG", quality=58, subsampling="4:2:0")
+    after_q1 = Image.open(io.BytesIO(b_q1.getvalue())).convert("RGB")
+
+    # Control: Genuine unforged Q58 JPEG forwarded via WhatsApp (progressive JFIF, Q2=75, 4:2:0, 0 EXIF)
+    after_q1.save(
+        str(in_dir / "IMG-20261014-WA0010.jpg"),
+        format="JPEG",
+        quality=75,
+        progressive=True,
+        subsampling="4:2:0",
+    )
+
+    # Attack A: Pre-WhatsApp spliced patch laundered through WhatsApp (0 EXIF, progressive JFIF, Q2=75, 4:2:0)
+    forged_arr = np.array(after_q1)
+    py, px = np.mgrid[0:144, 0:240]
+    patch = (
+        168.0
+        + 25.0 * np.sin(px / 11.0) * np.cos(py / 15.0)
+        + 14.0 * np.cos((px - py) / 6.1)
+        + rng.normal(0, 9.5, size=(144, 240))
+    )
+    forged_arr[200:344, 260:500, :] = np.clip(patch[:, :, None], 0, 255).astype(np.uint8)
+    forged_pil = Image.fromarray(forged_arr)
+    ImageDraw.Draw(forged_pil).text((285, 260), "PAID INR 45,000.00", fill=(20, 20, 20))
+    forged_pil.save(
+        str(in_dir / "IMG-20261014-WA0011.jpg"),
+        format="JPEG",
+        quality=75,
+        progressive=True,
+        subsampling="4:2:0",
+    )
+
+    # Attack B: Editor export (Q=95, 4:4:4 chroma, EXIF stripped) renamed to spoof a WhatsApp forward
+    forged_pil.save(
+        str(in_dir / "IMG-20261014-WA0012.jpg"),
+        format="JPEG",
+        quality=95,
+        progressive=False,
+        subsampling="4:4:4",
+    )
+
+    out = run_case_analysis("CASE-JPEG-FORENSICS", in_dir, tmp_path / "vault", tmp_path / "jf.db")
+    findings = out["findings"]
+
+    # Control WA0010: recovers pre-WA Q1 (~57-59), emits 0 alerts
+    ctrl_alerts = [
+        f for f in findings if f["is_alert"] and any("WA0010" in p["original_name"] for p in f["evidence_pointers"])
+    ]
+    assert ctrl_alerts == []
+    ctrl_benign = next(
+        f for f in findings if any("WA0010" in p["original_name"] for p in f["evidence_pointers"])
+    )
+    assert ctrl_benign["category"] == "BENIGN_REENCODE_WARNING"
+    assert 55 <= ctrl_benign["metadata"]["estimated_pre_wa_q1"] <= 60
+
+    # Attack A (WA0011): EXIF is 0, yet DJPEG laundering splice is caught as PIXEL_FORENSIC_ANOMALY (UNCERTAIN)
+    djpeg_alert = next(
+        f
+        for f in findings
+        if f["category"] == "PIXEL_FORENSIC_ANOMALY"
+        and any("WA0011" in p["original_name"] for p in f["evidence_pointers"])
+    )
+    assert djpeg_alert["is_alert"] is True
+    assert djpeg_alert["confidence"] == "UNCERTAIN"
+    assert 55 <= djpeg_alert["metadata"]["estimated_pre_wa_q1"] <= 60
+    assert djpeg_alert["metadata"]["laundered_patch"]["effect_size_d"] >= 1.65
+
+    # Attack B (WA0012): Spoofed '-WA' filename caught by 4:4:4 subsampling & Q95 DQT mismatch
+    spoof_alert = next(
+        f
+        for f in findings
+        if f["category"] == "METADATA_TAMPER"
+        and any("WA0012" in p["original_name"] for p in f["evidence_pointers"])
+    )
+    assert spoof_alert["is_alert"] is True
+    assert spoof_alert["metadata"]["chroma_subsampling"] == "4:4:4"
+    assert spoof_alert["metadata"]["estimated_q2"] >= 91

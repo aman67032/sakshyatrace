@@ -17,6 +17,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
 from enf import detect_enf_splices, extract_enf_trace, match_enf_to_grid
+from jpeg_forensics import analyze_jpeg_forensics
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -756,36 +757,159 @@ def run_case_analysis(
                     )
                 )
 
-        # Stage 2F: Image EXIF + WhatsApp Re-compression False-Alarm Control
+        # Stage 2F: Image EXIF, JFIF/DQT/Subsampling Spoof Audit & Pre-WhatsApp DJPEG Laundering Forensics
         for ef in evidence_map.values():
             if ef.source_type != "IMAGE":
                 continue
-            with Image.open(ef.vault_copy_path) as img:
+            vault_img_path = Path(ef.vault_copy_path)
+            raw_img_bytes = vault_img_path.read_bytes()
+            with Image.open(vault_img_path) as img:
                 w, h = img.size
                 exif_len = len(img.getexif())
-            is_wa_sig = bool(re.search(r"-wa\d+", ef.original_name, re.IGNORECASE)) or (exif_len == 0 and max(w, h) <= 1600)
-            if exif_len == 0 and is_wa_sig:
+
+            jmeta = analyze_jpeg_forensics(raw_img_bytes, ef.original_name)
+            is_jpeg = bool(jmeta.get("is_jpeg"))
+            spoof_reasons: List[str] = list(jmeta.get("spoof_reasons") or [])
+            editor_sigs: List[str] = list(jmeta.get("editor_signatures") or [])
+            sof_type = str(jmeta.get("sof_type") or "NON_JPEG")
+            subsampling = str(jmeta.get("chroma_subsampling") or "N/A")
+            est_q2 = jmeta.get("estimated_q2")
+            est_q1 = jmeta.get("estimated_pre_wa_q1")
+            djpeg_detected = bool(jmeta.get("djpeg_detected"))
+            wa_compat = bool(jmeta.get("wa_profile_compatible"))
+            laundered_patch = jmeta.get("laundered_patch")
+
+            is_wa_sig = bool(re.search(r"-wa\d+", ef.original_name, re.IGNORECASE)) or (
+                exif_len == 0 and max(w, h) <= 1600
+            )
+
+            base_img_meta: Dict[str, Any] = {
+                "width": w,
+                "height": h,
+                "exif_count": exif_len,
+                "has_exif": exif_len > 0 or bool(jmeta.get("has_exif_app1")),
+                "sof_type": sof_type,
+                "chroma_subsampling": subsampling,
+                "estimated_q2": est_q2,
+                "wa_profile_compatible": wa_compat,
+                "djpeg_detected": djpeg_detected,
+                "estimated_pre_wa_q1": est_q1,
+            }
+
+            if spoof_reasons:
+                has_editor = len(editor_sigs) > 0
                 findings.append(
                     Finding(
                         finding_id=f"FND-IMG-{ef.file_id}",
-                        category="BENIGN_REENCODE_WARNING",
-                        is_alert=False,
-                        confidence="INCONCLUSIVE",
-                        uncertainty_reason="WhatsApp automatically strips EXIF metadata and re-compresses images; absence of EXIF is NOT proof of tampering.",
+                        category="METADATA_TAMPER",
+                        is_alert=True,
+                        confidence="HIGH" if has_editor else "MEDIUM",
+                        uncertainty_reason=(
+                            None
+                            if has_editor
+                            else "JPEG bitstream parameters contradict standard WhatsApp media transcoding; verify whether the file was renamed or exported from an editor."
+                        ),
                         summary=(
-                            f"{ef.original_name} ({w}x{h}, EXIF tags=0) matches benign messaging-app re-compression. "
-                            "Classified Inconclusive — verify transaction against Bank Statement CSV."
+                            f"JPEG bitstream anomaly in {ef.original_name} ({w}x{h}, {sof_type}, {subsampling}"
+                            f"{f', Q≈{est_q2}' if est_q2 else ''}): {'; '.join(spoof_reasons)}."
                         ),
                         evidence_pointers=[
                             EvidencePointer(
                                 file_id=ef.file_id,
                                 original_name=ef.original_name,
                                 sha256=ef.sha256_hash,
-                                locator="image:exif_header",
-                                raw_excerpt=f"Dimensions={w}x{h}, EXIF_count={exif_len}, FilenamePattern=WA_FORWARD",
+                                locator="image:jpeg_dqt_sof_markers",
+                                raw_excerpt=(
+                                    f"SOF={sof_type}, Chroma={subsampling}, Q2={est_q2}, "
+                                    f"EXIF={exif_len}, Reasons={' | '.join(spoof_reasons)}"
+                                ),
                             )
                         ],
-                        metadata={"width": w, "height": h, "exif_count": exif_len},
+                        metadata={
+                            **base_img_meta,
+                            "producer": ", ".join(editor_sigs) if has_editor else "Non-WhatsApp JPEG Encoder",
+                            "spoof_reasons": spoof_reasons,
+                        },
+                    )
+                )
+            elif exif_len == 0 and (is_wa_sig or wa_compat):
+                q1_clause = (
+                    f" Double-JPEG DCT comb recovered pre-recompression quality Q1≈{est_q1} -> Q2≈{est_q2}."
+                    if (djpeg_detected and est_q1 and est_q2)
+                    else ""
+                )
+                bitstream_tag = (
+                    f"{sof_type}, {subsampling}, Q≈{est_q2}" if is_jpeg and est_q2 else f"EXIF tags={exif_len}"
+                )
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-IMG-{ef.file_id}",
+                        category="BENIGN_REENCODE_WARNING",
+                        is_alert=False,
+                        confidence="INCONCLUSIVE",
+                        uncertainty_reason=(
+                            "WhatsApp strips EXIF/editor tags and re-encodes JPEGs into JFIF; missing EXIF neither proves "
+                            "tampering nor guarantees authenticity. Cross-check OCR amounts/UTRs against bank records."
+                        ),
+                        summary=(
+                            f"{ef.original_name} ({w}x{h}, {bitstream_tag}) matches stripped-EXIF messaging JFIF profile."
+                            f"{q1_clause} Verify transaction against Bank Statement CSV."
+                        ),
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator="image:exif_jfif_dqt_header",
+                                raw_excerpt=(
+                                    f"Dimensions={w}x{h}, EXIF_count={exif_len}, SOF={sof_type}, "
+                                    f"Chroma={subsampling}, Q2={est_q2}, PreWA_Q1={est_q1 or 'NONE'}"
+                                ),
+                            )
+                        ],
+                        metadata=base_img_meta,
+                    )
+                )
+
+            if isinstance(laundered_patch, dict):
+                px = laundered_patch["x_px"]
+                py = laundered_patch["y_px"]
+                pw = laundered_patch["w_px"]
+                ph = laundered_patch["h_px"]
+                eff_d = laundered_patch["effect_size_d"]
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-DJPEG-{ef.file_id}",
+                        category="PIXEL_FORENSIC_ANOMALY",
+                        is_alert=True,
+                        confidence="UNCERTAIN",
+                        uncertainty_reason=(
+                            "8x8 DCT Double-Quantization mismatch indicates a localized single-compressed patch inside a "
+                            "double-compressed background (consistent with editing prior to WhatsApp re-encoding), but is a "
+                            "statistical indicator requiring visual & ledger corroboration."
+                        ),
+                        summary=(
+                            f"Pre-recompression edit indicator in {ef.original_name}: background exhibits Double-JPEG "
+                            f"quantization (Q1≈{est_q1} -> Q2≈{est_q2}) while patch ({px},{py},{pw}x{ph}) lacks primary Q1 "
+                            f"comb artifacts (d={eff_d})."
+                        ),
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator=f"image:dct_dq_x{px}_y{py}_{pw}x{ph}",
+                                raw_excerpt=(
+                                    f"PreWA_Q1≈{est_q1} -> Q2≈{est_q2} | SingleQ_Patch=({px},{py},{pw}x{ph}) | "
+                                    f"PatchLogOdds={laundered_patch['patch_sq_log_odds']} vs BG={laundered_patch['bg_dq_median_log_odds']} (d={eff_d})"
+                                ),
+                            )
+                        ],
+                        metadata={
+                            **base_img_meta,
+                            "anomaly_type": "DJPEG_LAUNDERING_MISMATCH",
+                            "laundered_patch": laundered_patch,
+                        },
                     )
                 )
 

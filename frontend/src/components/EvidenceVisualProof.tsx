@@ -127,36 +127,51 @@ export function EvidenceVisualProof({
       : isImage
         ? "Image editor tag"
         : "Not recorded";
+    const spoofReasons = Array.isArray(finding.metadata?.spoof_reasons)
+      ? (finding.metadata.spoof_reasons as string[])
+      : [];
     const deltaHrs =
       typeof finding.metadata?.mod_delta_hours === "number"
         ? `+${finding.metadata.mod_delta_hours.toFixed(1)} hours later`
-        : "Not recorded";
+        : isImage && finding.metadata?.chroma_subsampling
+          ? `${String(finding.metadata.chroma_subsampling)}${finding.metadata.estimated_q2 ? ` · Q≈${String(finding.metadata.estimated_q2)}` : ""}`
+          : "Not recorded";
     const fonts = Array.isArray(finding.metadata?.fonts)
       ? (finding.metadata.fonts as string[]).join(", ")
       : isImage
-        ? "N/A (image)"
+        ? String(finding.metadata?.sof_type ?? "JPEG bitstream")
         : "Not recorded";
 
     return (
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="rounded-lg border border-slate-200 bg-white p-3">
-            <div className="text-[11px] font-medium text-slate-500">Editing software</div>
+            <div className="text-[11px] font-medium text-slate-500">
+              {isImage ? "Encoder / Signature" : "Editing software"}
+            </div>
             <div className="mt-1 text-xs font-semibold text-red-800">{producer}</div>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-3">
-            <div className="text-[11px] font-medium text-slate-500">Modified after creation</div>
+            <div className="text-[11px] font-medium text-slate-500">
+              {isImage ? "Chroma & DQT Quality" : "Modified after creation"}
+            </div>
             <div className="mt-1 font-mono text-xs font-semibold text-red-800 tabular-nums">
               {deltaHrs}
             </div>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-3">
             <div className="text-[11px] font-medium text-slate-500">
-              {isImage ? "Source format" : "Overlaid text fonts"}
+              {isImage ? "Frame Marker (SOF)" : "Overlaid text fonts"}
             </div>
             <div className="mt-1 font-mono text-xs font-semibold text-slate-900">{fonts}</div>
           </div>
         </div>
+        {spoofReasons.length > 0 && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-950">
+            <span className="font-semibold">Bitstream discrepancy: </span>
+            {spoofReasons.join(" · ")}
+          </div>
+        )}
 
         {rawUrl && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
@@ -235,9 +250,19 @@ export function EvidenceVisualProof({
     );
   }
 
-  if (finding.category === "BENIGN_REENCODE_WARNING") {
+  if (
+    finding.category === "BENIGN_REENCODE_WARNING" ||
+    finding.category === "PIXEL_FORENSIC_ANOMALY"
+  ) {
     const imgFile = files.find((f) => f.file_id === firstFileId);
     const isPdf = imgFile?.source_type === "PDF_DOC";
+    const isPixelAlert = finding.category === "PIXEL_FORENSIC_ANOMALY";
+    const sofMeta = typeof finding.metadata?.sof_type === "string" ? finding.metadata.sof_type : null;
+    const chromaMeta =
+      typeof finding.metadata?.chroma_subsampling === "string" ? finding.metadata.chroma_subsampling : null;
+    const q2Meta = typeof finding.metadata?.estimated_q2 === "number" ? finding.metadata.estimated_q2 : null;
+    const q1Meta =
+      typeof finding.metadata?.estimated_pre_wa_q1 === "number" ? finding.metadata.estimated_pre_wa_q1 : null;
     return (
       <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
         {rawUrl && (
@@ -307,26 +332,64 @@ export function EvidenceVisualProof({
         )}
 
         <div className="flex flex-col justify-center gap-2.5">
-          <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-950">
-            <p className="font-semibold">Why this is probably harmless:</p>
+          {!isPdf && (sofMeta || chromaMeta || q2Meta) && (
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              {sofMeta && (
+                <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-700">
+                  {sofMeta}
+                </span>
+              )}
+              {chromaMeta && chromaMeta !== "N/A" && (
+                <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-700">
+                  Chroma {chromaMeta}
+                </span>
+              )}
+              {q2Meta !== null && (
+                <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-700">
+                  DQT Q2≈{q2Meta}
+                </span>
+              )}
+              {q1Meta !== null && (
+                <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 font-semibold text-amber-900">
+                  Pre-WA Q1≈{q1Meta} recovered
+                </span>
+              )}
+            </div>
+          )}
+          <div
+            className={`rounded-lg border p-3 text-xs leading-relaxed ${
+              isPixelAlert
+                ? "border-amber-300 bg-amber-50 text-amber-950"
+                : "border-blue-200 bg-blue-50 text-blue-950"
+            }`}
+          >
+            <p className="font-semibold">
+              {isPixelAlert
+                ? "Pre-recompression 8×8 DCT Double-Quantization indicator:"
+                : isPdf
+                  ? "PDF metadata note:"
+                  : "Forensic boundary on stripped EXIF:"}
+            </p>
             <p className="mt-1">
-              {isPdf
-                ? "No Canva, Photoshop, or GIMP editor signature was found in this PDF's metadata."
-                : "Screenshots and messaging apps (WhatsApp/Telegram) automatically strip camera EXIF metadata. Missing EXIF tags do not prove forgery."}
+              {isPixelAlert
+                ? finding.summary
+                : isPdf
+                  ? "No Canva, Photoshop, or GIMP editor signature was found in this PDF's metadata."
+                  : "WhatsApp permanently strips EXIF/XMP tags and re-encodes into JFIF. Missing EXIF neither proves tampering nor guarantees authenticity — SakshyaTrace audits JFIF DQT/subsampling headers and 8×8 DCT Double-Quantization combs directly."}
             </p>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-white p-3 text-xs text-slate-800">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2} />
             <span>
               Cross-check any referenced UTR or amount directly against the official bank statement
-              before dismissing.
+              before confirming or dismissing.
             </span>
           </div>
           {!isPdf && rawUrl && (
             <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-slate-800">
-                  Pixel forensics (Edge-Normalized ELA + Copy-Move)
+                  Pixel &amp; 8×8 DCT forensics (ELA + DJPEG Q1 recovery + Copy-Move)
                 </span>
                 <button
                   type="button"
@@ -334,17 +397,37 @@ export function EvidenceVisualProof({
                   disabled={pixelBusy}
                   className="pressable rounded border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-[#1F497D] hover:bg-slate-100 disabled:opacity-50"
                 >
-                  {pixelBusy ? "Analyzing…" : showEla ? "Hide ELA heatmap" : "Show ELA heatmap"}
+                  {pixelBusy ? "Analyzing…" : showEla ? "Hide forensic maps" : "Run ELA & DCT maps"}
                 </button>
               </div>
               {showEla && pixelReport && (
-                <div className="flex flex-col gap-1.5">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={pixelReport.elaHeatmapDataUrl}
-                    alt="Edge-normalized ELA heatmap"
-                    className="max-h-56 w-auto rounded border border-slate-200 object-contain"
-                  />
+                <div className="flex flex-col gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        Edge-Normalized ELA (Q=0.90)
+                      </span>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={pixelReport.elaHeatmapDataUrl}
+                        alt="Edge-normalized ELA heatmap"
+                        className="max-h-52 w-auto rounded border border-slate-200 object-contain"
+                      />
+                    </div>
+                    {pixelReport.djpegHeatmapDataUrl && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                          8×8 DCT Double-Quantization Map (Q1≈{pixelReport.estimatedPreWaQ1})
+                        </span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={pixelReport.djpegHeatmapDataUrl}
+                          alt="8x8 DCT Double-Quantization splice localization map"
+                          className="max-h-52 w-auto rounded border border-amber-300 object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
                   <p className="text-[11px] text-slate-600">{pixelReport.summary}</p>
                 </div>
               )}

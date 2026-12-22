@@ -191,11 +191,11 @@ def build_media_consistency_matrix(
         {
             "check": "Pixel ELA / Copy-Move Check",
             "result": (
-                "INCONCLUSIVE_RECOMPRESSED"
-                if is_whatsapp_reencoded and source_type == "IMAGE"
-                else (ela_status or "NOT_APPLICABLE")
+                ela_status
+                if ela_status
+                else ("INCONCLUSIVE_RECOMPRESSED" if is_whatsapp_reencoded and source_type == "IMAGE" else "NOT_APPLICABLE")
             ),
-            "note": "Canvas ELA is a visual triage indicator only, never standalone forgery proof.",
+            "note": "Spatial ELA flattens under re-compression, whereas 8x8 DCT Double-Quantization can still expose pre-WhatsApp edits.",
         },
         {
             "check": "Audio 50/100/150 Hz ENF Continuity",
