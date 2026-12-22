@@ -237,9 +237,36 @@ def _load_reference_csv(ref_id: str) -> tuple[np.ndarray, List[str], str]:
     filtered = [r for r in rows if float(r.get("snr_db", 20.0)) >= 6.5]
     if len(filtered) < 15:
         filtered = rows
-    freqs = np.array([float(r["grid_freq_hz"]) for r in filtered], dtype=np.float64)
-    ts = [r.get("timestamp_ist") or r.get("timestamp_utc") or "" for r in filtered]
-    return freqs, ts, path.name
+
+    # For collapsed 1-Hz reference CSV, return directly
+    if ref_id == "india_collapsed":
+        freqs = np.array([float(r["grid_freq_hz"]) for r in filtered], dtype=np.float64)
+        ts = [r.get("timestamp_ist") or r.get("timestamp_utc") or "" for r in filtered]
+        return freqs, ts, path.name
+
+    # For live phone/laptop CSVs (irregular intervals / gaps), sort and resample onto a true 1-Hz grid
+    pts: List[tuple[float, float]] = []
+    for r in filtered:
+        ts_str = r.get("timestamp_ist") or r.get("timestamp_utc") or ""
+        try:
+            pts.append((datetime.fromisoformat(ts_str).timestamp(), float(r["grid_freq_hz"])))
+        except Exception:
+            continue
+    pts.sort(key=lambda x: x[0])
+    if len(pts) < 2:
+        freqs = np.array([p[1] for p in pts], dtype=np.float64)
+        ts = [datetime.fromtimestamp(p[0], tz=IST).isoformat() for p in pts]
+        return freqs, ts, path.name
+
+    t0, t1 = int(pts[0][0]), int(pts[-1][0])
+    grid_t = np.arange(t0, t1 + 1, dtype=np.float64)
+    grid_f = np.full(len(grid_t), np.nan, dtype=np.float64)
+    for i in range(len(pts) - 1):
+        if 0.0 < pts[i + 1][0] - pts[i][0] <= 25.0:
+            mask = (grid_t >= pts[i][0]) & (grid_t <= pts[i + 1][0])
+            grid_f[mask] = np.interp(grid_t[mask], [pts[i][0], pts[i + 1][0]], [pts[i][1], pts[i + 1][1]])
+    ts = [datetime.fromtimestamp(float(t), tz=IST).isoformat() for t in grid_t]
+    return grid_f, ts, path.name
 
 
 @app.post("/api/analyze")
@@ -280,30 +307,41 @@ async def analyze_media(
     clock_steps: List[Dict[str, Any]] = []
 
     if m >= 12 and len(ref_freqs) >= m and fused.has_reliable_enf:
-        sc = seg - np.mean(seg)
-        sn = float(np.linalg.norm(sc))
         rs = np.full(len(ref_freqs) - m + 1, -1.0)
         rmses = np.full(len(ref_freqs) - m + 1, 9999.0)
         for i in range(len(rs)):
             w = ref_freqs[i : i + m]
-            wc = w - np.mean(w)
+            valid = ~np.isnan(w)
+            if int(valid.sum()) < max(12, int(m * 0.6)):
+                continue
+            sv = seg[valid]
+            wv = w[valid]
+            sc = sv - np.mean(sv)
+            wc = wv - np.mean(wv)
+            sn = float(np.linalg.norm(sc))
             wn = float(np.linalg.norm(wc))
             if wn > 1e-12 and sn > 1e-12:
                 rs[i] = float(np.dot(sc, wc) / (sn * wn))
-            rmses[i] = float(np.sqrt(np.mean((seg - w) ** 2)) * 1000.0)
+            rmses[i] = float(np.sqrt(np.mean((sv - wv) ** 2)) * 1000.0)
 
-        # For short clips (< 90s), rank by lowest RMSE among high-r candidates; else highest Pearson r
-        if m < 90:
-            bi = int(np.argmin(rmses))
+        # Rank by lowest RMSE among high-r candidates when valid matches exist, preventing offset shape coincidences
+        valid_idx = np.where(rmses < 9000.0)[0]
+        if len(valid_idx) > 0:
+            high_r = valid_idx[rs[valid_idx] >= 0.55]
+            if len(high_r) > 0:
+                bi = int(high_r[int(np.argmin(rmses[high_r]))])
+            else:
+                bi = int(valid_idx[int(np.argmax(rs[valid_idx]))])
         else:
-            bi = int(np.argmax(rs))
+            bi = 0
 
         best_r = float(rs[bi])
         best_rmse = float(rmses[bi])
         rm = rs.copy()
         rm[max(0, bi - 30) : min(len(rm), bi + 31)] = -1.0
         second_r = float(np.max(rm)) if len(rm) else 0.0
-        z = float((best_r - np.mean(rs)) / (np.std(rs) + 1e-12))
+        valid_rs = rs[rs > -0.99]
+        z = float((best_r - np.mean(valid_rs)) / (np.std(valid_rs) + 1e-12)) if len(valid_rs) > 1 else 0.0
 
         try:
             start_ist = (datetime.fromisoformat(ref_ts[bi]) - timedelta(seconds=win_sec / 2.0)).strftime(
@@ -312,7 +350,10 @@ async def analyze_media(
         except Exception:
             start_ist = ref_ts[bi]
 
-        matched_ref_slice = [round(float(v), 5) for v in ref_freqs[bi : bi + m]]
+        matched_ref_slice = [
+            round(float(v), 5) if not np.isnan(v) else round(float(seg[idx]), 5)
+            for idx, v in enumerate(ref_freqs[bi : bi + m])
+        ]
         match_info = {
             "matched": bool(best_r >= 0.55 and best_rmse <= 45.0),
             "reference": ref_name,
@@ -330,30 +371,34 @@ async def analyze_media(
             base_off: Optional[int] = None
             for v in range(0, m - win + 1, 15):
                 s = seg[v : v + win]
-                scw = s - np.mean(s)
-                snw = float(np.linalg.norm(scw))
-                if snw < 1e-6:
-                    continue
-                rsw = np.array(
-                    [
-                        float(
-                            np.dot(scw, ref_freqs[i : i + win] - np.mean(ref_freqs[i : i + win]))
-                            / (snw * float(np.linalg.norm(ref_freqs[i : i + win] - np.mean(ref_freqs[i : i + win]))) + 1e-12)
-                        )
-                        for i in range(len(ref_freqs) - win + 1)
-                    ]
-                )
-                b_idx = int(np.argmax(rsw))
-                b_r = float(rsw[b_idx])
-                if b_r >= 0.85:
-                    off_val = b_idx - v
+                best_b_r = -1.0
+                best_b_idx = -1
+                best_b_rmse = 9999.0
+                for i in range(len(ref_freqs) - win + 1):
+                    w = ref_freqs[i : i + win]
+                    valid = ~np.isnan(w)
+                    if int(valid.sum()) < int(win * 0.7):
+                        continue
+                    sv = s[valid]
+                    wv = w[valid]
+                    scw = sv - np.mean(sv)
+                    wcw = wv - np.mean(wv)
+                    denom = float(np.linalg.norm(scw)) * float(np.linalg.norm(wcw)) + 1e-12
+                    r_val = float(np.dot(scw, wcw) / denom)
+                    rmse_val = float(np.sqrt(np.mean((sv - wv) ** 2)) * 1000.0)
+                    if r_val >= 0.80 and rmse_val < best_b_rmse:
+                        best_b_r = r_val
+                        best_b_idx = i
+                        best_b_rmse = rmse_val
+                if best_b_idx >= 0 and best_b_r >= 0.80 and best_b_rmse <= 30.0:
+                    off_val = best_b_idx - v
                     if base_off is None:
                         base_off = off_val
                     clock_steps.append(
                         {
                             "video_sec": v + win // 2,
                             "cumulative_deleted_sec": int(off_val - base_off),
-                            "r": round(b_r, 4),
+                            "r": round(best_b_r, 4),
                         }
                     )
 
