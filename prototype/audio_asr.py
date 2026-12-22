@@ -397,7 +397,7 @@ def _prepare_clean_speech_wav(media_path: Path) -> Optional[np.ndarray]:
                 str(media_path),
                 "-vn",
                 "-af",
-                "highpass=f=100,loudnorm=I=-16:TP=-1.5:LRA=11",
+                "highpass=f=100,afftdn=nf=-25,loudnorm=I=-16:TP=-1.5:LRA=11",
                 "-ac",
                 "1",
                 "-ar",
@@ -418,7 +418,7 @@ def transcribe_and_scan_audio(
     language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Transcribe local audio/video offline with faster-whisper and scan for sensitive disclosures."""
-    resolved_size = model_size or os.environ.get("SAKSHYA_WHISPER_MODEL", "base")
+    resolved_size = model_size or os.environ.get("SAKSHYA_WHISPER_MODEL", "small")
     if not is_asr_available():
         return {
             "available": False,
