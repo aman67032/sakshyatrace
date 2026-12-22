@@ -4,6 +4,7 @@ uvicorn==0.38.0
 python-multipart==0.0.20
 pydantic==2.14.4
 pymupdf==1.26.7
+reportlab>=4.2.0
 pillow==12.1.0
 numpy==2.2.5
 scipy==1.15.2
