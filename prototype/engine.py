@@ -99,6 +99,14 @@ class Finding(BaseModel):
         "ENF_LOW_SNR_INCONCLUSIVE",
         "CODED_SLANG_CLAIM",
         "VIDEO_GRID_PRIVACY_AUDIT",
+        "UNVERIFIED_UTR",
+        "INVOICE_MATH_MISMATCH",
+        "PIXEL_FORENSIC_ANOMALY",
+        "AI_SEMANTIC_LEAD",
+        "EVIDENCE_FIREWALL_ALERT",
+        "MONEY_TRAIL_HOLD",
+        "MISSING_EXPECTED_EVIDENCE",
+        "PLAYBOOK_STAGE_SIGNAL",
     ]
     is_alert: bool
     confidence: Literal["HIGH", "MEDIUM", "UNCERTAIN", "INCONCLUSIVE"]

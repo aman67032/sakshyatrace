@@ -237,6 +237,52 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
         nextStepHint: "Read the surrounding chat lines and confirm or dismiss as a false alarm.",
       };
     }
+    case "EVIDENCE_FIREWALL_ALERT": {
+      const attack = String(m.attack_type ?? "PERCEPTION_GAP").replace(/_/g, " ");
+      return {
+        title: `Evidence Firewall alert: ${attack}`,
+        subtitle:
+          "Artifact contains content that may mislead human reviewers or automated parsers (hidden/white text, Unicode homograph, or AI-steering instructions).",
+        priority: "critical",
+        badgeLabel: "Firewall alert",
+        nextStepHint: "Treat the raw text as untrusted data; compare visual render vs extracted stream before relying on this file.",
+      };
+    }
+    case "MONEY_TRAIL_HOLD": {
+      const acct = String(m.account_id ?? "account");
+      const lien = formatInr(m.suggested_lien_inr);
+      return {
+        title: `Suggested proportional lien on ${acct}: ${lien}`,
+        subtitle:
+          "Computed across FIFO, Pro-Rata, and Lowest Intermediate Balance conventions from supplied statements — indicator for officer review, not a guilt finding.",
+        priority: "attention",
+        badgeLabel: "Money trail hold",
+        nextStepHint: "Review the hop-by-hop ledger rows and issue a targeted lien request rather than a blanket freeze.",
+      };
+    }
+    case "MISSING_EXPECTED_EVIDENCE": {
+      const expected = String(m.expected_artifact ?? "corroborating record");
+      return {
+        title: `Missing expected evidence: ${expected}`,
+        subtitle:
+          "A claim in the case file predicts a matching record that is absent from the supplied coverage window. Absence alone is not proof.",
+        priority: "attention",
+        badgeLabel: "Missing record",
+        nextStepHint: String(m.lawful_request ?? "Request the missing bank statement / CDR / KYC under BNSS s. 94."),
+      };
+    }
+    case "PLAYBOOK_STAGE_SIGNAL": {
+      const stage = String(m.stage_label ?? "Scam stage");
+      const playbook = String(m.playbook_name ?? "Fraud playbook");
+      return {
+        title: `${playbook}: ${stage}`,
+        subtitle:
+          "Multi-source event sequence aligns with a known Indian cyber-fraud modus operandi stage — verify linked sources.",
+        priority: "info",
+        badgeLabel: "Playbook stage",
+        nextStepHint: "Check adjacent stages and missing corroboration in the Playbook view.",
+      };
+    }
   }
 }
 

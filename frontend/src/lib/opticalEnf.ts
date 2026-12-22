@@ -174,3 +174,122 @@ export function analyzeOpticalEnfFrames(frames: OpticalEnfFrameSample[]): Optica
     note,
   };
 }
+
+export interface AudioOpticalCrossCheck {
+  verdict:
+    | "GRID_FAMILY_MISMATCH"
+    | "TRACE_DIVERGENCE"
+    | "CONSISTENT"
+    | "GRID_FAMILY_CONSISTENT"
+    | "INCONCLUSIVE";
+  correlation_r: number | null;
+  audio_grid_hz: 50 | 60 | null;
+  optical_grid_hz: 50 | 60 | null;
+  explanation: string;
+}
+
+/**
+ * Cross-check audio ENF against optical rolling-shutter flicker to flag dubbed-audio leads.
+ */
+export function crossCheckAudioOpticalEnf(params: {
+  audioGridHz: 50 | 60 | null;
+  audioSnrDb: number | null;
+  optical: OpticalEnfResult;
+  audioTraceHz?: number[];
+  opticalTraceHz?: number[];
+  minAudioSnrDb?: number;
+}): AudioOpticalCrossCheck {
+  const minSnr = params.minAudioSnrDb ?? 6.5;
+  const optGrid = params.optical.detectedGridHz;
+  const optConf = params.optical.confidence;
+
+  if (
+    !params.audioGridHz ||
+    params.audioSnrDb === null ||
+    params.audioSnrDb < minSnr ||
+    !optGrid ||
+    optConf === "LOW"
+  ) {
+    return {
+      verdict: "INCONCLUSIVE",
+      correlation_r: null,
+      audio_grid_hz: params.audioGridHz,
+      optical_grid_hz: optGrid,
+      explanation:
+        "Insufficient audio or optical ENF signal for cross-check (common outdoors, with DC-smoothed LEDs, or under heavy compression). Not proof of dubbing or authenticity.",
+    };
+  }
+
+  if (params.audioGridHz !== optGrid) {
+    return {
+      verdict: "GRID_FAMILY_MISMATCH",
+      correlation_r: null,
+      audio_grid_hz: params.audioGridHz,
+      optical_grid_hz: optGrid,
+      explanation: `Audio hum indicates a ${params.audioGridHz} Hz grid while optical light flicker indicates a ${optGrid} Hz grid — strong candidate indicator of dubbed audio or cross-region recapture.`,
+    };
+  }
+
+  const aTrace = params.audioTraceHz;
+  const vTrace = params.opticalTraceHz;
+  if (aTrace && vTrace) {
+    const n = Math.min(aTrace.length, vTrace.length);
+    if (n >= 15) {
+      let meanA = 0;
+      let meanV = 0;
+      for (let i = 0; i < n; i++) {
+        meanA += aTrace[i];
+        meanV += vTrace[i];
+      }
+      meanA /= n;
+      meanV /= n;
+      let dot = 0;
+      let normA = 0;
+      let normV = 0;
+      for (let i = 0; i < n; i++) {
+        const da = aTrace[i] - meanA;
+        const dv = vTrace[i] - meanV;
+        dot += da * dv;
+        normA += da * da;
+        normV += dv * dv;
+      }
+      const denom = Math.sqrt(normA * normV);
+      if (denom > 1e-12) {
+        const r = Number((dot / denom).toFixed(4));
+        if (r < 0.25) {
+          return {
+            verdict: "TRACE_DIVERGENCE",
+            correlation_r: r,
+            audio_grid_hz: params.audioGridHz,
+            optical_grid_hz: optGrid,
+            explanation: `Both channels match the ${params.audioGridHz} Hz grid family, but their frequency curves diverge (r = ${r.toFixed(2)}) — candidate dubbed audio recorded at a different time.`,
+          };
+        }
+        if (r >= 0.6) {
+          return {
+            verdict: "CONSISTENT",
+            correlation_r: r,
+            audio_grid_hz: params.audioGridHz,
+            optical_grid_hz: optGrid,
+            explanation: `Audio and optical ENF traces correlate strongly (r = ${r.toFixed(2)}) on the ${params.audioGridHz} Hz grid — no dubbing discrepancy observed.`,
+          };
+        }
+        return {
+          verdict: "INCONCLUSIVE",
+          correlation_r: r,
+          audio_grid_hz: params.audioGridHz,
+          optical_grid_hz: optGrid,
+          explanation: `Moderate/weak correlation (r = ${r.toFixed(2)}) between audio and optical ENF — treat as inconclusive and corroborate with container/lip-sync checks.`,
+        };
+      }
+    }
+  }
+
+  return {
+    verdict: "GRID_FAMILY_CONSISTENT",
+    correlation_r: null,
+    audio_grid_hz: params.audioGridHz,
+    optical_grid_hz: optGrid,
+    explanation: `Audio and optical channels both indicate the ${params.audioGridHz} Hz grid zone; per-second optical trace alignment was not supplied.`,
+  };
+}

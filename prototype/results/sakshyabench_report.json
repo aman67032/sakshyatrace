@@ -1,0 +1,14 @@
+{
+  "suite": "SakshyaBench-IN v1.0 (synthetic, zero-PII)",
+  "generated_at_utc": "2026-12-22T07:22:14.380426+00:00",
+  "metrics": {
+    "money_tracer_exact_match_pct": 100.0,
+    "firewall_attack_recall_pct": 100.0,
+    "firewall_clean_pdf_fpr_pct": 0.0,
+    "claim_ledger_unsupported_rate_pct": 0.0,
+    "claim_ledger_hallucinations_blocked": 1,
+    "offline_bundle_valid_pass": true,
+    "offline_bundle_tamper_caught": true
+  },
+  "all_gates_passed": true
+}

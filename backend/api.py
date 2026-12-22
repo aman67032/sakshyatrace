@@ -26,6 +26,8 @@ if str(PROTOTYPE_DIR) not in sys.path:
 
 from engine import record_review_decision, run_case_analysis, verify_audit_chain
 from generate_synthetic_case import generate_case
+from intelligence import build_media_consistency_matrix, reconstruct_scam_playbook
+from verify_bundle import compute_bundle_anchor
 
 CASE_ID = "CASE-SYN-001"
 ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav", ".mp4", ".mov", ".webm"}
@@ -310,15 +312,42 @@ def get_raw_vault_file(file_id: str) -> FileResponse:
     )
 
 
+@app.get("/api/case/intelligence", dependencies=[Depends(_require_optional_token)])
+def get_case_intelligence() -> Dict[str, Any]:
+    state = _ensure_initialized(force_reanalyze=False)
+    payload = _compose_case_payload(state)
+    playbook = reconstruct_scam_playbook(payload["events"], payload["findings"])
+    media_matrices = [
+        build_media_consistency_matrix(
+            file_name=ef["original_name"],
+            source_type=ef["source_type"],
+            is_whatsapp_reencoded="WA" in ef["original_name"].upper(),
+        )
+        for ef in payload["evidence_files"]
+        if ef["source_type"] in ("IMAGE", "AUDIO_WAV", "VIDEO_MP4")
+    ]
+    anchor = compute_bundle_anchor(payload)
+    return {
+        "case_id": payload["case_id"],
+        "playbook": playbook,
+        "media_matrices": media_matrices,
+        "anchor_digest_sha256": anchor,
+        "case_diary_shortcode": f"ST-{anchor[:12].upper()}",
+    }
+
+
 @app.get("/api/audit/export")
 def export_audit() -> JSONResponse:
     state = _ensure_initialized(force_reanalyze=False)
     payload = _compose_case_payload(state)
+    anchor = compute_bundle_anchor(payload)
     dossier = {
         "report_type": "SakshyaTrace BSA-2023 Sec. 63 Verification Dossier",
         "exported_at_utc": datetime.now(timezone.utc).isoformat(),
         "case_id": payload["case_id"],
         "audit_chain_valid": payload["audit_chain_valid"],
+        "anchor_digest_sha256": anchor,
+        "case_diary_shortcode": f"ST-{anchor[:12].upper()}",
         "metrics": payload["metrics"],
         "vault_files": [
             {

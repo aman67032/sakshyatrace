@@ -15,6 +15,8 @@ function classifyLayer(f: Finding): "AI" | "LEDGER" | "SIGNAL" {
   if (
     f.category === "AI_SEMANTIC_LEAD" ||
     f.category === "INVOICE_MATH_MISMATCH" ||
+    f.category === "PLAYBOOK_STAGE_SIGNAL" ||
+    f.category === "EVIDENCE_FIREWALL_ALERT" ||
     f.evidence_pointers.some((p) => p.locator.startsWith("image:ocr_"))
   ) {
     return "AI";
@@ -22,6 +24,8 @@ function classifyLayer(f: Finding): "AI" | "LEDGER" | "SIGNAL" {
   if (
     f.category === "CONTRADICTION" ||
     f.category === "UNVERIFIED_UTR" ||
+    f.category === "MONEY_TRAIL_HOLD" ||
+    f.category === "MISSING_EXPECTED_EVIDENCE" ||
     f.category === "CODED_SLANG_CLAIM" ||
     f.category === "TIMELINE_GAP" ||
     f.category === "AMBIGUOUS_TZ"

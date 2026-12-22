@@ -427,3 +427,184 @@ def detect_phase_breaks(
         else:
             i += 1
     return out
+
+
+def extract_fused_enf_trace(
+    wav_path: Path,
+    win_sec: float = 8.0,
+    hop_sec: float = 1.0,
+    snr_threshold_db: float = 6.5,
+    min_harmonic_snr_db: float = 3.0,
+    nfft: int = 65536,
+    harmonics: Optional[Tuple[int, ...]] = None,
+) -> ENFTraceResult:
+    """Extract a 50 Hz ENF trace via per-second SNR-weighted multi-harmonic fusion (50/100/150 Hz).
+
+    Unlike single-harmonic selection, this weights each available harmonic at every time step
+    by its instantaneous linear SNR excess, surviving localized speech or codec interference
+    that corrupts one harmonic while leaving another intact.
+    """
+    fs, samples = _read_wav_mono_float(Path(wav_path))
+
+    if fs > 1200:
+        g = math.gcd(800, fs)
+        samples = resample_poly(samples, 800 // g, fs // g)
+        fs = 800
+
+    if len(samples) < int(round(win_sec * fs)):
+        raise ValueError("Audio shorter than analysis window")
+
+    if harmonics is None:
+        harmonics = (1,) if fs <= 450 else (1, 2, 3)
+
+    per_h: List[Tuple[int, List[float], List[float], List[float]]] = []
+    for k in harmonics:
+        if k * 53.0 >= fs / 2.0:
+            continue
+        t_sec, f_hz, snrs = _extract_single_harmonic(samples, fs, k, win_sec, hop_sec, nfft)
+        if t_sec:
+            per_h.append((k, t_sec, f_hz, snrs))
+
+    if not per_h:
+        raise ValueError("No valid ENF harmonics below Nyquist frequency")
+
+    n_steps = min(len(item[1]) for item in per_h)
+    times_sec = per_h[0][1][:n_steps]
+    fused_freqs: List[float] = []
+    fused_snrs: List[float] = []
+    win_counts: Dict[int, int] = {item[0]: 0 for item in per_h}
+
+    for i in range(n_steps):
+        weighted_sum = 0.0
+        weight_total = 0.0
+        best_step_snr = -1e9
+        best_step_f = per_h[0][2][i]
+        best_step_k = per_h[0][0]
+
+        for k, _t, f_hz, snrs in per_h:
+            s_db = snrs[i]
+            if s_db > best_step_snr:
+                best_step_snr = s_db
+                best_step_f = f_hz[i]
+                best_step_k = k
+            if s_db >= min_harmonic_snr_db:
+                # Linear SNR excess weight (capped to prevent single-bin outlier domination)
+                lin_w = min(1000.0, max(0.0, (10.0 ** (s_db / 10.0)) - 1.0))
+                weighted_sum += lin_w * f_hz[i]
+                weight_total += lin_w
+
+        win_counts[best_step_k] += 1
+        if weight_total > 1e-9:
+            fused_freqs.append(round(weighted_sum / weight_total, 5))
+        else:
+            fused_freqs.append(round(best_step_f, 5))
+        fused_snrs.append(round(best_step_snr, 2))
+
+    snr_db_median = round(float(np.median(fused_snrs)), 2) if fused_snrs else -99.0
+    dominant_k = max(win_counts.items(), key=lambda kv: kv[1])[0]
+    return ENFTraceResult(
+        times_sec=times_sec,
+        freqs_hz=fused_freqs,
+        snr_per_sec=fused_snrs,
+        snr_db_median=snr_db_median,
+        harmonic_used_hz=dominant_k * 50,
+        has_reliable_enf=(snr_db_median >= snr_threshold_db),
+    )
+
+
+def cross_check_audio_video_enf(
+    *,
+    audio_grid_hz: Optional[int],
+    audio_snr_db: Optional[float],
+    optical_grid_hz: Optional[int],
+    optical_confidence: str,
+    audio_trace_hz: Optional[List[float]] = None,
+    optical_trace_hz: Optional[List[float]] = None,
+    min_audio_snr_db: float = 6.5,
+) -> Dict[str, object]:
+    """Cross-check audio ENF against optical video flicker ENF to surface dubbed-audio leads."""
+    opt_conf = optical_confidence.strip().upper()
+    if (
+        audio_grid_hz not in (50, 60)
+        or audio_snr_db is None
+        or audio_snr_db < min_audio_snr_db
+        or optical_grid_hz not in (50, 60)
+        or opt_conf not in ("HIGH", "MEDIUM")
+    ):
+        return {
+            "verdict": "INCONCLUSIVE",
+            "correlation_r": None,
+            "audio_grid_hz": audio_grid_hz,
+            "optical_grid_hz": optical_grid_hz,
+            "explanation": (
+                "Insufficient audio or optical ENF signal for cross-check (common outdoors, "
+                "with DC-smoothed LEDs, or under heavy compression). Not proof of dubbing or authenticity."
+            ),
+        }
+
+    if audio_grid_hz != optical_grid_hz:
+        return {
+            "verdict": "GRID_FAMILY_MISMATCH",
+            "correlation_r": None,
+            "audio_grid_hz": audio_grid_hz,
+            "optical_grid_hz": optical_grid_hz,
+            "explanation": (
+                f"Audio hum indicates a {audio_grid_hz} Hz power grid while optical light flicker indicates "
+                f"a {optical_grid_hz} Hz grid — strong candidate indicator of dubbed audio or cross-region recapture."
+            ),
+        }
+
+    if audio_trace_hz and optical_trace_hz:
+        n = min(len(audio_trace_hz), len(optical_trace_hz))
+        if n >= 15:
+            a = np.asarray(audio_trace_hz[:n], dtype=np.float64)
+            v = np.asarray(optical_trace_hz[:n], dtype=np.float64)
+            ac = a - np.mean(a)
+            vc = v - np.mean(v)
+            denom = float(np.linalg.norm(ac) * np.linalg.norm(vc))
+            if denom > 1e-12:
+                r = round(float(np.dot(ac, vc) / denom), 4)
+                if r < 0.25:
+                    return {
+                        "verdict": "TRACE_DIVERGENCE",
+                        "correlation_r": r,
+                        "audio_grid_hz": audio_grid_hz,
+                        "optical_grid_hz": optical_grid_hz,
+                        "explanation": (
+                            f"Both channels match the {audio_grid_hz} Hz grid family, but their frequency "
+                            f"fluctuations diverge (r = {r:.2f}) — candidate dubbed audio recorded at a different time."
+                        ),
+                    }
+                if r >= 0.60:
+                    return {
+                        "verdict": "CONSISTENT",
+                        "correlation_r": r,
+                        "audio_grid_hz": audio_grid_hz,
+                        "optical_grid_hz": optical_grid_hz,
+                        "explanation": (
+                            f"Audio and optical ENF traces correlate strongly (r = {r:.2f}) on the "
+                            f"{audio_grid_hz} Hz grid — no dubbing discrepancy observed."
+                        ),
+                    }
+                return {
+                    "verdict": "INCONCLUSIVE",
+                    "correlation_r": r,
+                    "audio_grid_hz": audio_grid_hz,
+                    "optical_grid_hz": optical_grid_hz,
+                    "explanation": (
+                        f"Moderate/weak correlation (r = {r:.2f}) between audio and optical ENF traces — "
+                        "treat as inconclusive and corroborate with container/lip-sync checks."
+                    ),
+                }
+
+    return {
+        "verdict": "GRID_FAMILY_CONSISTENT",
+        "correlation_r": None,
+        "audio_grid_hz": audio_grid_hz,
+        "optical_grid_hz": optical_grid_hz,
+        "explanation": (
+            f"Audio and optical channels both indicate the {audio_grid_hz} Hz grid zone; "
+            "per-second optical trace alignment was not supplied."
+        ),
+    }
+

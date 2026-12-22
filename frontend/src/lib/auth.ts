@@ -10,9 +10,19 @@ export interface WorkspaceAuth {
   exp: number;
 }
 
+export function getSessionSecretSource(): "EXPLICIT_ENV" | "DERIVED_FROM_DATABASE_URL" | "MISSING" {
+  if (process.env.SAKSHYA_SESSION_SECRET?.trim()) return "EXPLICIT_ENV";
+  if (process.env.SAKSHYA_REQUIRE_EXPLICIT_SECRET?.trim() === "true") return "MISSING";
+  if (process.env.DATABASE_URL?.trim()) return "DERIVED_FROM_DATABASE_URL";
+  return "MISSING";
+}
+
 function getSigningSecret(): string | null {
   const explicit = process.env.SAKSHYA_SESSION_SECRET?.trim();
   if (explicit) return explicit;
+  // Fail closed when explicitly enforced; otherwise keep backwards compatibility for
+  // existing sandbox deployments that only configured DATABASE_URL.
+  if (process.env.SAKSHYA_REQUIRE_EXPLICIT_SECRET?.trim() === "true") return null;
   const dbUrl = process.env.DATABASE_URL?.trim();
   if (dbUrl) {
     return createHash("sha256").update(`sakshya-session-key:${dbUrl}`).digest("hex");

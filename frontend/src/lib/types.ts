@@ -54,7 +54,11 @@ export interface Finding {
     | "UNVERIFIED_UTR"
     | "INVOICE_MATH_MISMATCH"
     | "PIXEL_FORENSIC_ANOMALY"
-    | "AI_SEMANTIC_LEAD";
+    | "AI_SEMANTIC_LEAD"
+    | "EVIDENCE_FIREWALL_ALERT"
+    | "MONEY_TRAIL_HOLD"
+    | "MISSING_EXPECTED_EVIDENCE"
+    | "PLAYBOOK_STAGE_SIGNAL";
   is_alert: boolean;
   confidence: "HIGH" | "MEDIUM" | "UNCERTAIN" | "INCONCLUSIVE";
   uncertainty_reason?: string | null;

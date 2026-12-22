@@ -5,10 +5,13 @@
     "frontend/src/lib/humanize.ts",
     "frontend/src/lib/types.ts",
     "frontend/src/components/VideoForensicInspector.tsx",
+    "frontend/src/lib/videoPrivacyScanner.ts",
+    "frontend/src/lib/ocrScanner.ts",
+    "frontend/src/lib/opticalEnf.ts",
     "frontend/src/lib/forensicScanner.ts",
     "frontend/src/lib/semanticAi.ts",
     "frontend/src/data/hinglish_semantic_model.json",
-    "frontend/src/lib/ocrScanner.ts"
+    "frontend/src/components/BrandLogo.tsx"
   ],
   "findings": [],
   "fetch_targets": [

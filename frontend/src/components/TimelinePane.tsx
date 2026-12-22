@@ -88,6 +88,26 @@ const CATEGORY_STYLE: Record<
     dotClass: "bg-[#1F497D]",
     badgeClass: "bg-blue-50 text-[#1F497D] border-blue-200",
   },
+  EVIDENCE_FIREWALL_ALERT: {
+    label: "Firewall alert",
+    dotClass: "bg-red-800",
+    badgeClass: "bg-red-50 text-red-950 border-red-300",
+  },
+  MONEY_TRAIL_HOLD: {
+    label: "Money trail hold",
+    dotClass: "bg-teal-700",
+    badgeClass: "bg-teal-50 text-teal-900 border-teal-200",
+  },
+  MISSING_EXPECTED_EVIDENCE: {
+    label: "Missing evidence",
+    dotClass: "bg-amber-700",
+    badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
+  },
+  PLAYBOOK_STAGE_SIGNAL: {
+    label: "Playbook stage",
+    dotClass: "bg-indigo-700",
+    badgeClass: "bg-indigo-50 text-indigo-900 border-indigo-200",
+  },
 };
 
 function formatIst(isoUtc: string | null): string {
