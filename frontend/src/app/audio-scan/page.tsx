@@ -162,7 +162,7 @@ export default function CitizenAudioScanPage() {
           <input
             ref={inputRef}
             type="file"
-            accept=".wav,.mp3,.m4a,.ogg,.flac"
+            accept=".wav,.mp3,.m4a,.ogg,.flac,.mp4,.mov,.webm"
             className="hidden"
             onChange={async (e) => {
               const f = e.target.files?.[0];
@@ -194,7 +194,7 @@ export default function CitizenAudioScanPage() {
               Drop a call recording here or choose an audio file
             </div>
             <p className="font-mono text-[11px] text-ink-muted">
-              WAV · MP3 · M4A · OGG · FLAC · Max 25 MB
+              WAV · MP3 · M4A · OGG · FLAC · MP4 · MOV · WebM · Max 25 MB
             </p>
             <button
               type="button"

@@ -105,7 +105,7 @@ export function LocalWhisperPanel() {
           <input
             ref={inputRef}
             type="file"
-            accept=".wav,.mp3,.m4a,.ogg,.flac"
+            accept=".wav,.mp3,.m4a,.ogg,.flac,.mp4,.mov,.webm"
             className="hidden"
             onChange={async (e) => {
               const f = e.target.files?.[0];

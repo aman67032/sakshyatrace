@@ -397,8 +397,8 @@ async def scan_audio_speech(file: UploadFile = File(...)) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Missing filename")
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", Path(file.filename).name)
     ext = Path(safe_name).suffix.lower()
-    if ext not in {".wav", ".mp3", ".m4a", ".ogg", ".flac"}:
-        raise HTTPException(status_code=400, detail=f"Unsupported audio extension: {ext}")
+    if ext not in {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".mp4", ".mov", ".webm"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported audio/video extension: {ext}")
     if not is_asr_available():
         raise HTTPException(status_code=503, detail="faster-whisper is not installed locally.")
 
@@ -411,7 +411,7 @@ async def scan_audio_speech(file: UploadFile = File(...)) -> Dict[str, Any]:
             break
         total += len(chunk)
         if total > max_bytes:
-            raise HTTPException(status_code=413, detail="Audio exceeds upload size limit.")
+            raise HTTPException(status_code=413, detail="Media exceeds upload size limit.")
         chunks.append(chunk)
 
     tmp_path: Optional[Path] = None
@@ -419,7 +419,7 @@ async def scan_audio_speech(file: UploadFile = File(...)) -> Dict[str, Any]:
         with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
             tf.write(b"".join(chunks))
             tmp_path = Path(tf.name)
-        result = transcribe_and_scan_audio(tmp_path, model_size="base")
+        result = transcribe_and_scan_audio(tmp_path)
         result["file_name"] = safe_name
         return result
     finally:

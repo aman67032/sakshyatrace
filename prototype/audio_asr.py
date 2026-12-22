@@ -379,63 +379,131 @@ def _load_wav_16k_float32(wav_path: Path) -> Optional[np.ndarray]:
     return audio
 
 
+def _prepare_clean_speech_wav(media_path: Path) -> Optional[np.ndarray]:
+    """Extract 16 kHz mono float32 speech with highpass + loudnorm via FFmpeg (handles quiet MP4/WAV/M4A)."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    if shutil.which("ffmpeg"):
+        with tempfile.TemporaryDirectory() as td:
+            out_wav = Path(td) / "clean_16k.wav"
+            cmd = [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(media_path),
+                "-vn",
+                "-af",
+                "highpass=f=100,loudnorm=I=-16:TP=-1.5:LRA=11",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-sample_fmt",
+                "s16",
+                str(out_wav),
+            ]
+            proc = subprocess.run(cmd, capture_output=True)
+            if proc.returncode == 0 and out_wav.exists():
+                return _load_wav_16k_float32(out_wav)
+    return _load_wav_16k_float32(media_path)
+
+
 def transcribe_and_scan_audio(
     wav_path: Path,
-    model_size: str = "base",
+    model_size: Optional[str] = None,
     language: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Transcribe local audio file offline with faster-whisper and scan for sensitive disclosures."""
+    """Transcribe local audio/video offline with faster-whisper and scan for sensitive disclosures."""
+    resolved_size = model_size or os.environ.get("SAKSHYA_WHISPER_MODEL", "small")
     if not is_asr_available():
         return {
             "available": False,
-            "model_size": model_size,
+            "model_size": resolved_size,
             "error": "faster-whisper is not installed in this Python environment.",
             "segments": [],
             "disclosures": [],
             "intent_leads": [],
         }
 
-    model = _get_whisper_model(model_size)
-    wav_arr = _load_wav_16k_float32(wav_path)
+    model = _get_whisper_model(resolved_size)
+    wav_arr = _prepare_clean_speech_wav(wav_path)
     audio_input: Any = wav_arr if wav_arr is not None else str(wav_path)
     segments_gen, info = model.transcribe(
         audio_input,
         language=language,
         vad_filter=True,
         beam_size=5,
-        initial_prompt="UPI PIN, ATM PIN, OTP, CVV, bank verification, digital arrest, CBI, RBI, police, account freeze, transfer money.",
+        condition_on_previous_text=False,
     )
 
     segments: List[Dict[str, Any]] = []
     disclosures: List[Dict[str, Any]] = []
     intent_leads: List[Dict[str, Any]] = []
 
-    for seg in segments_gen:
-        txt = (seg.text or "").strip()
-        if not txt:
-            continue
-        start_s = round(float(seg.start), 2)
-        end_s = round(float(seg.end), 2)
-        safe_txt = redact_sensitive_text(txt)
-        segments.append(
-            {
-                "start_sec": start_s,
-                "end_sec": end_s,
-                "text": safe_txt,
-            }
-        )
-        disclosures.extend(detect_sensitive_disclosures(txt, start_s, end_s))
-        intent = score_transcript_intent(txt)
-        if intent:
-            intent_leads.append(
+    def _consume_segments(gen: Any) -> None:
+        for seg in gen:
+            txt = (seg.text or "").strip()
+            if not txt:
+                continue
+            start_s = round(float(seg.start), 2)
+            end_s = round(float(seg.end), 2)
+            safe_txt = redact_sensitive_text(txt)
+            segments.append(
                 {
                     "start_sec": start_s,
                     "end_sec": end_s,
-                    "locator": f"audio:sec_{start_s:.1f}-{end_s:.1f}",
-                    "text": safe_txt[:160],
-                    **intent,
+                    "text": safe_txt,
                 }
             )
+            disclosures.extend(detect_sensitive_disclosures(txt, start_s, end_s))
+            intent = score_transcript_intent(txt)
+            if intent:
+                intent_leads.append(
+                    {
+                        "start_sec": start_s,
+                        "end_sec": end_s,
+                        "locator": f"audio:sec_{start_s:.1f}-{end_s:.1f}",
+                        "text": safe_txt[:160],
+                        **intent,
+                    }
+                )
+
+    _consume_segments(segments_gen)
+
+    # If Hindi/Urdu detected and primary pass missed disclosures/intent, run translate->English pass
+    det_lang = getattr(info, "language", None)
+    if det_lang in ("hi", "ur") and not disclosures and not intent_leads:
+        en_gen, _ = model.transcribe(
+            audio_input,
+            language=det_lang,
+            task="translate",
+            vad_filter=True,
+            beam_size=5,
+            condition_on_previous_text=False,
+        )
+        for seg in en_gen:
+            txt = (seg.text or "").strip()
+            if not txt:
+                continue
+            start_s = round(float(seg.start), 2)
+            end_s = round(float(seg.end), 2)
+            safe_txt = redact_sensitive_text(txt)
+            disclosures.extend(detect_sensitive_disclosures(txt, start_s, end_s))
+            intent = score_transcript_intent(txt)
+            if intent:
+                intent_leads.append(
+                    {
+                        "start_sec": start_s,
+                        "end_sec": end_s,
+                        "locator": f"audio:sec_{start_s:.1f}-{end_s:.1f}",
+                        "text": safe_txt[:160],
+                        **intent,
+                    }
+                )
 
     # Also scan rolling 2-segment window in case "my PIN is" and "4 8 2 9" split across segments
     for i in range(len(segments) - 1):
@@ -444,7 +512,6 @@ def transcribe_and_scan_audio(
         s_end = segments[i + 1]["end_sec"]
         split_hits = detect_sensitive_disclosures(combined, s_start, s_end)
         if split_hits:
-            # Redact standalone digit run in the second segment so split secrets never leak
             segments[i + 1]["text"] = re.sub(
                 r"\b[0-9][0-9\s,\-]{2,12}[0-9]\b",
                 lambda m: _mask_secret(m.group(0)),
@@ -464,8 +531,8 @@ def transcribe_and_scan_audio(
 
     return {
         "available": True,
-        "model_size": model_size,
-        "detected_language": getattr(info, "language", None),
+        "model_size": resolved_size,
+        "detected_language": det_lang,
         "language_probability": round(float(getattr(info, "language_probability", 0.0)), 3),
         "duration_sec": round(float(getattr(info, "duration", 0.0)), 2),
         "segments": segments,
