@@ -75,3 +75,9 @@ def test_devanagari_and_flexible_hinglish_disclosures() -> None:
     rev_pin = detect_sensitive_disclosures("4829 mera UPI PIN hai", 11.0, 14.0)
     assert len(rev_pin) == 1
     assert rev_pin[0]["disclosure_type"] == "PIN_DISCLOSURE"
+
+    phonetic_pen = detect_sensitive_disclosures("Random pen type 311001", 2.0, 6.0)
+    assert len(phonetic_pen) == 1
+    assert phonetic_pen[0]["disclosure_type"] == "PIN_DISCLOSURE"
+    assert "311001" not in phonetic_pen[0]["redacted_excerpt"]
+    assert detect_sensitive_disclosures("Please hand me a blue pen", 0.0, 2.0) == []

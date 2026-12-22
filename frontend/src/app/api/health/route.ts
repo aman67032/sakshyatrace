@@ -20,7 +20,7 @@ async function probePythonCapabilities(): Promise<{
   }
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
+    const timer = setTimeout(() => controller.abort(), 12000);
     const res = await fetch(`${pyUrl}/api/health`, {
       cache: "no-store",
       signal: controller.signal,

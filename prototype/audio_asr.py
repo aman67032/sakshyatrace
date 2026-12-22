@@ -90,7 +90,7 @@ SENSITIVE_PATTERNS: List[tuple[str, str, re.Pattern[str]]] = [
         "PIN_DISCLOSURE",
         "PIN",
         re.compile(
-            rf"\b(?:upi\s*|atm\s*|dummy\s*|temporary\s*|debit\s*|card\s*)?pin(?:\s+number|\s+code)?{_GAP}([0-9][0-9\s,\-\.]{{2,12}}[0-9])\b",
+            rf"\b(?:upi\s*|atm\s*|dummy\s*|temporary\s*|debit\s*|card\s*|city\s*|static\s*|random\s*)?(?:pin|pen)(?:\s+number|\s+code|\s+type)?{_GAP}([0-9][0-9\s,\-\.]{{2,12}}[0-9])\b",
             re.IGNORECASE,
         ),
     ),
@@ -98,7 +98,7 @@ SENSITIVE_PATTERNS: List[tuple[str, str, re.Pattern[str]]] = [
         "PIN_DISCLOSURE",
         "PIN",
         re.compile(
-            rf"\b([0-9][0-9\s,\-]{{2,10}}[0-9])\s+(?:is\s+my\s+|mera\s+|hai\s+mera\s+|is\s+the\s+)?(?:upi\s*|atm\s*)?pin\b",
+            rf"\b([0-9][0-9\s,\-]{{2,10}}[0-9])\s+(?:is\s+my\s+|mera\s+|hai\s+mera\s+|is\s+the\s+)?(?:upi\s*|atm\s*)?(?:pin|pen)\b",
             re.IGNORECASE,
         ),
     ),
@@ -474,29 +474,31 @@ def transcribe_and_scan_audio(
 
     det_lang = getattr(info, "language", None)
 
-    # Also scan rolling 2-segment window in case "my PIN is" and "4 8 2 9" split across segments
-    for i in range(len(segments) - 1):
-        combined = f"{segments[i]['text']} {segments[i + 1]['text']}"
-        s_start = segments[i]["start_sec"]
-        s_end = segments[i + 1]["end_sec"]
-        split_hits = detect_sensitive_disclosures(combined, s_start, s_end)
-        if split_hits:
-            segments[i + 1]["text"] = re.sub(
-                r"\b[0-9][0-9\s,\-]{2,12}[0-9]\b",
-                lambda m: _mask_secret(m.group(0)),
-                normalize_spoken_digits(segments[i + 1]["text"]),
-            )
-            for lead in intent_leads:
-                if lead["start_sec"] == segments[i + 1]["start_sec"]:
-                    lead["text"] = segments[i + 1]["text"][:160]
-        for hit in split_hits:
-            if not any(
-                d["disclosure_type"] == hit["disclosure_type"]
-                and d["digit_count"] == hit["digit_count"]
-                and max(d["start_sec"], s_start) <= min(d["end_sec"], s_end)
-                for d in disclosures
-            ):
-                disclosures.append(hit)
+    # Also scan rolling 2- and 3-segment windows in case "my PIN is", "311", "001" split across segments
+    for win_len in (2, 3):
+        for i in range(len(segments) - win_len + 1):
+            window_segs = segments[i : i + win_len]
+            combined = " ".join(s["text"] for s in window_segs)
+            s_start = window_segs[0]["start_sec"]
+            s_end = window_segs[-1]["end_sec"]
+            split_hits = detect_sensitive_disclosures(combined, s_start, s_end)
+            if split_hits:
+                for ws in window_segs[1:]:
+                    ws["text"] = re.sub(
+                        r"\b[0-9][0-9\s,\-]{1,12}[0-9]\b",
+                        lambda m: _mask_secret(m.group(0)),
+                        normalize_spoken_digits(ws["text"]),
+                    )
+                    for lead in intent_leads:
+                        if lead["start_sec"] == ws["start_sec"]:
+                            lead["text"] = ws["text"][:160]
+            for hit in split_hits:
+                if not any(
+                    d["disclosure_type"] == hit["disclosure_type"]
+                    and max(d["start_sec"], s_start) <= min(d["end_sec"], s_end)
+                    for d in disclosures
+                ):
+                    disclosures.append(hit)
 
     return {
         "available": True,
