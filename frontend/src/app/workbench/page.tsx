@@ -9,13 +9,14 @@ import type { CasePayload, ReviewDecision } from "@/lib/types";
 import { EASE_OUT } from "@/lib/motion";
 import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry } from "@/lib/forensicScanner";
 import { IssueWorkspace } from "@/components/IssueWorkspace";
+import { MoneyTrailView } from "@/components/MoneyTrailView";
 import { FullTimelineView } from "@/components/FullTimelineView";
 import { FilesVaultView } from "@/components/FilesVaultView";
 import { AuditReportView } from "@/components/AuditReportView";
 import { AiIntelligenceGraphView } from "@/components/AiIntelligenceGraphView";
 import { WorkbenchQuickGuide } from "@/components/WorkbenchQuickGuide";
 
-type TopTab = "ISSUES" | "GRAPH" | "TIMELINE" | "FILES" | "AUDIT";
+type TopTab = "ISSUES" | "MONEY_TRAIL" | "GRAPH" | "TIMELINE" | "FILES" | "AUDIT";
 
 export default function WorkbenchPage() {
   const prefersReducedMotion = useReducedMotion();
@@ -40,6 +41,7 @@ export default function WorkbenchPage() {
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const tabBtnRefs = useRef<Record<TopTab, HTMLButtonElement | null>>({
     ISSUES: null,
+    MONEY_TRAIL: null,
     GRAPH: null,
     TIMELINE: null,
     FILES: null,
@@ -430,6 +432,7 @@ export default function WorkbenchPage() {
             {(
               [
                 ["ISSUES", `Issues${data ? ` (${data.metrics.findings_count})` : ""}`],
+                ["MONEY_TRAIL", "Money Trail"],
                 ["GRAPH", "Link Graph"],
                 ["TIMELINE", `Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
                 ["FILES", `Evidence Vault${data ? ` (${data.metrics.files_count})` : ""}`],
@@ -493,86 +496,101 @@ export default function WorkbenchPage() {
       {/* Main Content */}
       <main id="main-content" className="mx-auto max-w-[1360px] p-4 lg:p-6">
         {authRequired && !loading && (
-          <div className="mx-auto max-w-xl overflow-hidden rounded-lg border border-line-strong bg-surface">
-            <div className="border-b border-line p-6">
-              <h1 className="text-lg font-semibold text-ink">Workbench Session Required</h1>
-              <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                Case vaults, uploads, and audit exports are isolated per workspace and require an
-                authenticated session.
+          <div className="mx-auto grid max-w-4xl grid-cols-1 overflow-hidden rounded-xl border border-line-strong bg-surface md:grid-cols-[0.88fr_1.12fr]">
+            {/* Left Archival Dossier Illustration Panel */}
+            <div className="flex flex-col justify-between gap-4 border-b border-line bg-[#fafbfc] p-5 md:border-r md:border-b-0">
+              <img
+                src="/illustrations/workbench-vault-gate.jpg"
+                alt="Editorial illustration of a sealed judicial evidence dossier with drafting dividers, audio waveform, and entity ledger"
+                className="aspect-[4/3] w-full rounded-lg border border-line object-cover"
+              />
+              <p className="font-mono text-[11px] leading-relaxed text-ink-muted">
+                SHA-256 read-only vault · HMAC-SHA256 isolated workspace · BSA Sec. 63(4) draft ready
               </p>
-
-              {authError && (
-                <div
-                  role="alert"
-                  className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
-                >
-                  {authError}
-                </div>
-              )}
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void startSession("investigator");
-                }}
-                className="mt-5 flex flex-col gap-3"
-              >
-                <div className="text-xs font-semibold text-ink">Investigator Case Vault</div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="auth-case-id" className="block text-[11px] font-medium text-ink-muted">
-                      Case ID
-                    </label>
-                    <input
-                      id="auth-case-id"
-                      type="text"
-                      value={caseInput}
-                      onChange={(e) => setCaseInput(e.target.value)}
-                      placeholder="CASE-2026-01"
-                      className="mt-1 w-full rounded-md border border-line-strong bg-surface px-3 py-2 font-mono text-xs text-ink"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="auth-token" className="block text-[11px] font-medium text-ink-muted">
-                      Access Key
-                    </label>
-                    <input
-                      id="auth-token"
-                      type="password"
-                      value={tokenInput}
-                      onChange={(e) => setTokenInput(e.target.value)}
-                      placeholder="Enter access key"
-                      className="mt-1 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-xs text-ink"
-                    />
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  disabled={authBusy}
-                  className="pressable mt-1 inline-flex min-h-[40px] w-fit items-center rounded-md bg-accent px-4 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
-                >
-                  {authBusy ? "Verifying…" : "Unlock Case Vault"}
-                </button>
-              </form>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-subtle px-6 py-4">
-              <div>
-                <div className="text-xs font-semibold text-ink">
-                  Isolated Jury Demo Sandbox (CASE-SYN-001)
-                </div>
-                <p className="mt-0.5 text-[11px] text-ink-muted">
-                  Private workspace ID so uploads and review decisions stay isolated.
+            {/* Right Authentication & Sandbox Panel */}
+            <div className="flex flex-col justify-between">
+              <div className="border-b border-line p-6">
+                <h1 className="text-lg font-semibold text-ink">Workbench Session Required</h1>
+                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  Case vaults, uploads, and audit exports are isolated per workspace and require an
+                  authenticated session.
                 </p>
+
+                {authError && (
+                  <div
+                    role="alert"
+                    className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+                  >
+                    {authError}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void startSession("investigator");
+                  }}
+                  className="mt-5 flex flex-col gap-3"
+                >
+                  <div className="text-xs font-semibold text-ink">Investigator Case Vault</div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="auth-case-id" className="block text-[11px] font-medium text-ink-muted">
+                        Case ID
+                      </label>
+                      <input
+                        id="auth-case-id"
+                        type="text"
+                        value={caseInput}
+                        onChange={(e) => setCaseInput(e.target.value)}
+                        placeholder="CASE-2026-01"
+                        className="mt-1 w-full rounded-md border border-line-strong bg-surface px-3 py-2 font-mono text-xs text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="auth-token" className="block text-[11px] font-medium text-ink-muted">
+                        Access Key
+                      </label>
+                      <input
+                        id="auth-token"
+                        type="password"
+                        value={tokenInput}
+                        onChange={(e) => setTokenInput(e.target.value)}
+                        placeholder="Enter access key"
+                        className="mt-1 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-xs text-ink"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={authBusy}
+                    className="pressable mt-1 inline-flex min-h-[44px] w-fit items-center rounded-md bg-accent px-4 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    {authBusy ? "Verifying…" : "Unlock Case Vault"}
+                  </button>
+                </form>
               </div>
-              <button
-                type="button"
-                disabled={authBusy}
-                onClick={() => startSession("sandbox")}
-                className="pressable min-h-[40px] rounded-md border border-line-strong bg-surface px-4 text-xs font-medium text-ink hover:bg-canvas disabled:opacity-50"
-              >
-                Launch Sandbox
-              </button>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-subtle px-6 py-4">
+                <div>
+                  <div className="text-xs font-semibold text-ink">
+                    Isolated Jury Demo Sandbox (CASE-SYN-001)
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-ink-muted">
+                    Private workspace ID so uploads and review decisions stay isolated.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => startSession("sandbox")}
+                  className="pressable min-h-[44px] rounded-md border border-line-strong bg-surface px-4 text-xs font-medium text-ink hover:bg-canvas disabled:opacity-50"
+                >
+                  Launch Sandbox
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -622,6 +640,9 @@ export default function WorkbenchPage() {
                     onSubmitReview={handleSubmitReview}
                   />
                 </div>
+              )}
+              {activeTab === "MONEY_TRAIL" && (
+                <MoneyTrailView events={data.events} caseId={data.case_id} />
               )}
               {activeTab === "GRAPH" && (
                 <AiIntelligenceGraphView

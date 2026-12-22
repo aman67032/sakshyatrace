@@ -22,6 +22,8 @@ import {
   type RawArtifactInput,
 } from "@/lib/forensicScanner";
 import { humanizeFileType, humanizeFinding } from "@/lib/humanize";
+import { scanTextForFirewallAlerts, type FirewallAlert } from "@/lib/evidenceFirewall";
+import { getOtherSideForFinding } from "@/lib/claimLedger";
 import { VideoForensicInspector } from "@/components/VideoForensicInspector";
 import { BsaCertificateModal } from "@/components/BsaCertificateModal";
 
@@ -44,6 +46,7 @@ export default function CitizenVerifyPage() {
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BatchScanResult | null>(null);
+  const [firewallAlerts, setFirewallAlerts] = useState<FirewallAlert[]>([]);
   const [certOpen, setCertOpen] = useState(false);
   const [showHashes, setShowHashes] = useState(false);
   const [showLimits, setShowLimits] = useState(false);
@@ -83,6 +86,15 @@ export default function CitizenVerifyPage() {
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     try {
       const batch = await scanArtifactBatch(inputs);
+      const fwHits: FirewallAlert[] = [];
+      const decoder = new TextDecoder("utf-8", { fatal: false });
+      for (const item of inputs) {
+        if (/\.(txt|csv|pdf)$/i.test(item.name)) {
+          const snippet = decoder.decode(item.bytes.slice(0, 262_144));
+          fwHits.push(...scanTextForFirewallAlerts(snippet, `${item.name}:raw_text`));
+        }
+      }
+      setFirewallAlerts(fwHits);
       const elapsed = Math.round(
         (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0
       );
@@ -241,98 +253,141 @@ export default function CitizenVerifyPage() {
           Back to home
         </Link>
 
-        {/* Step 1: Local Scan Section */}
-        <section className="rounded-lg border border-line-strong bg-surface p-5 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+        {/* Step 1: Calm Editorial Split Hero & Local Dropzone */}
+        <section className="overflow-hidden rounded-xl border border-line-strong bg-surface">
+          {/* Top Trust & Privacy Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle/80 px-5 py-2.5 sm:px-7">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-900">
               <Lock className="h-3.5 w-3.5 text-emerald-700" />
               Local browser scan — CSP-enforced, zero file uploads
             </div>
-            {networkAudit && (
-              <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+            {networkAudit ? (
+              <span className="font-mono text-[11px] font-medium text-ink-secondary tabular-nums">
                 {networkAudit.externalOriginsCount} external origins ·{" "}
                 {networkAudit.requestsDuringScan} requests · {networkAudit.scanMs} ms
+              </span>
+            ) : (
+              <span className="font-mono text-[11px] text-ink-muted">
+                Files stay inside your device RAM
               </span>
             )}
           </div>
 
-          <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-            Check suspicious receipts, chats, audio &amp; video locally
-          </h1>
-          <p className="mt-1.5 max-w-[65ch] text-sm text-ink-secondary">
-            Select or drop a payment receipt (PDF/image), WhatsApp chat (.txt), bank statement
-            (.csv), call audio (.wav), or video (.mp4).
-          </p>
+          <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-7 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px] sm:leading-[1.2]">
+                Check suspicious receipts, chats, audio &amp; video locally
+              </h1>
+              <p className="mt-2.5 max-w-[58ch] text-sm leading-relaxed text-ink-secondary">
+                Verify payment screenshots, WhatsApp exports, bank CSVs, or call clips before
+                reporting to Helpline 1930 — without sending personal evidence to any cloud server.
+              </p>
 
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={async (e) => {
-              e.preventDefault();
-              setDragging(false);
-              if (e.dataTransfer.files?.length) await handleFilesSelected(e.dataTransfer.files);
-            }}
-            className={`mt-5 flex flex-col items-center justify-center gap-3 rounded-md border border-dashed p-7 text-center transition-colors ${
-              dragging
-                ? "border-accent bg-accent-soft/70"
-                : "border-line-strong bg-subtle hover:border-slate-400"
-            }`}
-          >
-            <Upload className="h-5 w-5 text-accent" strokeWidth={1.75} />
-            <div className="text-sm font-medium text-ink">
-              Drag files here or select from this device
+              {/* Uniform Connectedness: 3-Step Citizen Triage Rail */}
+              <ol className="mt-4 grid grid-cols-1 gap-2 text-xs text-ink-secondary sm:grid-cols-3">
+                <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[11px] font-semibold text-white">
+                    1
+                  </span>
+                  <span>Drop files locally</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
+                    2
+                  </span>
+                  <span>Inspect plain alerts</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
+                    3
+                  </span>
+                  <span>Print 1930 Part-A</span>
+                </li>
+              </ol>
+
+              {/* Dropzone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  if (e.dataTransfer.files?.length) await handleFilesSelected(e.dataTransfer.files);
+                }}
+                className={`mt-5 flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 transition-colors sm:p-5 ${
+                  dragging
+                    ? "border-accent bg-accent-soft/70"
+                    : "border-line-strong bg-subtle hover:border-slate-400"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Upload className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
+                  <div className="text-sm font-medium text-ink">
+                    Drag files here or select from this device
+                  </div>
+                </div>
+                <p className="font-mono text-[11px] text-ink-muted">
+                  CSV · TXT · PDF · JPG · PNG · WAV · MP4 · MOV · WebM
+                </p>
+                <input
+                  ref={inputRef}
+                  type="file"
+                  multiple
+                  accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
+                  onChange={async (e) => {
+                    if (e.target.files?.length) await handleFilesSelected(e.target.files);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={scanning}
+                    onClick={() => inputRef.current?.click()}
+                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-accent px-5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    {scanning ? "Scanning locally…" : "Choose files"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={scanning}
+                    onClick={loadSampleUpiScam}
+                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                  >
+                    <FileSearch className="h-3.5 w-3.5 text-accent" />
+                    Load sample scam bundle
+                  </button>
+                  <button
+                    type="button"
+                    disabled={scanning}
+                    onClick={loadSampleVideoPrivacyScan}
+                    className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                  >
+                    <Video className="h-3.5 w-3.5 text-[#0E6B7E]" />
+                    Load sample video
+                  </button>
+                </div>
+              </div>
             </div>
-            <p className="font-mono text-[11px] text-ink-muted">
-              CSV · TXT · PDF · JPG · PNG · WAV · MP4 · MOV · WebM
-            </p>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
-              onChange={async (e) => {
-                if (e.target.files?.length) await handleFilesSelected(e.target.files);
-                e.target.value = "";
-              }}
-              className="hidden"
-            />
-            <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={() => inputRef.current?.click()}
-                className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-accent px-5 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
-              >
-                {scanning ? "Scanning locally…" : "Choose files"}
-              </button>
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={loadSampleUpiScam}
-                className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-4 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-              >
-                <FileSearch className="h-3.5 w-3.5 text-accent" />
-                Load sample scam bundle
-              </button>
-              <button
-                type="button"
-                disabled={scanning}
-                onClick={loadSampleVideoPrivacyScan}
-                className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-4 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-              >
-                <Video className="h-3.5 w-3.5 text-[#0E6B7E]" />
-                Load sample video
-              </button>
-            </div>
+
+            {/* Editorial Archival Illustration */}
+            <figure className="overflow-hidden rounded-lg border border-line bg-[#fafbfc]">
+              <img
+                src="/illustrations/citizen-shield-hero.jpg"
+                alt="Editorial illustration of a locked smartphone receipt under a forensic magnifying lens beside a sealed evidence folder and 50 Hz mains waveform"
+                className="aspect-[16/10] w-full object-cover"
+              />
+            </figure>
           </div>
 
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900"
+              className="mx-5 mb-5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900 sm:mx-7"
             >
               {error}
             </div>
@@ -393,11 +448,33 @@ export default function CitizenVerifyPage() {
               />
             ))}
 
-            {/* Flagged Findings Ledger */}
+            {/* Evidence Firewall Banner when adversarial/homograph content is found */}
+            {firewallAlerts.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-300 border-l-4 border-l-red-800 bg-red-50/70 p-4"
+              >
+                <div className="text-xs font-semibold text-red-950">
+                  Evidence Firewall: {firewallAlerts.length} concealed or spoofed pattern
+                  {firewallAlerts.length === 1 ? "" : "s"} detected
+                </div>
+                <ul className="mt-2 space-y-1.5 text-xs text-red-900">
+                  {firewallAlerts.map((fw, idx) => (
+                    <li key={idx}>
+                      <span className="font-mono font-semibold">{fw.attack_type}</span> ({fw.locator}):{" "}
+                      {fw.explanation}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Flagged Findings Ledger with Progressive 'Other Side' Context */}
             {alerts.length > 0 && (
               <div className="divide-y divide-line overflow-hidden rounded-lg border border-line-strong bg-surface">
                 {alerts.map((f) => {
                   const h = humanizeFinding(f);
+                  const other = getOtherSideForFinding(f);
                   return (
                     <div key={f.finding_id} className="p-4 sm:p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -410,9 +487,27 @@ export default function CitizenVerifyPage() {
                         </span>
                       </div>
                       <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">{h.subtitle}</p>
-                      <div className="mt-2 font-mono text-[11px] text-ink-muted">
-                        Source: {f.evidence_pointers[0]?.original_name} ({f.evidence_pointers[0]?.locator})
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-ink-muted">
+                        <span>
+                          Source: {f.evidence_pointers[0]?.original_name} ({f.evidence_pointers[0]?.locator})
+                        </span>
                       </div>
+                      <details className="mt-2.5 rounded-md border border-line bg-subtle/80">
+                        <summary className="flex min-h-[36px] items-center justify-between px-3 py-1.5 text-[11px] font-medium text-ink-secondary select-none">
+                          <span>Alternative explanation &amp; what to ask your bank / 1930</span>
+                          <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
+                        </summary>
+                        <div className="space-y-1.5 border-t border-line bg-surface px-3 py-2.5 text-xs text-ink-secondary">
+                          <p>
+                            <strong className="text-ink">Could be harmless if:</strong>{" "}
+                            {other.alternative_explanations[0]}
+                          </p>
+                          <p>
+                            <strong className="text-ink">Recommended next step:</strong>{" "}
+                            {other.lawful_next_step}
+                          </p>
+                        </div>
+                      </details>
                     </div>
                   );
                 })}
