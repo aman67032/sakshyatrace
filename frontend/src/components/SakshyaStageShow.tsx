@@ -187,7 +187,7 @@ export function SakshyaStageShow() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fff8e6]">
+      <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#e9edf2]">
         <Stage<DemoState>
           key={`${runKey}-${paused ? "paused" : "auto"}-${pinnedStep ?? "loop"}`}
           width={860}
@@ -201,7 +201,7 @@ export function SakshyaStageShow() {
               ? undefined
               : { at: "vault-drop", kind: "pointer", ripple: true }
           }
-          accent="#2d120d"
+          accent="#1a3e6f"
           greys="warm"
           unframed
         >
@@ -217,7 +217,7 @@ export function SakshyaStageShow() {
                   alignItems: "center",
                   justifyContent: "center",
                   position: "relative",
-                  background: "#fff8e6",
+                  background: "#e9edf2",
                 }}
               >
                 <Window
@@ -235,8 +235,8 @@ export function SakshyaStageShow() {
                       alignItems: "center",
                       justifyContent: "space-between",
                       padding: isCompact ? "8px 12px" : "10px 18px",
-                      borderBottom: "1px solid #bfcfde",
-                      background: "#fffdf7",
+                      borderBottom: "1px solid #cbd5e1",
+                      background: "#ffffff",
                       fontSize: 12,
                     }}
                   >
@@ -248,8 +248,8 @@ export function SakshyaStageShow() {
                           borderRadius: 6,
                           fontWeight: 600,
                           fontSize: 11,
-                          background: s.tab === "FILES" ? "#2d120d" : "#eef3f7",
-                          color: s.tab === "FILES" ? "#fff8e6" : "#081825",
+                          background: s.tab === "FILES" ? "#1a3e6f" : "#f1f5f9",
+                          color: s.tab === "FILES" ? "#e9edf2" : "#0f172a",
                         }}
                       >
                         Files (<Count value={s.hashedCount} />)
@@ -261,8 +261,8 @@ export function SakshyaStageShow() {
                           borderRadius: 6,
                           fontWeight: 600,
                           fontSize: 11,
-                          background: s.tab === "ISSUES" ? "#2d120d" : "#eef3f7",
-                          color: s.tab === "ISSUES" ? "#fff8e6" : "#081825",
+                          background: s.tab === "ISSUES" ? "#1a3e6f" : "#f1f5f9",
+                          color: s.tab === "ISSUES" ? "#e9edf2" : "#0f172a",
                         }}
                       >
                         Issues (8)
@@ -274,7 +274,7 @@ export function SakshyaStageShow() {
                         style={{
                           fontFamily: "var(--ss-mono)",
                           fontSize: 11,
-                          color: "#081825",
+                          color: "#0f172a",
                           fontWeight: 600,
                         }}
                       >
@@ -291,17 +291,17 @@ export function SakshyaStageShow() {
                         padding: isCompact ? 12 : 18,
                         display: "grid",
                         gap: 12,
-                        background: "#fffdf7",
+                        background: "#ffffff",
                         height: "calc(100% - 44px)",
                       }}
                     >
                       <div
                         data-target="vault-drop"
                         style={{
-                          border: "1.5px dashed #2d120d",
+                          border: "1.5px dashed #1a3e6f",
                           borderRadius: 8,
                           padding: isCompact ? 12 : 16,
-                          background: "#eef3f7",
+                          background: "#f1f5f9",
                           display: "flex",
                           flexDirection: "column",
                           gap: 8,
@@ -314,7 +314,7 @@ export function SakshyaStageShow() {
                           <Badge tone="accent">~3.8 min audio cap</Badge>
                         </div>
                         <Meter value={s.vaultProgress} tone="accent" />
-                        <div style={{ fontSize: 11, color: "#2c3e4e", fontFamily: "var(--ss-mono)" }}>
+                        <div style={{ fontSize: 11, color: "#334155", fontFamily: "var(--ss-mono)" }}>
                           Originals isolated · CSV, CDR, TXT, PDF, JPG &amp; WAV hashed locally
                         </div>
                       </div>
@@ -334,9 +334,9 @@ export function SakshyaStageShow() {
                           <div
                             key={item.name}
                             style={{
-                              border: "1px solid #bfcfde",
+                              border: "1px solid #cbd5e1",
                               borderRadius: 6,
-                              background: "#fffdf7",
+                              background: "#ffffff",
                               padding: "10px 12px",
                               display: "flex",
                               flexDirection: "column",
@@ -344,12 +344,12 @@ export function SakshyaStageShow() {
                             }}
                           >
                             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <Lock size={12} color="#081825" />
+                              <Lock size={12} color="#0f172a" />
                               <span style={{ fontSize: 11, fontWeight: 700, color: "#0b0b0b" }}>
                                 {item.name}
                               </span>
                             </div>
-                            <span style={{ fontSize: 10.5, color: "#536575" }}>{item.kind}</span>
+                            <span style={{ fontSize: 10.5, color: "#475569" }}>{item.kind}</span>
                             <Bar w={92} />
                           </div>
                         ))}
@@ -367,12 +367,12 @@ export function SakshyaStageShow() {
                       {!isCompact && (
                         <div
                           style={{
-                            borderRight: "1px solid #bfcfde",
+                            borderRight: "1px solid #cbd5e1",
                             padding: 12,
                             display: "flex",
                             flexDirection: "column",
                             gap: 8,
-                            background: "#eef3f7",
+                            background: "#f1f5f9",
                           }}
                         >
                           <div
@@ -382,16 +382,16 @@ export function SakshyaStageShow() {
                               padding: 10,
                               border:
                                 s.selectedIssue === "FORGERY"
-                                  ? "1.5px solid #2d120d"
-                                  : "1px solid #bfcfde",
-                              background: "#fffdf7",
+                                  ? "1.5px solid #1a3e6f"
+                                  : "1px solid #cbd5e1",
+                              background: "#ffffff",
                             }}
                           >
                             <Badge tone="danger">High alert</Badge>
                             <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#0b0b0b" }}>
                               Rs 45,000 claim vs Rs 4,500 bank debit
                             </div>
-                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#536575" }}>
+                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#475569" }}>
                               Canva PDF Editor 2.4 (+79.6h)
                             </div>
                           </div>
@@ -403,9 +403,9 @@ export function SakshyaStageShow() {
                               padding: 10,
                               border:
                                 s.selectedIssue === "ENF"
-                                  ? "1.5px solid #2d120d"
-                                  : "1px solid #bfcfde",
-                              background: "#fffdf7",
+                                  ? "1.5px solid #1a3e6f"
+                                  : "1px solid #cbd5e1",
+                              background: "#ffffff",
                             }}
                           >
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -415,7 +415,7 @@ export function SakshyaStageShow() {
                             <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#0b0b0b" }}>
                               50 Hz grid splice at 91.0 s
                             </div>
-                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#536575" }}>
+                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#475569" }}>
                               real_whu_spliced_call.wav (100 Hz)
                             </div>
                           </div>
@@ -424,13 +424,13 @@ export function SakshyaStageShow() {
                             style={{
                               borderRadius: 6,
                               padding: 10,
-                              border: "1px solid #bfcfde",
-                              background: "#fffdf7",
+                              border: "1px solid #cbd5e1",
+                              background: "#ffffff",
                               opacity: 0.8,
                             }}
                           >
                             <Badge tone="neutral">Control check</Badge>
-                            <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 600, color: "#081825" }}>
+                            <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 600, color: "#0f172a" }}>
                               H0/01.wav noisy audio (0 FP)
                             </div>
                           </div>
@@ -444,7 +444,7 @@ export function SakshyaStageShow() {
                           display: "flex",
                           flexDirection: "column",
                           justifyContent: "space-between",
-                          background: "#fffdf7",
+                          background: "#ffffff",
                         }}
                       >
                         {s.selectedIssue === "FORGERY" ? (
@@ -455,13 +455,13 @@ export function SakshyaStageShow() {
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                               <div
                                 style={{
-                                  border: "1px solid #940400",
+                                  border: "1px solid #991b1b",
                                   borderRadius: 6,
                                   padding: 10,
-                                  background: "#f9e6e5",
+                                  background: "#fef2f2",
                                 }}
                               >
-                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#940400" }}>
+                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#991b1b" }}>
                                   Chat + PDF receipt
                                 </div>
                                 <div
@@ -478,13 +478,13 @@ export function SakshyaStageShow() {
                               </div>
                               <div
                                 style={{
-                                  border: "1px solid #bfcfde",
+                                  border: "1px solid #cbd5e1",
                                   borderRadius: 6,
                                   padding: 10,
-                                  background: "#eef3f7",
+                                  background: "#f1f5f9",
                                 }}
                               >
-                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#081825" }}>
+                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#0f172a" }}>
                                   Official bank debit
                                 </div>
                                 <div
@@ -502,18 +502,18 @@ export function SakshyaStageShow() {
                             </div>
                             <div
                               style={{
-                                border: "1px solid #bfcfde",
+                                border: "1px solid #cbd5e1",
                                 borderRadius: 6,
                                 padding: "8px 10px",
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 8,
                                 fontSize: 11,
-                                color: "#2c3e4e",
-                                background: "#fff8e6",
+                                color: "#334155",
+                                background: "#e9edf2",
                               }}
                             >
-                              <FileText size={14} color="#940400" />
+                              <FileText size={14} color="#991b1b" />
                               <span>
                                 UTR4288109921 · Edited in <b>Canva PDF Editor 2.4</b> (+79.6h)
                               </span>
@@ -523,7 +523,7 @@ export function SakshyaStageShow() {
                           <div style={{ display: "grid", gap: 10 }}>
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                <AudioLines size={15} color="#081825" />
+                                <AudioLines size={15} color="#0f172a" />
                                 <span style={{ fontSize: 13.5, fontWeight: 700, color: "#0b0b0b" }}>
                                   ENF-WHU 100 Hz match &amp; splice jump
                                 </span>
@@ -536,10 +536,10 @@ export function SakshyaStageShow() {
                             <div
                               data-target="enf-chart"
                               style={{
-                                border: "1px solid #bfcfde",
+                                border: "1px solid #cbd5e1",
                                 borderRadius: 6,
                                 padding: 10,
-                                background: "#fff8e6",
+                                background: "#e9edf2",
                               }}
                             >
                               <Chart
@@ -556,7 +556,7 @@ export function SakshyaStageShow() {
                                   justifyContent: "space-between",
                                   fontFamily: "var(--ss-mono)",
                                   fontSize: 10.5,
-                                  color: s.spliceFocused ? "#940400" : "#536575",
+                                  color: s.spliceFocused ? "#991b1b" : "#475569",
                                   fontWeight: s.spliceFocused ? 700 : 500,
                                 }}
                               >
@@ -571,21 +571,21 @@ export function SakshyaStageShow() {
                           style={{
                             marginTop: 10,
                             paddingTop: 10,
-                            borderTop: "1px solid #bfcfde",
+                            borderTop: "1px solid #cbd5e1",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
                             gap: 8,
                           }}
                         >
-                          <span style={{ fontSize: 11, color: "#536575" }}>
-                            Reviewer: <b style={{ fontFamily: "var(--ss-mono)", color: "#081825" }}>IO_ANALYST_01</b>
+                          <span style={{ fontSize: 11, color: "#475569" }}>
+                            Reviewer: <b style={{ fontFamily: "var(--ss-mono)", color: "#0f172a" }}>IO_ANALYST_01</b>
                           </span>
                           <Button
                             data-target="confirm-btn"
                             variant={s.confirmed ? "secondary" : "primary"}
                             size="medium"
-                            icon={s.confirmed ? <CheckCircle2 size={13} color="#081825" /> : undefined}
+                            icon={s.confirmed ? <CheckCircle2 size={13} color="#0f172a" /> : undefined}
                           >
                             {s.confirmed ? "Confirmed" : "Confirm issue"}
                           </Button>
@@ -614,7 +614,7 @@ export function SakshyaStageShow() {
       </div>
 
       {/* Interactive Beat Controls & Caption */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#bfcfde] bg-[#fffdf7] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#cbd5e1] bg-[#ffffff] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Walkthrough steps">
           {STEP_LABELS.map((item) => {
             const active = pinnedStep === item.id || (!pinnedStep && activeStepDisplay === item.id);
@@ -629,8 +629,8 @@ export function SakshyaStageShow() {
                 }}
                 className={`pressable min-h-[34px] rounded-md px-2.5 py-1 text-xs font-semibold ${
                   active
-                    ? "bg-[#2d120d] text-[#fff8e6]"
-                    : "bg-[#eef3f7] text-[#081825] hover:bg-[#bfcfde]/60"
+                    ? "bg-[#1a3e6f] text-[#e9edf2]"
+                    : "bg-[#f1f5f9] text-[#0f172a] hover:bg-[#cbd5e1]/60"
                 }`}
               >
                 {item.short}
@@ -651,11 +651,11 @@ export function SakshyaStageShow() {
                 setPaused(true);
               }
             }}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#fffdf7] px-2.5 py-1 text-xs font-semibold text-[#081825] hover:bg-[#eef3f7]"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 py-1 text-xs font-semibold text-[#0f172a] hover:bg-[#f1f5f9]"
           >
             {paused || pinnedStep !== null ? (
               <>
-                <Play className="h-3.5 w-3.5 text-[#2d120d]" />
+                <Play className="h-3.5 w-3.5 text-[#1a3e6f]" />
                 Auto-play loop
               </>
             ) : (
@@ -673,7 +673,7 @@ export function SakshyaStageShow() {
               setPaused(false);
               setRunKey((k) => k + 1);
             }}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#eef3f7] px-2.5 py-1 text-xs font-semibold text-[#081825] hover:bg-[#bfcfde]/60"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2.5 py-1 text-xs font-semibold text-[#0f172a] hover:bg-[#cbd5e1]/60"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Replay
@@ -681,7 +681,7 @@ export function SakshyaStageShow() {
 
           <Link
             href="/workbench"
-            className="pressable inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#bfcfde] bg-[#f2e8e5] px-3 py-1 text-xs font-semibold text-[#2d120d] hover:bg-[#e5d5d0]"
+            className="pressable inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#e8eff7] px-3 py-1 text-xs font-semibold text-[#1a3e6f] hover:bg-[#e5d5d0]"
           >
             Try live
             <ArrowRight className="h-3.5 w-3.5" />
@@ -690,7 +690,7 @@ export function SakshyaStageShow() {
       </div>
 
       {pinnedStep !== null && (
-        <p className="px-1 text-xs text-[#536575]">
+        <p className="px-1 text-xs text-[#475569]">
           <span className="font-semibold text-[#0b0b0b]">
             Step {pinnedStep}:
           </span>{" "}

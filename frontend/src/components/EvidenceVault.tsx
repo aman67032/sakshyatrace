@@ -24,14 +24,14 @@ interface EvidenceVaultProps {
 }
 
 const SOURCE_ICON: Record<EvidenceFile["source_type"], React.ReactNode> = {
-  BANK_CSV: <FileSpreadsheet className="h-4 w-4 text-[#2c3e4e]" strokeWidth={1.75} />,
-  CDR_CSV: <Radio className="h-4 w-4 text-[#2c3e4e]" strokeWidth={1.75} />,
-  WHATSAPP_TXT: <MessageSquareText className="h-4 w-4 text-[#2c3e4e]" strokeWidth={1.75} />,
-  PDF_DOC: <FileText className="h-4 w-4 text-[#2c3e4e]" strokeWidth={1.75} />,
-  IMAGE: <ImageIcon className="h-4 w-4 text-[#2c3e4e]" strokeWidth={1.75} />,
-  AUDIO_WAV: <AudioLines className="h-4 w-4 text-[#2d120d]" strokeWidth={1.75} />,
-  VIDEO_MP4: <Video className="h-4 w-4 text-[#081825]" strokeWidth={1.75} />,
-  GRID_LOG: <Radio className="h-4 w-4 text-[#2c3e4e]" strokeWidth={1.75} />,
+  BANK_CSV: <FileSpreadsheet className="h-4 w-4 text-[#334155]" strokeWidth={1.75} />,
+  CDR_CSV: <Radio className="h-4 w-4 text-[#334155]" strokeWidth={1.75} />,
+  WHATSAPP_TXT: <MessageSquareText className="h-4 w-4 text-[#334155]" strokeWidth={1.75} />,
+  PDF_DOC: <FileText className="h-4 w-4 text-[#334155]" strokeWidth={1.75} />,
+  IMAGE: <ImageIcon className="h-4 w-4 text-[#334155]" strokeWidth={1.75} />,
+  AUDIO_WAV: <AudioLines className="h-4 w-4 text-[#1a3e6f]" strokeWidth={1.75} />,
+  VIDEO_MP4: <Video className="h-4 w-4 text-[#0f172a]" strokeWidth={1.75} />,
+  GRID_LOG: <Radio className="h-4 w-4 text-[#334155]" strokeWidth={1.75} />,
 };
 
 export function EvidenceVault({
@@ -57,18 +57,18 @@ export function EvidenceVault({
   return (
     <aside
       aria-label="Evidence vault"
-      className="flex flex-col gap-4 rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-3.5"
+      className="flex flex-col gap-4 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-3.5"
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Lock className="h-4 w-4 text-[#2d120d]" strokeWidth={1.75} />
-          <h2 className="text-sm font-semibold text-[#081825]">Evidence vault</h2>
+          <Lock className="h-4 w-4 text-[#1a3e6f]" strokeWidth={1.75} />
+          <h2 className="text-sm font-semibold text-[#0f172a]">Evidence vault</h2>
         </div>
         {selectedFileId && (
           <button
             type="button"
             onClick={() => onSelectFile(null)}
-            className="min-h-[32px] rounded-md px-2 py-1 text-xs font-medium text-[#2d120d] hover:bg-[#f2e8e5]"
+            className="min-h-[32px] rounded-md px-2 py-1 text-xs font-medium text-[#1a3e6f] hover:bg-[#e8eff7]"
           >
             Show all
           </button>
@@ -76,23 +76,23 @@ export function EvidenceVault({
       </div>
 
       {/* Unified quiet summary block */}
-      <div className="rounded-md border border-[#bfcfde] bg-[#eef3f7] px-3 py-2.5 text-xs">
+      <div className="rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-3 py-2.5 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[#2c3e4e]">Source-linked</span>
-          <span className="font-mono font-semibold text-[#081825] tabular-nums">
+          <span className="text-[#334155]">Source-linked</span>
+          <span className="font-mono font-semibold text-[#0f172a] tabular-nums">
             {metrics.source_linkage_pct.toFixed(0)}%
           </span>
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
-          <span className="text-[#2c3e4e]">Reviewed leads</span>
-          <span className="font-mono font-semibold text-[#081825] tabular-nums">
+          <span className="text-[#334155]">Reviewed leads</span>
+          <span className="font-mono font-semibold text-[#0f172a] tabular-nums">
             {metrics.reviewed_count} / {metrics.findings_count}
           </span>
         </div>
         {enfPlot?.correlation_r !== null && enfPlot?.correlation_r !== undefined && (
-          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#bfcfde] pt-1.5">
-            <span className="text-[#2c3e4e]">ENF-WHU match</span>
-            <span className="font-mono font-semibold text-[#2d120d] tabular-nums">
+          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#cbd5e1] pt-1.5">
+            <span className="text-[#334155]">ENF-WHU match</span>
+            <span className="font-mono font-semibold text-[#1a3e6f] tabular-nums">
               r = {enfPlot.correlation_r.toFixed(4)} ({enfPlot.harmonic_used_hz} Hz)
             </span>
           </div>
@@ -118,38 +118,38 @@ export function EvidenceVault({
               }}
               className={`rounded-md border p-2.5 text-left transition-colors ${
                 isSelected
-                  ? "border-[#2d120d] bg-[#f2e8e5]"
-                  : "border-[#bfcfde] bg-[#fffdf7] hover:bg-[#eef3f7]"
+                  ? "border-[#1a3e6f] bg-[#e8eff7]"
+                  : "border-[#cbd5e1] bg-[#ffffff] hover:bg-[#f1f5f9]"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   {SOURCE_ICON[ef.source_type]}
                   <span
-                    className="truncate text-xs font-semibold text-[#081825]"
+                    className="truncate text-xs font-semibold text-[#0f172a]"
                     title={ef.original_name}
                   >
                     {ef.original_name}
                   </span>
                 </div>
-                <span className="shrink-0 font-mono text-[10.5px] text-[#536575]">
+                <span className="shrink-0 font-mono text-[10.5px] text-[#475569]">
                   {ef.file_id}
                 </span>
               </div>
 
               <div className="mt-1.5 flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-[10.5px] text-[#2c3e4e] tabular-nums">
+                <span className="truncate font-mono text-[10.5px] text-[#334155] tabular-nums">
                   {ef.sha256_hash.slice(0, 14)}…
                 </span>
                 <button
                   type="button"
                   onClick={(e) => handleCopy(e, ef)}
                   aria-label={`Copy SHA-256 hash for ${ef.original_name}`}
-                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded border border-[#bfcfde] bg-[#eef3f7] px-2 py-0.5 text-[11px] font-medium text-[#081825] hover:bg-[#bfcfde]/40 sm:min-h-[24px]"
+                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-medium text-[#0f172a] hover:bg-[#cbd5e1]/40 sm:min-h-[24px]"
                 >
                   {copiedId === ef.file_id ? (
                     <>
-                      <Check className="h-3 w-3 text-[#2d120d]" strokeWidth={2} />
+                      <Check className="h-3 w-3 text-[#1a3e6f]" strokeWidth={2} />
                       Copied
                     </>
                   ) : (

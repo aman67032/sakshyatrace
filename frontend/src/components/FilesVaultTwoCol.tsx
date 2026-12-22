@@ -23,14 +23,14 @@ interface Props {
 
 function fileIcon(name: string) {
   const lower = name.toLowerCase();
-  if (lower.endsWith(".csv")) return <FileSpreadsheet className="h-5 w-5 text-[#2c3e4e]" />;
+  if (lower.endsWith(".csv")) return <FileSpreadsheet className="h-5 w-5 text-[#334155]" />;
   if (lower.endsWith(".wav") || lower.endsWith(".mp3")) {
-    return <FileAudio className="h-5 w-5 text-[#2c3e4e]" />;
+    return <FileAudio className="h-5 w-5 text-[#334155]" />;
   }
   if (lower.includes("whatsapp") || lower.endsWith(".txt")) {
-    return <MessageSquare className="h-5 w-5 text-[#2c3e4e]" />;
+    return <MessageSquare className="h-5 w-5 text-[#334155]" />;
   }
-  return <FileText className="h-5 w-5 text-[#2d120d]" />;
+  return <FileText className="h-5 w-5 text-[#1a3e6f]" />;
 }
 
 function fileTypeLabel(name: string) {
@@ -105,12 +105,12 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
       <LocalWhisperPanel />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.08fr_0.92fr]">
       {/* Left Column: Case Files */}
-      <section className="flex flex-col rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5 sm:p-6">
+      <section className="flex flex-col rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="text-lg font-bold tracking-tight text-[#0b0b0b]">
             Case Files ({files.length})
           </h2>
-          <span className="rounded-md border border-[#bfcfde] bg-[#eef3f7] px-2.5 py-1 text-xs font-medium text-[#2c3e4e]">
+          <span className="rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2.5 py-1 text-xs font-medium text-[#334155]">
             {files.length} loaded
           </span>
         </div>
@@ -118,19 +118,19 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
         {/* Search + Filter Row */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#536575]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#475569]" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search filename, ID, or SHA-256..."
-              className="w-full rounded-md border border-[#bfcfde] bg-[#fff8e6] py-2 pr-3 pl-9 text-xs text-[#081825] placeholder:text-[#536575] focus:border-[#2d120d] focus:bg-[#fffdf7] focus:outline-none"
+              className="w-full rounded-md border border-[#cbd5e1] bg-[#e9edf2] py-2 pr-3 pl-9 text-xs text-[#0f172a] placeholder:text-[#475569] focus:border-[#1a3e6f] focus:bg-[#ffffff] focus:outline-none"
             />
           </div>
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="rounded-md border border-[#bfcfde] bg-[#fffdf7] px-3 py-2 text-xs font-medium text-[#2c3e4e] focus:border-[#2d120d] focus:outline-none"
+            className="rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#334155] focus:border-[#1a3e6f] focus:outline-none"
           >
             <option value="ALL">All Types</option>
             <option value="CSV">CSV</option>
@@ -143,7 +143,7 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
           <select
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value as "NEWEST" | "NAME")}
-            className="rounded-md border border-[#bfcfde] bg-[#fffdf7] px-3 py-2 text-xs font-medium text-[#2c3e4e] focus:border-[#2d120d] focus:outline-none"
+            className="rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#334155] focus:border-[#1a3e6f] focus:outline-none"
           >
             <option value="NEWEST">Newest First</option>
             <option value="NAME">Name A–Z</option>
@@ -158,33 +158,33 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
             return (
               <div
                 key={file.file_id}
-                className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4 transition-colors hover:border-[#2c3e4e]"
+                className="rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4 transition-colors hover:border-[#334155]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#bfcfde] bg-[#eef3f7]">
+                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#cbd5e1] bg-[#f1f5f9]">
                       {fileIcon(file.original_name)}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs text-[#536575]">
+                      <div className="text-xs text-[#475569]">
                         {fileTypeLabel(file.original_name)}
                       </div>
                       <div className="truncate text-sm font-bold text-[#0b0b0b]">
                         {file.original_name}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-[#536575]">
+                      <div className="mt-0.5 text-[11px] text-[#475569]">
                         {fileCategory(file.original_name)} · SHA-256 verified
                       </div>
                     </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-[#bfcfde] bg-[#eef3f7] px-2 py-0.5 text-[11px] font-semibold text-[#081825]">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-semibold text-[#0f172a]">
                       <Lock className="h-3 w-3" />
                       Vault
                     </span>
                     {alerts > 0 && (
-                      <span className="rounded-md border border-[#940400]/30 bg-[#f9e6e5] px-2 py-0.5 text-[11px] font-semibold text-[#940400]">
+                      <span className="rounded-md border border-[#991b1b]/30 bg-[#fef2f2] px-2 py-0.5 text-[11px] font-semibold text-[#991b1b]">
                         {alerts} {alerts === 1 ? "alert" : "alerts"}
                       </span>
                     )}
@@ -195,15 +195,15 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
                   <button
                     type="button"
                     onClick={() => setExpandedId(isOpen ? null : file.file_id)}
-                    className="text-xs font-medium text-[#2c3e4e] underline underline-offset-2 hover:text-[#2d120d]"
+                    className="text-xs font-medium text-[#334155] underline underline-offset-2 hover:text-[#1a3e6f]"
                   >
                     {isOpen ? "Hide details" : "View details"}
                   </button>
                   {isOpen && (
-                    <div className="mt-2 rounded-md border border-[#bfcfde] bg-[#eef3f7]/60 p-3 font-mono text-[11px] text-[#2c3e4e]">
-                      <div className="mb-1 text-[#536575]">File ID: {file.file_id}</div>
+                    <div className="mt-2 rounded-md border border-[#cbd5e1] bg-[#f1f5f9]/60 p-3 font-mono text-[11px] text-[#334155]">
+                      <div className="mb-1 text-[#475569]">File ID: {file.file_id}</div>
                       {file.sha256_hash && (
-                        <div className="break-all text-[#081825]">
+                        <div className="break-all text-[#0f172a]">
                           SHA-256: {file.sha256_hash}
                         </div>
                       )}
@@ -215,7 +215,7 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
           })}
 
           {shown.length === 0 && (
-            <div className="rounded-lg border border-dashed border-[#bfcfde] py-10 text-center text-xs text-[#536575]">
+            <div className="rounded-lg border border-dashed border-[#cbd5e1] py-10 text-center text-xs text-[#475569]">
               No files match your search.
             </div>
           )}
@@ -225,7 +225,7 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
           <button
             type="button"
             onClick={() => setVisibleCount((n) => n + 6)}
-            className="mt-4 inline-flex min-h-[36px] items-center justify-center gap-1.5 text-xs font-semibold text-[#2c3e4e] hover:text-[#2d120d]"
+            className="mt-4 inline-flex min-h-[36px] items-center justify-center gap-1.5 text-xs font-semibold text-[#334155] hover:text-[#1a3e6f]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Load more files ({remaining})</span>
@@ -234,7 +234,7 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
       </section>
 
       {/* Right Column: Add Files */}
-      <section className="flex flex-col rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5 sm:p-6">
+      <section className="flex flex-col rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-5 sm:p-6">
         <input
           ref={inputRef}
           type="file"
@@ -249,8 +249,8 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
           }}
         />
 
-        <span className="inline-flex w-fit items-center gap-2 rounded-md border border-[#bfcfde] bg-[#eef3f7] px-3 py-1.5 text-[11px] font-bold tracking-wide text-[#081825] uppercase">
-          <Upload className="h-3.5 w-3.5 text-[#2d120d]" />
+        <span className="inline-flex w-fit items-center gap-2 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-3 py-1.5 text-[11px] font-bold tracking-wide text-[#0f172a] uppercase">
+          <Upload className="h-3.5 w-3.5 text-[#1a3e6f]" />
           Read-only vault intake
         </span>
 
@@ -279,15 +279,15 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
           }}
           className={`mt-4 flex flex-1 flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-12 text-center transition-colors ${
             dragging
-              ? "border-[#2d120d] bg-[#f2e8e5]"
-              : "border-[#bfcfde] bg-[#fff8e6] hover:border-[#2d120d]"
+              ? "border-[#1a3e6f] bg-[#e8eff7]"
+              : "border-[#cbd5e1] bg-[#e9edf2] hover:border-[#1a3e6f]"
           }`}
         >
-          <Upload className="mb-3 h-7 w-7 text-[#2d120d]" />
+          <Upload className="mb-3 h-7 w-7 text-[#1a3e6f]" />
           <p className="text-sm font-semibold text-[#0b0b0b]">
             Drop files here to add and check
           </p>
-          <p className="mt-1 text-xs text-[#536575]">
+          <p className="mt-1 text-xs text-[#475569]">
             CSV, TXT, PDF, JPG, PNG, WAV, MP4, MOV, WebM
           </p>
         </div>
@@ -296,13 +296,13 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
           type="button"
           disabled={busy}
           onClick={() => inputRef.current?.click()}
-          className="pressable mt-4 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-[#2d120d] px-4 text-sm font-semibold text-[#fffdf7] transition-colors hover:bg-[#1f0c09] disabled:opacity-50"
+          className="pressable mt-4 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-[#1a3e6f] px-4 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#122d52] disabled:opacity-50"
         >
           <Upload className="h-4 w-4" />
           <span>{busy ? "Adding…" : "Add files"}</span>
         </button>
 
-        <ul className="mt-5 flex flex-col gap-2 text-xs leading-relaxed text-[#2c3e4e]">
+        <ul className="mt-5 flex flex-col gap-2 text-xs leading-relaxed text-[#334155]">
           <li>
             <strong className="text-[#0b0b0b]">Local SHA-256:</strong> Fingerprints lock file bytes on intake.
           </li>

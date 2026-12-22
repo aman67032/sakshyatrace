@@ -176,7 +176,7 @@ export default function ForensicScene3D() {
       return mat;
     };
 
-    // Subtle forensic floor grid (Whispy Blue #bfcfde / soft wash #eef3f7)
+    // Subtle forensic floor grid (Whispy Blue #cbd5e1 / soft wash #f1f5f9)
     const gridHelper = new THREE.GridHelper(9, 18, 0xbfcfde, 0xeef3f7);
     gridHelper.position.y = -1.05;
     rootGroup.add(gridHelper);
@@ -229,7 +229,7 @@ export default function ForensicScene3D() {
     const ringWireGeo = new THREE.WireframeGeometry(ringGeo);
     geometries.push(ringGeo, ringWireGeo);
 
-    // SHA-256 Ring: Coffee Bean #2d120d solid + Whispy Blue #bfcfde wireframe
+    // SHA-256 Ring: Coffee Bean #1a3e6f solid + Whispy Blue #cbd5e1 wireframe
     const shaRing = new THREE.Mesh(ringGeo, makeSolidMat(0x2d120d, 1.0));
     shaRing.position.set(0, 0.05, 0.55);
     shaRing.add(new THREE.LineSegments(ringWireGeo, makeWireMat(0xbfcfde, 0.16)));
@@ -266,17 +266,17 @@ export default function ForensicScene3D() {
     const postWireGeo = new THREE.EdgesGeometry(postTubeGeo, 20);
     geometries.push(preTubeGeo, postTubeGeo, refTubeGeo, preWireGeo, postWireGeo);
 
-    // Pre-splice: Deep Blue #081825 + Whispy Blue #bfcfde wire
+    // Pre-splice: Deep Blue #0f172a + Whispy Blue #cbd5e1 wire
     const preMesh = new THREE.Mesh(preTubeGeo, makeSolidMat(0x081825, 1.0));
     preMesh.add(new THREE.LineSegments(preWireGeo, makeWireMat(0xbfcfde, 0.12)));
     rootGroup.add(preMesh);
 
-    // Post-splice: Sangria #940400
+    // Post-splice: Sangria #991b1b
     const postMesh = new THREE.Mesh(postTubeGeo, makeSolidMat(0x940400, 1.0));
     postMesh.add(new THREE.LineSegments(postWireGeo, makeWireMat(0x940400, 0.14)));
     rootGroup.add(postMesh);
 
-    // Mains reference curve: Whispy Blue #bfcfde
+    // Mains reference curve: Whispy Blue #cbd5e1
     rootGroup.add(new THREE.Mesh(refTubeGeo, makeSolidMat(0xbfcfde, 0.72)));
 
     // Sangria Splice Cut Plane at x = 0.0
@@ -373,27 +373,27 @@ export default function ForensicScene3D() {
   }, []);
 
   return (
-    <div className="relative flex h-[340px] w-full flex-col overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7] sm:h-[420px]">
+    <div className="relative flex h-[340px] w-full flex-col overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#ffffff] sm:h-[420px]">
       {/* Top Instrument Telemetry Strip */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#bfcfde] bg-[#eef3f7] px-3.5 py-2 font-mono text-[11px] text-[#536575] tabular-nums">
+      <div className="flex items-center justify-between gap-2 border-b border-[#cbd5e1] bg-[#f1f5f9] px-3.5 py-2 font-mono text-[11px] text-[#475569] tabular-nums">
         <span>ENF-WHU · 100 HZ · r = 0.9489</span>
-        <span className="rounded border border-[#940400] bg-[#f9e6e5] px-1.5 py-0.5 font-medium text-[#940400]">
+        <span className="rounded border border-[#991b1b] bg-[#fef2f2] px-1.5 py-0.5 font-medium text-[#991b1b]">
           SPLICE @ 91.0 s
         </span>
       </div>
 
       {webglFallback ? (
-        <div className="flex flex-1 flex-col items-center justify-center bg-[#fff8e6] p-6 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center bg-[#e9edf2] p-6 text-center">
           <svg
             viewBox="0 0 420 180"
             className="w-full max-w-md"
             role="img"
             aria-label="50 Hz ENF splice illustration"
           >
-            <path d="M20,115 Q80,65 140,105 T205,120" fill="none" stroke="#081825" strokeWidth="3.5" />
-            <path d="M215,55 Q275,90 335,45 T400,65" fill="none" stroke="#940400" strokeWidth="3.5" />
-            <line x1="210" y1="20" x2="210" y2="155" stroke="#940400" strokeDasharray="4 4" strokeWidth="2" />
-            <text x="218" y="34" fontSize="11" fontWeight="bold" fill="#940400">
+            <path d="M20,115 Q80,65 140,105 T205,120" fill="none" stroke="#0f172a" strokeWidth="3.5" />
+            <path d="M215,55 Q275,90 335,45 T400,65" fill="none" stroke="#991b1b" strokeWidth="3.5" />
+            <line x1="210" y1="20" x2="210" y2="155" stroke="#991b1b" strokeDasharray="4 4" strokeWidth="2" />
+            <text x="218" y="34" fontSize="11" fontWeight="bold" fill="#991b1b">
               Splice detected (91.0 s)
             </text>
           </svg>
@@ -401,17 +401,17 @@ export default function ForensicScene3D() {
       ) : (
         <div
           ref={mountRef}
-          className="h-full w-full flex-1 bg-[#fff8e6]"
+          className="h-full w-full flex-1 bg-[#e9edf2]"
           aria-label="Interactive 3D wireframe scan of 50 Hz ENF audio splice and SHA-256 linked evidence plates"
         />
       )}
 
       {/* Bottom Instrument Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#bfcfde] bg-[#eef3f7] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#cbd5e1] bg-[#f1f5f9] px-3 py-2">
         <button
           type="button"
           onClick={() => setScanTick((t) => t + 1)}
-          className="pressable inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#fffdf7] px-2.5 font-mono text-[11px] font-medium text-[#081825] hover:bg-[#fff8e6] hover:text-[#0b0b0b]"
+          className="pressable inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 font-mono text-[11px] font-medium text-[#0f172a] hover:bg-[#e9edf2] hover:text-[#0b0b0b]"
         >
           <RotateCcw className="h-3 w-3" />
           Replay scan
@@ -424,8 +424,8 @@ export default function ForensicScene3D() {
             onClick={() => setMode("ENF")}
             className={`pressable min-h-[32px] rounded-md px-2.5 text-[11px] font-medium ${
               mode === "ENF"
-                ? "bg-[#2d120d] text-[#fff8e6]"
-                : "border border-[#bfcfde] bg-[#fffdf7] text-[#081825] hover:bg-[#fff8e6]"
+                ? "bg-[#1a3e6f] text-[#e9edf2]"
+                : "border border-[#cbd5e1] bg-[#ffffff] text-[#0f172a] hover:bg-[#e9edf2]"
             }`}
           >
             ENF splice view
@@ -436,8 +436,8 @@ export default function ForensicScene3D() {
             onClick={() => setMode("VAULT")}
             className={`pressable min-h-[32px] rounded-md px-2.5 text-[11px] font-medium ${
               mode === "VAULT"
-                ? "bg-[#2d120d] text-[#fff8e6]"
-                : "border border-[#bfcfde] bg-[#fffdf7] text-[#081825] hover:bg-[#fff8e6]"
+                ? "bg-[#1a3e6f] text-[#e9edf2]"
+                : "border border-[#cbd5e1] bg-[#ffffff] text-[#0f172a] hover:bg-[#e9edf2]"
             }`}
           >
             Evidence vault view

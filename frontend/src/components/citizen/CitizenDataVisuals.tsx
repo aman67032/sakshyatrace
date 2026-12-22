@@ -134,9 +134,9 @@ export function CitizenSummaryRing({
   const segments = useMemo(() => {
     if (total === 0) return [];
     const raw = [
-      { key: "flagged", label: "Flagged", count: flaggedCount, color: "#940400" },
-      { key: "review", label: "Needs check", count: reviewCount, color: "#2d120d" },
-      { key: "info", label: "Normal / Info", count: infoCount, color: "#081825" },
+      { key: "flagged", label: "Flagged", count: flaggedCount, color: "#991b1b" },
+      { key: "review", label: "Needs check", count: reviewCount, color: "#1a3e6f" },
+      { key: "info", label: "Normal / Info", count: infoCount, color: "#0f172a" },
     ].filter((s) => s.count > 0);
     let offset = 0;
     return raw.map((s) => {
@@ -148,7 +148,7 @@ export function CitizenSummaryRing({
   }, [flaggedCount, reviewCount, infoCount, total, c]);
 
   return (
-    <div className="flex flex-col items-center gap-4 rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col items-center gap-4 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="relative flex h-[120px] w-[120px] shrink-0 items-center justify-center">
         <svg
           viewBox="0 0 120 120"
@@ -156,7 +156,7 @@ export function CitizenSummaryRing({
           role="img"
           aria-label="Scan check breakdown"
         >
-          <circle cx="60" cy="60" r={r} fill="none" stroke="#eef3f7" strokeWidth="13" />
+          <circle cx="60" cy="60" r={r} fill="none" stroke="#f1f5f9" strokeWidth="13" />
           {segments.map((seg) => (
             <circle
               key={seg.key}
@@ -175,22 +175,22 @@ export function CitizenSummaryRing({
           <span className="font-mono text-2xl font-semibold text-[#0b0b0b] tabular-nums">
             {total}
           </span>
-          <span className="text-[10.5px] text-[#536575]">findings</span>
+          <span className="text-[10.5px] text-[#475569]">findings</span>
         </div>
       </div>
 
       <div className="flex w-full flex-1 flex-col gap-2.5 sm:pl-4">
-        <div className="text-xs font-semibold text-[#081825]">Check Distribution</div>
+        <div className="text-xs font-semibold text-[#0f172a]">Check Distribution</div>
         {[
-          { label: "Flagged", count: flaggedCount, bar: "bg-[#940400]", text: "text-[#940400]" },
-          { label: "Needs check", count: reviewCount, bar: "bg-[#2d120d]", text: "text-[#2d120d]" },
-          { label: "Normal / Info", count: infoCount, bar: "bg-[#081825]", text: "text-[#081825]" },
+          { label: "Flagged", count: flaggedCount, bar: "bg-[#991b1b]", text: "text-[#991b1b]" },
+          { label: "Needs check", count: reviewCount, bar: "bg-[#1a3e6f]", text: "text-[#1a3e6f]" },
+          { label: "Normal / Info", count: infoCount, bar: "bg-[#0f172a]", text: "text-[#0f172a]" },
         ].map((row) => {
           const pct = total > 0 ? Math.round((row.count / total) * 100) : 0;
           return (
             <div key={row.label} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 text-[#2c3e4e]">
+                <span className="inline-flex items-center gap-1.5 text-[#334155]">
                   <span className={`h-2 w-2 rounded-sm ${row.bar}`} />
                   {row.label}
                 </span>
@@ -198,7 +198,7 @@ export function CitizenSummaryRing({
                   {row.count} ({pct}%)
                 </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-sm bg-[#eef3f7]">
+              <div className="h-1.5 w-full overflow-hidden rounded-sm bg-[#f1f5f9]">
                 <div className={`h-full rounded-sm ${row.bar}`} style={{ width: `${pct}%` }} />
               </div>
             </div>
@@ -238,14 +238,14 @@ export function CitizenCategoryBars({
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
 
   return (
-    <div className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4">
+    <div className="rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-[#081825]">Results by Check Area</h3>
+        <h3 className="text-xs font-semibold text-[#0f172a]">Results by Check Area</h3>
         {activeDomain && (
           <button
             type="button"
             onClick={() => onSelectDomain(null)}
-            className="text-[11px] font-medium text-[#2d120d] hover:underline"
+            className="text-[11px] font-medium text-[#1a3e6f] hover:underline"
           >
             Clear filter
           </button>
@@ -262,21 +262,21 @@ export function CitizenCategoryBars({
             r.flagged > 0
               ? {
                   label: `${r.flagged} flagged`,
-                  cls: "border-[#940400]/35 bg-[#f9e6e5] text-[#940400]",
+                  cls: "border-[#991b1b]/35 bg-[#fef2f2] text-[#991b1b]",
                 }
               : r.review > 0
                 ? {
                     label: `${r.review} check`,
-                    cls: "border-[#2d120d]/30 bg-[#f2e8e5] text-[#2d120d]",
+                    cls: "border-[#1a3e6f]/30 bg-[#e8eff7] text-[#1a3e6f]",
                   }
                 : r.total > 0
                   ? {
                       label: `${r.total} info`,
-                      cls: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]",
+                      cls: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]",
                     }
                   : {
                       label: "No hits",
-                      cls: "border-[#bfcfde] bg-[#fffdf7] text-[#536575]",
+                      cls: "border-[#cbd5e1] bg-[#ffffff] text-[#475569]",
                     };
           return (
             <button
@@ -286,36 +286,36 @@ export function CitizenCategoryBars({
               onClick={() => onSelectDomain(isSelected ? null : r.domain)}
               className={`block w-full rounded-md border px-3 py-2 text-left transition-colors ${
                 isSelected
-                  ? "border-[#2d120d] bg-[#f2e8e5]"
+                  ? "border-[#1a3e6f] bg-[#e8eff7]"
                   : r.total > 0
-                    ? "border-transparent hover:border-[#bfcfde] hover:bg-[#eef3f7]/60"
+                    ? "border-transparent hover:border-[#cbd5e1] hover:bg-[#f1f5f9]/60"
                     : "border-transparent opacity-60 cursor-default"
               }`}
             >
               <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#081825]">{r.domain}</span>
+                <span className="text-xs font-medium text-[#0f172a]">{r.domain}</span>
                 <span
                   className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums ${statusPill.cls}`}
                 >
                   {statusPill.label}
                 </span>
               </div>
-              <div className="relative h-2 w-full overflow-hidden rounded-sm bg-[#eef3f7]">
+              <div className="relative h-2 w-full overflow-hidden rounded-sm bg-[#f1f5f9]">
                 {r.total > 0 && (
                   <div
-                    className="absolute inset-y-0 left-0 rounded-sm bg-[#8fa9c2]"
+                    className="absolute inset-y-0 left-0 rounded-sm bg-[#94a3b8]"
                     style={{ width: `${totalPct}%` }}
                   />
                 )}
                 {r.review > 0 && (
                   <div
-                    className="absolute inset-y-0 left-0 rounded-sm bg-[#2d120d]"
+                    className="absolute inset-y-0 left-0 rounded-sm bg-[#1a3e6f]"
                     style={{ width: `${reviewPct}%` }}
                   />
                 )}
                 {r.flagged > 0 && (
                   <div
-                    className="absolute inset-y-0 left-0 rounded-sm bg-[#940400]"
+                    className="absolute inset-y-0 left-0 rounded-sm bg-[#991b1b]"
                     style={{ width: `${flaggedPct}%` }}
                   />
                 )}
@@ -373,14 +373,14 @@ export function CitizenFileMatrix({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7]">
-      <div className="flex items-center justify-between border-b border-[#bfcfde] px-4 py-3">
-        <h3 className="text-xs font-semibold text-[#081825]">Scanned Files ({files.length})</h3>
+    <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#ffffff]">
+      <div className="flex items-center justify-between border-b border-[#cbd5e1] px-4 py-3">
+        <h3 className="text-xs font-semibold text-[#0f172a]">Scanned Files ({files.length})</h3>
         {selectedFileId && (
           <button
             type="button"
             onClick={() => onSelectFile(null)}
-            className="text-[11px] font-medium text-[#2d120d] hover:underline"
+            className="text-[11px] font-medium text-[#1a3e6f] hover:underline"
           >
             Show all
           </button>
@@ -389,7 +389,7 @@ export function CitizenFileMatrix({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-[#bfcfde] bg-[#eef3f7] text-[11px] font-medium text-[#536575]">
+            <tr className="border-b border-[#cbd5e1] bg-[#f1f5f9] text-[11px] font-medium text-[#475569]">
               <th className="px-4 py-2">File</th>
               <th className="px-3 py-2">Type</th>
               <th className="px-3 py-2">Status</th>
@@ -397,7 +397,7 @@ export function CitizenFileMatrix({
               <th className="px-4 py-2 text-right">SHA-256</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#bfcfde]">
+          <tbody className="divide-y divide-[#cbd5e1]">
             {files.map((ef) => {
               const st = stats.get(ef.file_id) ?? { total: 0, flagged: 0, review: 0 };
               const active = selectedFileId === ef.file_id;
@@ -405,37 +405,37 @@ export function CitizenFileMatrix({
                 st.flagged > 0
                   ? {
                       text: `${st.flagged} Flagged`,
-                      cls: "border-[#940400]/35 bg-[#f9e6e5] text-[#940400]",
+                      cls: "border-[#991b1b]/35 bg-[#fef2f2] text-[#991b1b]",
                     }
                   : st.review > 0
                     ? {
                         text: `${st.review} Check`,
-                        cls: "border-[#2d120d]/30 bg-[#f2e8e5] text-[#2d120d]",
+                        cls: "border-[#1a3e6f]/30 bg-[#e8eff7] text-[#1a3e6f]",
                       }
                     : st.total > 0
                       ? {
                           text: "Info only",
-                          cls: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]",
+                          cls: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]",
                         }
                       : {
                           text: "Clean",
-                          cls: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]",
+                          cls: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]",
                         };
               return (
                 <tr
                   key={ef.file_id}
                   onClick={() => onSelectFile(active ? null : ef.file_id)}
                   className={`cursor-pointer transition-colors ${
-                    active ? "bg-[#f2e8e5]" : "hover:bg-[#eef3f7]/60"
+                    active ? "bg-[#e8eff7]" : "hover:bg-[#f1f5f9]/60"
                   }`}
                 >
                   <td
-                    className="max-w-[220px] truncate px-4 py-2.5 font-medium text-[#081825]"
+                    className="max-w-[220px] truncate px-4 py-2.5 font-medium text-[#0f172a]"
                     title={ef.original_name}
                   >
                     {ef.original_name}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-[#2c3e4e]">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-[#334155]">
                     {humanizeFileType(ef.source_type)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">
@@ -445,19 +445,19 @@ export function CitizenFileMatrix({
                       {statusBadge.text}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-[#2c3e4e]">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-[#334155]">
                     {st.total}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={(e) => copyHash(ef.file_id, ef.sha256_hash, e)}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] text-[#536575] hover:text-[#2d120d]"
+                      className="inline-flex items-center gap-1 font-mono text-[11px] text-[#475569] hover:text-[#1a3e6f]"
                       title={ef.sha256_hash}
                     >
                       <span>{ef.sha256_hash.slice(0, 10)}</span>
                       {copiedId === ef.file_id ? (
-                        <Check className="h-3 w-3 text-[#081825]" />
+                        <Check className="h-3 w-3 text-[#0f172a]" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
@@ -509,20 +509,20 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
   }, [analysis.freqsHz50Scale, analysis.timesSec, plotH, plotW]);
 
   const badge = !analysis.reliable
-    ? { label: "Inconclusive", cls: "border-[#2d120d]/30 bg-[#f2e8e5] text-[#2d120d]" }
+    ? { label: "Inconclusive", cls: "border-[#1a3e6f]/30 bg-[#e8eff7] text-[#1a3e6f]" }
     : analysis.splices.length > 0
       ? {
           label: `${analysis.splices.length} Candidate Break${analysis.splices.length === 1 ? "" : "s"}`,
-          cls: "border-[#940400]/35 bg-[#f9e6e5] text-[#940400]",
+          cls: "border-[#991b1b]/35 bg-[#fef2f2] text-[#991b1b]",
         }
-      : { label: "Consistent", cls: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]" };
+      : { label: "Consistent", cls: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]" };
 
   return (
-    <div className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4">
+    <div className="rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate text-xs font-semibold text-[#081825]">{fileName}</div>
-          <div className="mt-0.5 font-mono text-[11px] text-[#536575] tabular-nums">
+          <div className="truncate text-xs font-semibold text-[#0f172a]">{fileName}</div>
+          <div className="mt-0.5 font-mono text-[11px] text-[#475569] tabular-nums">
             {analysis.gridFamilyHz ? `${analysis.gridFamilyHz} Hz grid` : "No grid lock"} ·{" "}
             {analysis.harmonicUsedHz} Hz · SNR {analysis.snrDbMedian.toFixed(1)} dB
           </div>
@@ -549,7 +549,7 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
                     x2={width - padR}
                     y1={y}
                     y2={y}
-                    stroke="#bfcfde"
+                    stroke="#cbd5e1"
                     strokeDasharray="3 3"
                   />
                   <text
@@ -557,7 +557,7 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
                     y={y + 3}
                     textAnchor="end"
                     fontSize="10"
-                    fill="#536575"
+                    fill="#475569"
                     fontFamily="ui-monospace, monospace"
                   >
                     {val.toFixed(2)}
@@ -572,7 +572,7 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
                 y={height - 8}
                 textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}
                 fontSize="10"
-                fill="#536575"
+                fill="#475569"
                 fontFamily="ui-monospace, monospace"
               >
                 {Math.round(val)}s
@@ -587,7 +587,7 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
                     x2={x}
                     y1={padT}
                     y2={padT + plotH}
-                    stroke="#940400"
+                    stroke="#991b1b"
                     strokeWidth="1.5"
                     strokeDasharray="4 3"
                   />
@@ -596,7 +596,7 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
                     y={padT + 11}
                     fontSize="9.5"
                     fontWeight="600"
-                    fill="#940400"
+                    fill="#991b1b"
                     fontFamily="ui-monospace, monospace"
                   >
                     {sp.cutSec.toFixed(1)}s
@@ -606,7 +606,7 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
             })}
             <polyline
               fill="none"
-              stroke={analysis.reliable ? "#081825" : "#8fa9c2"}
+              stroke={analysis.reliable ? "#0f172a" : "#94a3b8"}
               strokeWidth="1.8"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -615,7 +615,7 @@ export function CitizenEnfTrace({ fileName, analysis }: CitizenEnfTraceProps) {
           </svg>
         </div>
       ) : (
-        <div className="rounded-md bg-[#eef3f7] px-3 py-6 text-center text-xs text-[#536575]">
+        <div className="rounded-md bg-[#f1f5f9] px-3 py-6 text-center text-xs text-[#475569]">
           No reliable background hum trace extracted.
         </div>
       )}

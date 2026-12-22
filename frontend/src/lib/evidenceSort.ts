@@ -15,32 +15,32 @@ export const DATA_CATEGORY_META: Record<
   FINANCIAL: {
     label: "Financial",
     order: 0,
-    badgeClass: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]",
+    badgeClass: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]",
   },
   COMMS: {
     label: "Comms & CDR",
     order: 1,
-    badgeClass: "border-[#bfcfde] bg-[#f2e8e5] text-[#2d120d]",
+    badgeClass: "border-[#cbd5e1] bg-[#e8eff7] text-[#1a3e6f]",
   },
   DOCUMENTS: {
     label: "Documents",
     order: 2,
-    badgeClass: "border-[#940400]/30 bg-[#f9e6e5] text-[#940400]",
+    badgeClass: "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]",
   },
   IMAGES: {
     label: "Images",
     order: 3,
-    badgeClass: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]",
+    badgeClass: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]",
   },
   MEDIA: {
     label: "Audio & Video",
     order: 4,
-    badgeClass: "border-[#8fa9c2] bg-[#f2e8e5] text-[#2d120d]",
+    badgeClass: "border-[#94a3b8] bg-[#e8eff7] text-[#1a3e6f]",
   },
   GRID_REF: {
     label: "Grid Logs",
     order: 5,
-    badgeClass: "border-[#bfcfde] bg-[#fffdf7] text-[#2c3e4e]",
+    badgeClass: "border-[#cbd5e1] bg-[#ffffff] text-[#334155]",
   },
 };
 

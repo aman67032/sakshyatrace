@@ -27,21 +27,21 @@
 
 :root {
   /* Layer 1: Primitive palette — SakshyaTrace */
-  --cosmic-latte: #fff8e6;
-  --surface-warm: #fffdf7;
-  --whispy-soft: #eef3f7;
-  --whispy-blue: #bfcfde;
-  --whispy-strong: #8fa9c2;
-  --deep-blue: #081825;
+  --cosmic-latte: #e9edf2;
+  --surface-warm: #ffffff;
+  --whispy-soft: #f1f5f9;
+  --whispy-blue: #cbd5e1;
+  --whispy-strong: #94a3b8;
+  --deep-blue: #0f172a;
   --ink-black: #0b0b0b;
-  --slate-secondary: #2c3e4e;
-  --slate-muted: #536575;
-  --sangria: #940400;
-  --sangria-hover: #730300;
-  --sangria-soft: #f9e6e5;
-  --coffee-bean: #2d120d;
-  --coffee-hover: #1f0c09;
-  --coffee-soft: #f2e8e5;
+  --slate-secondary: #334155;
+  --slate-muted: #475569;
+  --sangria: #991b1b;
+  --sangria-hover: #7f1d1d;
+  --sangria-soft: #fef2f2;
+  --coffee-bean: #1a3e6f;
+  --coffee-hover: #122d52;
+  --coffee-soft: #e8eff7;
 
   /* Layer 2: Semantic tokens */
   --bg-canvas: var(--cosmic-latte);

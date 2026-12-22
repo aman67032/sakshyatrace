@@ -175,7 +175,7 @@ export function BsaCertificateModal({
       role="dialog"
       aria-modal="true"
       aria-label="BSA 2023 Section 63(4) Statutory Schedule Worksheet"
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#081825]/65 p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0f172a]/65 p-3 sm:p-6"
     >
       <style>{`
         @media print {
@@ -206,13 +206,13 @@ export function BsaCertificateModal({
 
       <div
         id="bsa-statutory-print-root"
-        className="relative my-4 w-full max-w-4xl rounded-lg border border-[#8fa9c2] bg-[#fffdf7] p-5 text-[#081825] sm:p-8"
+        className="relative my-4 w-full max-w-4xl rounded-lg border border-[#94a3b8] bg-[#ffffff] p-5 text-[#0f172a] sm:p-8"
       >
         {/* Action Bar */}
-        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#bfcfde] pb-4">
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#cbd5e1] pb-4">
           <div className="flex items-center gap-2">
-            <FileCheck2 className="h-5 w-5 text-[#2d120d]" />
-            <span className="text-sm font-bold text-[#081825]">
+            <FileCheck2 className="h-5 w-5 text-[#1a3e6f]" />
+            <span className="text-sm font-bold text-[#0f172a]">
               {mode === "CITIZEN_1930"
                 ? "1930 Packet & BSA Sec. 63(4) Schedule Worksheet (Part A)"
                 : "BSA 2023 Sec. 63(4) Statutory Schedule Worksheet (Part A & Part B)"}
@@ -222,7 +222,7 @@ export function BsaCertificateModal({
             <button
               type="button"
               onClick={() => window.print()}
-              className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#2d120d] px-4 py-2 text-xs font-semibold text-[#fffdf7] hover:bg-[#1f0c09]"
+              className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#1a3e6f] px-4 py-2 text-xs font-semibold text-[#ffffff] hover:bg-[#122d52]"
             >
               <Printer className="h-4 w-4" />
               Print / Save Worksheet PDF
@@ -231,7 +231,7 @@ export function BsaCertificateModal({
               type="button"
               onClick={onClose}
               aria-label="Close certificate preview"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#8fa9c2] text-[#2c3e4e] hover:bg-[#eef3f7]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#94a3b8] text-[#334155] hover:bg-[#f1f5f9]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -239,8 +239,8 @@ export function BsaCertificateModal({
         </div>
 
         {/* Legal Non-Self-Admitting Warning */}
-        <div className="no-print mb-4 flex items-start gap-2 rounded-md border border-[#2d120d]/30 bg-[#f2e8e5] p-3 text-xs text-[#2d120d]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#2d120d]" />
+        <div className="no-print mb-4 flex items-start gap-2 rounded-md border border-[#1a3e6f]/30 bg-[#e8eff7] p-3 text-xs text-[#1a3e6f]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#1a3e6f]" />
           <div>
             <strong>Statutory Notice (BSA 2023 Sec. 63(4)):</strong> Software hash computation alone
             does <strong>not</strong> make an electronic record automatically admissible, nor does
@@ -250,86 +250,86 @@ export function BsaCertificateModal({
           </div>
         </div>
 
-        <div className="no-print mb-4 rounded-md border border-[#940400]/30 bg-[#f9e6e5] p-3 text-xs text-[#940400]">
+        <div className="no-print mb-4 rounded-md border border-[#991b1b]/30 bg-[#fef2f2] p-3 text-xs text-[#991b1b]">
           <strong>STATUS: UNSIGNED DRAFT (Target design for automated filing).</strong> This worksheet is not a Sec. 63(4) certificate until
           Part A and Part B are executed by the named persons (DSC or wet signature). SakshyaTrace does
           not sign on anyone&apos;s behalf.
         </div>
 
         {/* Prescribed Schedule Particulars Form (hidden on print) */}
-        <div className="no-print mb-6 grid grid-cols-1 gap-3 rounded-md border border-[#bfcfde] bg-[#eef3f7] p-3.5 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+        <div className="no-print mb-6 grid grid-cols-1 gap-3 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] p-3.5 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
             Part A — Custodian / Device Owner Name
             <input
               type="text"
               value={custodianName}
               onChange={(e) => setCustodianName(e.target.value)}
               placeholder="Full name of person in lawful control of device"
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
             Part A — Designation / Relation to Device
             <input
               type="text"
               value={custodianRole}
               onChange={(e) => setCustodianRole(e.target.value)}
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
             Device Make, Model &amp; OS (Sec. 63(2) Particulars)
             <input
               type="text"
               value={deviceMakeModel}
               onChange={(e) => setDeviceMakeModel(e.target.value)}
               placeholder="e.g. Samsung Galaxy S23 (Android 15) / Dell Latitude Win 11"
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
             Device Serial / IMEI / MAC / Account Identifier
             <input
               type="text"
               value={deviceSerialImei}
               onChange={(e) => setDeviceSerialImei(e.target.value)}
               placeholder="e.g. IMEI 35XXXXXXXXXXXXX or Host Serial"
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e] sm:col-span-2">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155] sm:col-span-2">
             Chain-of-Custody Acquisition Method &amp; Source Origin
             <input
               type="text"
               value={acquisitionSource}
               onChange={(e) => setAcquisitionSource(e.target.value)}
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
             Acquisition date &amp; time
             <input
               type="datetime-local"
               value={acquiredAt}
               onChange={(e) => setAcquiredAt(e.target.value)}
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
             Acquired by (name / badge no.)
             <input
               type="text"
               value={acquiredBy}
               onChange={(e) => setAcquiredBy(e.target.value)}
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e] sm:col-span-2">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155] sm:col-span-2">
             Acquisition method (determines how strongly origin can be defended)
             <select
               value={acquisitionMethod}
               onChange={(e) => setAcquisitionMethod(e.target.value)}
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             >
               {ACQUISITION_METHODS.map((m) => (
                 <option key={m} value={m}>
@@ -338,100 +338,100 @@ export function BsaCertificateModal({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e] sm:col-span-2">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155] sm:col-span-2">
             Source-side hash / tool note (hash taken on the device or write-blocker BEFORE copying, if any)
             <input
               type="text"
               value={sourceHashNote}
               onChange={(e) => setSourceHashNote(e.target.value)}
               placeholder="e.g. write-blocker model, SHA-256 of image (leave blank if none exists)"
-              className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+              className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
             />
           </label>
           {mode === "POLICE_IO" && (
             <>
-              <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+              <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
                 Part B — Certifying Expert / Examiner Name &amp; ID
                 <input
                   type="text"
                   value={expertName}
                   onChange={(e) => setExpertName(e.target.value)}
-                  className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+                  className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e]">
+              <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155]">
                 Part B — Expert Qualification / Unit / FSL Lab
                 <input
                   type="text"
                   value={expertQualification}
                   onChange={(e) => setExpertQualification(e.target.value)}
-                  className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+                  className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
                 />
               </label>
             </>
           )}
           {mode === "CITIZEN_1930" && (
-            <label className="flex flex-col gap-1 text-xs font-semibold text-[#2c3e4e] sm:col-span-2">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-[#334155] sm:col-span-2">
               1930 / cybercrime.gov.in Incident Note (Suspect handle / UPI ID / disputed amount)
               <input
                 type="text"
                 value={incidentSummary}
                 onChange={(e) => setIncidentSummary(e.target.value)}
                 placeholder="e.g. Disputed UPI UTR... from +91-XXXXXXXXXX"
-                className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-normal text-[#081825]"
+                className="rounded border border-[#94a3b8] bg-[#ffffff] px-2.5 py-1.5 text-xs font-normal text-[#0f172a]"
               />
             </label>
           )}
         </div>
 
         {/* Chain of custody + completeness (hidden on print; custody table prints below) */}
-        <div className="no-print mb-6 rounded-md border border-[#bfcfde] bg-[#fff8e6] p-3.5 text-xs">
-          <div className="font-bold text-[#081825]">Chain of custody (hash-linked, append-only)</div>
+        <div className="no-print mb-6 rounded-md border border-[#cbd5e1] bg-[#e9edf2] p-3.5 text-xs">
+          <div className="font-bold text-[#0f172a]">Chain of custody (hash-linked, append-only)</div>
           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-4">
-            <input value={evActor} onChange={(e) => setEvActor(e.target.value)} placeholder="Person / badge" className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2 py-1.5 text-[#081825]" />
-            <input value={evAction} onChange={(e) => setEvAction(e.target.value)} placeholder="Action" className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2 py-1.5 text-[#081825]" />
-            <input value={evLocation} onChange={(e) => setEvLocation(e.target.value)} placeholder="Place" className="rounded border border-[#8fa9c2] bg-[#fffdf7] px-2 py-1.5 text-[#081825]" />
-            <button type="button" onClick={addCustody} className="inline-flex items-center justify-center gap-1 rounded bg-[#081825] px-3 py-1.5 font-semibold text-[#fffdf7] hover:bg-[#2d120d]">
+            <input value={evActor} onChange={(e) => setEvActor(e.target.value)} placeholder="Person / badge" className="rounded border border-[#94a3b8] bg-[#ffffff] px-2 py-1.5 text-[#0f172a]" />
+            <input value={evAction} onChange={(e) => setEvAction(e.target.value)} placeholder="Action" className="rounded border border-[#94a3b8] bg-[#ffffff] px-2 py-1.5 text-[#0f172a]" />
+            <input value={evLocation} onChange={(e) => setEvLocation(e.target.value)} placeholder="Place" className="rounded border border-[#94a3b8] bg-[#ffffff] px-2 py-1.5 text-[#0f172a]" />
+            <button type="button" onClick={addCustody} className="inline-flex items-center justify-center gap-1 rounded bg-[#0f172a] px-3 py-1.5 font-semibold text-[#ffffff] hover:bg-[#1a3e6f]">
               <Plus className="h-3.5 w-3.5" /> Log transfer
             </button>
           </div>
           {weakOrigin && (
-            <p className="mt-2 rounded border border-[#940400]/30 bg-[#f9e6e5] p-2 text-[#940400]">
+            <p className="mt-2 rounded border border-[#991b1b]/30 bg-[#fef2f2] p-2 text-[#991b1b]">
               Origin warning: third-party-forwarded files cannot be authenticated by hashing. Obtain the
               original from the source (bank/telecom/platform) before relying on it.
             </p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-3">
             {missing.length === 0 ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-[#081825]">
-                <CheckCircle2 className="h-4 w-4 text-[#081825]" /> All particulars filled — ready for signature
+              <span className="inline-flex items-center gap-1 font-semibold text-[#0f172a]">
+                <CheckCircle2 className="h-4 w-4 text-[#0f172a]" /> All particulars filled — ready for signature
               </span>
             ) : (
-              <span className="font-semibold text-[#940400]">Incomplete ({missing.length}): {missing.join(" · ")}</span>
+              <span className="font-semibold text-[#991b1b]">Incomplete ({missing.length}): {missing.join(" · ")}</span>
             )}
-            <button type="button" onClick={downloadParticulars} disabled={!digest} className="inline-flex items-center gap-1 rounded border border-[#8fa9c2] bg-[#fffdf7] px-3 py-1.5 font-semibold text-[#081825] hover:bg-[#eef3f7] disabled:opacity-40">
+            <button type="button" onClick={downloadParticulars} disabled={!digest} className="inline-flex items-center gap-1 rounded border border-[#94a3b8] bg-[#ffffff] px-3 py-1.5 font-semibold text-[#0f172a] hover:bg-[#f1f5f9] disabled:opacity-40">
               <Download className="h-3.5 w-3.5" /> Download particulars JSON to sign with DSC
             </button>
           </div>
-          <div className="mt-1 break-all font-mono text-[10px] text-[#536575]">Particulars SHA-256: {digest || "…"}</div>
+          <div className="mt-1 break-all font-mono text-[10px] text-[#475569]">Particulars SHA-256: {digest || "…"}</div>
         </div>
 
         {/* Printable Statutory Schedule Document */}
-        <div className="border-2 border-[#081825] bg-[#fffdf7] p-5 sm:p-7">
-          <div className="border-b-2 border-[#081825] pb-3 text-center">
-            <div className="text-[11px] font-bold tracking-wider text-[#2c3e4e] uppercase">
+        <div className="border-2 border-[#0f172a] bg-[#ffffff] p-5 sm:p-7">
+          <div className="border-b-2 border-[#0f172a] pb-3 text-center">
+            <div className="text-[11px] font-bold tracking-wider text-[#334155] uppercase">
               THE SCHEDULE — [See Section 63(4)(c) of the Bharatiya Sakshya Adhiniyam, 2023]
             </div>
             <h1 className="mt-1 font-serif text-lg font-bold text-[#0b0b0b] sm:text-xl">
               ELECTRONIC RECORD CERTIFICATE WORKSHEET (PART A &amp; PART B)
             </h1>
-            <div className="mt-1 font-mono text-xs text-[#2c3e4e]">
+            <div className="mt-1 font-mono text-xs text-[#334155]">
               Case / Intake Ref: <strong>{caseId}</strong> · Hash Intake Timestamp: {nowIst}
             </div>
           </div>
 
           {/* Scope & Authenticity Disclaimer printed directly on page */}
-          <div className="mt-3 border border-[#8fa9c2] bg-[#eef3f7] px-3 py-2 text-[10.5px] leading-snug text-[#081825]">
+          <div className="mt-3 border border-[#94a3b8] bg-[#f1f5f9] px-3 py-2 text-[10.5px] leading-snug text-[#0f172a]">
             <strong>EVIDENTIARY SCOPE:</strong> (1) SHA-256 digests below prove{" "}
             <strong>post-acquisition byte integrity</strong> (that files have not changed since
             hashing); pre-acquisition origin authenticity must be established via bank/telecom
@@ -441,10 +441,10 @@ export function BsaCertificateModal({
 
           {/* PART A */}
           <section className="mt-4">
-            <h2 className="bg-[#081825] px-2.5 py-1 text-xs font-bold tracking-wide text-[#fff8e6] uppercase">
+            <h2 className="bg-[#0f172a] px-2.5 py-1 text-xs font-bold tracking-wide text-[#e9edf2] uppercase">
               PART A — To Be Filled by the Party / Person in Charge of the Computer or Device
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[#081825]">
+            <p className="mt-2 text-xs leading-relaxed text-[#0f172a]">
               I,{" "}
               <strong className="underline">
                 {custodianName.trim() || "___________________________"}
@@ -455,7 +455,7 @@ export function BsaCertificateModal({
               feeding of information in ordinary course of activities, and proper operating order):
             </p>
 
-            <div className="mt-2 grid grid-cols-1 gap-1.5 border border-[#bfcfde] bg-[#eef3f7] p-2.5 text-[11px] sm:grid-cols-2">
+            <div className="mt-2 grid grid-cols-1 gap-1.5 border border-[#cbd5e1] bg-[#f1f5f9] p-2.5 text-[11px] sm:grid-cols-2">
               <div>
                 <strong>Device Make / Model / OS:</strong>{" "}
                 {deviceMakeModel.trim() || "___________________________"}
@@ -476,30 +476,30 @@ export function BsaCertificateModal({
             </div>
 
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse border border-[#8fa9c2] text-left text-[10.5px]">
+              <table className="w-full border-collapse border border-[#94a3b8] text-left text-[10.5px]">
                 <thead>
-                  <tr className="bg-[#eef3f7] text-[#081825]">
-                    <th className="border border-[#8fa9c2] px-2 py-1.5 font-bold">ID</th>
-                    <th className="border border-[#8fa9c2] px-2 py-1.5 font-bold">Artifact Name</th>
-                    <th className="border border-[#8fa9c2] px-2 py-1.5 font-bold">Record Class</th>
-                    <th className="border border-[#8fa9c2] px-2 py-1.5 font-bold">
+                  <tr className="bg-[#f1f5f9] text-[#0f172a]">
+                    <th className="border border-[#94a3b8] px-2 py-1.5 font-bold">ID</th>
+                    <th className="border border-[#94a3b8] px-2 py-1.5 font-bold">Artifact Name</th>
+                    <th className="border border-[#94a3b8] px-2 py-1.5 font-bold">Record Class</th>
+                    <th className="border border-[#94a3b8] px-2 py-1.5 font-bold">
                       Post-Intake Integrity Digest (SHA-256)
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {files.map((ef) => (
-                    <tr key={ef.file_id} className="odd:bg-[#fffdf7] even:bg-[#eef3f7]/50">
-                      <td className="border border-[#bfcfde] px-2 py-1 font-mono font-semibold">
+                    <tr key={ef.file_id} className="odd:bg-[#ffffff] even:bg-[#f1f5f9]/50">
+                      <td className="border border-[#cbd5e1] px-2 py-1 font-mono font-semibold">
                         {ef.file_id}
                       </td>
-                      <td className="border border-[#bfcfde] px-2 py-1 font-medium">
+                      <td className="border border-[#cbd5e1] px-2 py-1 font-medium">
                         {ef.original_name}
                       </td>
-                      <td className="border border-[#bfcfde] px-2 py-1">
+                      <td className="border border-[#cbd5e1] px-2 py-1">
                         {humanizeFileType(ef.source_type)}
                       </td>
-                      <td className="border border-[#bfcfde] px-2 py-1 break-all font-mono text-[9.5px]">
+                      <td className="border border-[#cbd5e1] px-2 py-1 break-all font-mono text-[9.5px]">
                         {ef.sha256_hash}
                       </td>
                     </tr>
@@ -510,10 +510,10 @@ export function BsaCertificateModal({
           </section>
 
           <section className="mt-4">
-            <h2 className="bg-[#2d120d] px-2.5 py-1 text-xs font-bold tracking-wide text-[#fff8e6] uppercase">
+            <h2 className="bg-[#1a3e6f] px-2.5 py-1 text-xs font-bold tracking-wide text-[#e9edf2] uppercase">
               Acquisition &amp; Chain of Custody
             </h2>
-            <div className="mt-2 border border-[#bfcfde] bg-[#eef3f7]/70 p-2.5 text-[11px]">
+            <div className="mt-2 border border-[#cbd5e1] bg-[#f1f5f9]/70 p-2.5 text-[11px]">
               <div><strong>Acquired:</strong> {acquiredAt ? acquiredAt.replace("T", " ") : "__________"} by {acquiredBy.trim() || "__________"}</div>
               <div><strong>Method:</strong> {acquisitionMethod || "__________"}</div>
               <div><strong>Source-side hash / tool:</strong> {sourceHashNote.trim() || "NONE RECORDED — origin rests on custody log and corroboration only"}</div>
@@ -522,27 +522,27 @@ export function BsaCertificateModal({
                   <tbody>
                     {custody.map((c, i) => (
                       <tr key={c.entry_hash}>
-                        <td className="border border-[#bfcfde] px-1.5 py-0.5">{i + 1}</td>
-                        <td className="border border-[#bfcfde] px-1.5 py-0.5">{c.at}</td>
-                        <td className="border border-[#bfcfde] px-1.5 py-0.5">{c.actor}</td>
-                        <td className="border border-[#bfcfde] px-1.5 py-0.5">{c.action} @ {c.location || "—"}</td>
-                        <td className="border border-[#bfcfde] px-1.5 py-0.5 break-all font-mono">{c.entry_hash.slice(0, 16)}…</td>
+                        <td className="border border-[#cbd5e1] px-1.5 py-0.5">{i + 1}</td>
+                        <td className="border border-[#cbd5e1] px-1.5 py-0.5">{c.at}</td>
+                        <td className="border border-[#cbd5e1] px-1.5 py-0.5">{c.actor}</td>
+                        <td className="border border-[#cbd5e1] px-1.5 py-0.5">{c.action} @ {c.location || "—"}</td>
+                        <td className="border border-[#cbd5e1] px-1.5 py-0.5 break-all font-mono">{c.entry_hash.slice(0, 16)}…</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               )}
-              <div className="mt-1 break-all font-mono text-[9.5px] text-[#536575]">Particulars SHA-256 (sign this): {digest}</div>
+              <div className="mt-1 break-all font-mono text-[9.5px] text-[#475569]">Particulars SHA-256 (sign this): {digest}</div>
             </div>
           </section>
 
           {/* PART B */}
           <section className="mt-4">
-            <h2 className="bg-[#081825] px-2.5 py-1 text-xs font-bold tracking-wide text-[#fff8e6] uppercase">
+            <h2 className="bg-[#0f172a] px-2.5 py-1 text-xs font-bold tracking-wide text-[#e9edf2] uppercase">
               PART B — To Be Filled by the Expert &amp; Technical Triage Annex [Sec. 63(4)(c)]
             </h2>
 
-            <p className="mt-2 text-[11.5px] leading-relaxed text-[#081825]">
+            <p className="mt-2 text-[11.5px] leading-relaxed text-[#0f172a]">
               I,{" "}
               <strong className="underline">
                 {expertName.trim() || "___________________________"}
@@ -555,27 +555,27 @@ export function BsaCertificateModal({
 
             <div className="mt-2.5 space-y-1.5 text-[11px]">
               {alertFindings.length === 0 ? (
-                <p className="text-[#2c3e4e]">
+                <p className="text-[#334155]">
                   No automated cross-source discrepancy or metadata alerts triggered.
                 </p>
               ) : (
                 alertFindings.map((f) => {
                   const h = humanizeFinding(f);
                   return (
-                    <div key={f.finding_id} className="border border-[#bfcfde] p-2">
+                    <div key={f.finding_id} className="border border-[#cbd5e1] p-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-[#081825]">
+                        <span className="font-bold text-[#0f172a]">
                           [{f.finding_id}] {h.title}
                         </span>
-                        <span className="font-mono text-[10px] font-semibold text-[#2c3e4e]">
+                        <span className="font-mono text-[10px] font-semibold text-[#334155]">
                           Triage: {f.confidence}
                           {f.review_decision
                             ? ` · Examiner: ${formatReviewAction(f.review_decision.action)}`
                             : " · Pending Examiner Sign-off"}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[10.5px] text-[#2c3e4e]">{f.summary}</p>
-                      <div className="mt-0.5 font-mono text-[9.5px] text-[#536575]">
+                      <p className="mt-0.5 text-[10.5px] text-[#334155]">{f.summary}</p>
+                      <div className="mt-0.5 font-mono text-[9.5px] text-[#475569]">
                         Source Pointer:{" "}
                         {f.evidence_pointers
                           .map((p) => `${p.original_name}@${p.locator} [SHA256:${p.sha256.slice(0, 12)}…]`)
@@ -587,7 +587,7 @@ export function BsaCertificateModal({
               )}
 
               {controlFindings.length > 0 && (
-                <div className="border border-[#bfcfde] bg-[#eef3f7] p-2 text-[10.5px] text-[#2c3e4e]">
+                <div className="border border-[#cbd5e1] bg-[#f1f5f9] p-2 text-[10.5px] text-[#334155]">
                   <strong>Non-Escalated Controls / Inconclusive Checks ({controlFindings.length}):</strong>{" "}
                   {controlFindings.map((c) => `${c.finding_id} (${c.category})`).join(", ")}.
                 </div>
@@ -595,16 +595,16 @@ export function BsaCertificateModal({
             </div>
 
             {mode === "POLICE_IO" && (
-              <div className="mt-2.5 rounded border border-[#8fa9c2] bg-[#eef3f7] p-2 text-[10.5px]">
+              <div className="mt-2.5 rounded border border-[#94a3b8] bg-[#f1f5f9] p-2 text-[10.5px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 font-bold text-[#081825]">
-                    <ShieldCheck className={`h-3.5 w-3.5 ${auditValid ? "text-[#081825]" : "text-[#940400]"}`} />
+                  <span className="inline-flex items-center gap-1 font-bold text-[#0f172a]">
+                    <ShieldCheck className={`h-3.5 w-3.5 ${auditValid ? "text-[#0f172a]" : "text-[#991b1b]"}`} />
                     Examiner Decision Hash-Chain:{" "}
                     {auditValid ? "INTACT" : "BROKEN / TAMPER DETECTED"}
                   </span>
-                  <span className="font-mono text-[#2c3e4e]">Logged Decisions: {reviews.length}</span>
+                  <span className="font-mono text-[#334155]">Logged Decisions: {reviews.length}</span>
                 </div>
-                <div className="mt-0.5 break-all font-mono text-[9.5px] text-[#536575]">
+                <div className="mt-0.5 break-all font-mono text-[9.5px] text-[#475569]">
                   GENESIS_00000000 → {latestChainHash}
                 </div>
               </div>
@@ -612,20 +612,20 @@ export function BsaCertificateModal({
           </section>
 
           {/* Dual Statutory Signatures */}
-          <div className="mt-5 grid grid-cols-2 gap-6 border-t border-[#8fa9c2] pt-3 text-xs">
+          <div className="mt-5 grid grid-cols-2 gap-6 border-t border-[#94a3b8] pt-3 text-xs">
             <div>
-              <div className="font-bold text-[#081825]">
+              <div className="font-bold text-[#0f172a]">
                 Part A Signature — Person in Charge of Device
               </div>
-              <div className="mt-6 border-t border-dashed border-[#8fa9c2] pt-1 text-[10.5px] text-[#536575]">
+              <div className="mt-6 border-t border-dashed border-[#94a3b8] pt-1 text-[10.5px] text-[#475569]">
                 {custodianName.trim() || "Name"}, Place &amp; Date
               </div>
             </div>
             <div>
-              <div className="font-bold text-[#081825]">
+              <div className="font-bold text-[#0f172a]">
                 Part B Signature — Certifying Expert [Sec. 63(4)(c)]
               </div>
-              <div className="mt-6 border-t border-dashed border-[#8fa9c2] pt-1 text-[10.5px] text-[#536575]">
+              <div className="mt-6 border-t border-dashed border-[#94a3b8] pt-1 text-[10.5px] text-[#475569]">
                 {expertName.trim() || "Expert Name / Seal"}, Qualification &amp; Date
               </div>
             </div>

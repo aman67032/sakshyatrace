@@ -52,24 +52,24 @@ export function FullTimelineView({ events }: FullTimelineViewProps) {
   }, [events, sourceFilter, query]);
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#bfcfde] pb-3.5">
+    <div className="flex flex-col gap-4 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#cbd5e1] pb-3.5">
         <div>
-          <h2 className="text-base font-semibold text-[#081825] tabular-nums">
+          <h2 className="text-base font-semibold text-[#0f172a] tabular-nums">
             Unified chronological timeline ({rows.length} events)
           </h2>
-          <p className="mt-0.5 text-xs text-[#2c3e4e]">
+          <p className="mt-0.5 text-xs text-[#334155]">
             All bank transfers, calls, WhatsApp messages, and ENF-recovered audio aligned to IST.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-[#940400]/30 bg-[#f9e6e5] px-3 py-1.5 text-xs text-[#940400]">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#940400]" />
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-[#991b1b]/30 bg-[#fef2f2] px-3 py-1.5 text-xs text-[#991b1b]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#991b1b]" />
           <span>Missing-timezone call:</span>
           <button
             type="button"
             onClick={() => setTzAssumeUtc((v) => !v)}
-            className="pressable min-h-[34px] rounded border border-[#940400]/40 bg-[#fffdf7] px-2.5 font-mono text-[11px] font-medium text-[#940400] hover:bg-[#f2e8e5]"
+            className="pressable min-h-[34px] rounded border border-[#991b1b]/40 bg-[#ffffff] px-2.5 font-mono text-[11px] font-medium text-[#991b1b] hover:bg-[#e8eff7]"
           >
             {tzAssumeUtc ? "Previewing as UTC (+05:30 IST)" : "Previewing as local IST"}
           </button>
@@ -95,8 +95,8 @@ export function FullTimelineView({ events }: FullTimelineViewProps) {
               onClick={() => setSourceFilter(key)}
               className={`pressable min-h-[40px] rounded-md px-3 text-xs font-medium sm:min-h-[34px] ${
                 sourceFilter === key
-                  ? "bg-[#2d120d] text-[#fffdf7]"
-                  : "bg-[#fff8e6] text-[#2c3e4e] hover:bg-[#eef3f7] border border-[#bfcfde]"
+                  ? "bg-[#1a3e6f] text-[#ffffff]"
+                  : "bg-[#e9edf2] text-[#334155] hover:bg-[#f1f5f9] border border-[#cbd5e1]"
               }`}
             >
               {label}
@@ -105,14 +105,14 @@ export function FullTimelineView({ events }: FullTimelineViewProps) {
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#536575]" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#475569]" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by UTR, amount, or word…"
             aria-label="Search timeline events"
-            className="w-full rounded-md border border-[#8fa9c2] bg-[#fffdf7] py-1.5 pr-3 pl-8 text-base text-[#081825] placeholder:text-[#536575] sm:text-xs"
+            className="w-full rounded-md border border-[#94a3b8] bg-[#ffffff] py-1.5 pr-3 pl-8 text-base text-[#0f172a] placeholder:text-[#475569] sm:text-xs"
           />
         </div>
       </div>
@@ -121,16 +121,16 @@ export function FullTimelineView({ events }: FullTimelineViewProps) {
       <div className="contain-scroll overflow-x-auto">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-[#8fa9c2] text-[11px] font-semibold uppercase tracking-[0.04em] text-[#536575]">
+            <tr className="border-b border-[#94a3b8] text-[11px] font-semibold uppercase tracking-[0.04em] text-[#475569]">
               <th className="py-2.5 pr-4">IST time</th>
               <th className="py-2.5 pr-4">Source</th>
               <th className="py-2.5">Details</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#bfcfde]">
+          <tbody className="divide-y divide-[#cbd5e1]">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={3} className="py-8 text-center text-xs text-[#536575]">
+                <td colSpan={3} className="py-8 text-center text-xs text-[#475569]">
                   No timeline events match your current filter.
                 </td>
               </tr>
@@ -150,22 +150,22 @@ export function FullTimelineView({ events }: FullTimelineViewProps) {
                     })()
                   : formatIst(ev.ts_utc);
                 return (
-                  <tr key={ev.event_id} className={isAmb ? "bg-[#f9e6e5]/60" : "hover:bg-[#eef3f7]/60"}>
-                    <td className="py-2.5 pr-4 align-top font-mono text-[11.5px] whitespace-nowrap text-[#081825] tabular-nums">
+                  <tr key={ev.event_id} className={isAmb ? "bg-[#fef2f2]/60" : "hover:bg-[#f1f5f9]/60"}>
+                    <td className="py-2.5 pr-4 align-top font-mono text-[11.5px] whitespace-nowrap text-[#0f172a] tabular-nums">
                       <span className="inline-flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-[#536575]" />
+                        <Clock className="h-3.5 w-3.5 text-[#475569]" />
                         {displayTime}
                       </span>
                     </td>
                     <td className="py-2.5 pr-4 align-top">
-                      <span className="font-medium text-[#081825]">
+                      <span className="font-medium text-[#0f172a]">
                         {humanizeFileType(ev.source_type as EvidenceFile["source_type"])}
                       </span>
-                      <div className="font-mono text-[10.5px] text-[#536575]">
+                      <div className="font-mono text-[10.5px] text-[#475569]">
                         {ev.source_locator}
                       </div>
                     </td>
-                    <td className="py-2.5 align-top text-xs leading-relaxed text-[#2c3e4e]">
+                    <td className="py-2.5 align-top text-xs leading-relaxed text-[#334155]">
                       {ev.raw_excerpt}
                     </td>
                   </tr>

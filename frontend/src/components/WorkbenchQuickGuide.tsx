@@ -58,10 +58,10 @@ export function WorkbenchQuickGuide() {
       <button
         type="button"
         onClick={openModal}
-        className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#fffdf7] px-2.5 text-xs font-medium text-[#2c3e4e] hover:bg-[#eef3f7] hover:text-[#081825]"
+        className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 text-xs font-medium text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
         title="Open quick triage guide"
       >
-        <HelpCircle className="h-3.5 w-3.5 text-[#2d120d]" />
+        <HelpCircle className="h-3.5 w-3.5 text-[#1a3e6f]" />
         Guide
       </button>
 
@@ -72,14 +72,14 @@ export function WorkbenchQuickGuide() {
         onClick={(e) => {
           if (e.target === e.currentTarget) closeModal();
         }}
-        className="dialog-material m-auto max-w-lg rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4 text-[#081825]"
+        className="dialog-material m-auto max-w-lg rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4 text-[#0f172a]"
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 id="quick-guide-title" className="text-sm font-bold text-[#0b0b0b]">
               Quick triage guide
             </h2>
-            <p className="mt-0.5 text-xs text-[#2c3e4e]">
+            <p className="mt-0.5 text-xs text-[#334155]">
               1. Pick a problem → 2. Check the proof → 3. Confirm or Reject
             </p>
           </div>
@@ -87,7 +87,7 @@ export function WorkbenchQuickGuide() {
             <button
               type="button"
               onClick={() => setPaused((p) => !p)}
-              className="pressable inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#bfcfde] bg-[#eef3f7] px-2 py-1 text-xs font-semibold text-[#081825] hover:bg-[#fff8e6]"
+              className="pressable inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-1 text-xs font-semibold text-[#0f172a] hover:bg-[#e9edf2]"
             >
               {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
               {paused ? "Play" : "Pause"}
@@ -96,14 +96,14 @@ export function WorkbenchQuickGuide() {
               type="button"
               onClick={closeModal}
               aria-label="Close guide"
-              className="pressable inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[#bfcfde] bg-[#eef3f7] text-[#081825] hover:bg-[#fff8e6]"
+              className="pressable inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a] hover:bg-[#e9edf2]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fff8e6]">
+        <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#e9edf2]">
           {open && (
             <Stage<GuideState>
               key={paused ? "guide-paused" : "guide-auto"}
@@ -113,7 +113,7 @@ export function WorkbenchQuickGuide() {
               poster={{ selected: 1, inspected: true, confirmed: true, reviewed: 1 }}
               script={script}
               cursor={paused ? undefined : { at: "g-row", ripple: true }}
-              accent="#2d120d"
+              accent="#1a3e6f"
               greys="warm"
               unframed
             >
@@ -126,7 +126,7 @@ export function WorkbenchQuickGuide() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    background: "#fff8e6",
+                    background: "#e9edf2",
                   }}
                 >
                   <Window
@@ -143,8 +143,8 @@ export function WorkbenchQuickGuide() {
                       <div
                         style={{
                           padding: 10,
-                          borderRight: "1px solid #bfcfde",
-                          background: "#eef3f7",
+                          borderRight: "1px solid #cbd5e1",
+                          background: "#f1f5f9",
                         }}
                       >
                         <div
@@ -152,8 +152,8 @@ export function WorkbenchQuickGuide() {
                           style={{
                             borderRadius: 6,
                             padding: 8,
-                            background: "#fffdf7",
-                            border: s.selected ? "1.5px solid #2d120d" : "1px solid #bfcfde",
+                            background: "#ffffff",
+                            border: s.selected ? "1.5px solid #1a3e6f" : "1px solid #cbd5e1",
                           }}
                         >
                           <Badge tone="danger">Step 1</Badge>
@@ -172,7 +172,7 @@ export function WorkbenchQuickGuide() {
                           style={{
                             marginTop: 8,
                             fontSize: 11,
-                            color: "#536575",
+                            color: "#475569",
                             fontFamily: "var(--ss-mono)",
                           }}
                         >
@@ -186,7 +186,7 @@ export function WorkbenchQuickGuide() {
                           display: "flex",
                           flexDirection: "column",
                           justifyContent: "space-between",
-                          background: "#fffdf7",
+                          background: "#ffffff",
                         }}
                       >
                         <div
@@ -194,8 +194,8 @@ export function WorkbenchQuickGuide() {
                           style={{
                             borderRadius: 6,
                             padding: 10,
-                            border: s.inspected ? "1.5px solid #081825" : "1px solid #bfcfde",
-                            background: s.inspected ? "#eef3f7" : "#fff8e6",
+                            border: s.inspected ? "1.5px solid #0f172a" : "1px solid #cbd5e1",
+                            background: s.inspected ? "#f1f5f9" : "#e9edf2",
                           }}
                         >
                           <Badge tone={s.inspected ? "accent" : "neutral"}>Step 2</Badge>
@@ -217,7 +217,7 @@ export function WorkbenchQuickGuide() {
                             variant={s.confirmed ? "secondary" : "primary"}
                             size="medium"
                             icon={
-                              s.confirmed ? <CheckCircle2 size={13} color="#081825" /> : undefined
+                              s.confirmed ? <CheckCircle2 size={13} color="#0f172a" /> : undefined
                             }
                           >
                             {s.confirmed ? "Confirmed" : "Confirm issue"}
