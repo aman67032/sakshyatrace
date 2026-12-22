@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SakshyaTrace — National-Scale Forensic Architecture Diagram</title>
+  <!-- Self-contained rendering: system monospace stack, no web-font fetch.
+       The two scripts below are OPTIONAL and power only the PNG/PDF export
+       buttons; the diagram renders fully offline without them. -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+      background: #020617;
+      min-height: 100vh;
+      padding: 2rem;
+      color: white;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    .header {
+      margin-bottom: 1.75rem;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .pulse-dot {
+      width: 12px;
+      height: 12px;
+      background: #22d3ee;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.85rem;
+      margin-left: 1.75rem;
+    }
+
+    .diagram-container {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 1rem;
+      border: 1px solid #1e293b;
+      padding: 1.25rem;
+      overflow-x: auto;
+    }
+
+    svg {
+      width: 100%;
+      min-width: 960px;
+      display: block;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-top: 1.75rem;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 0.75rem;
+      border: 1px solid #1e293b;
+      padding: 1.25rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+
+    .card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .card ul {
+      list-style: none;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      line-height: 1.5;
+    }
+
+    .card li {
+      margin-bottom: 0.4rem;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: #64748b;
+      font-size: 0.75rem;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      margin-left: auto;
+      flex-shrink: 0;
+      align-items: center;
+    }
+    .toolbar-toggle {
+      background: transparent;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0.35rem 0.6rem;
+      border-radius: 0.375rem;
+      transition: color 0.2s, background 0.2s;
+    }
+    .toolbar-toggle:hover { color: #ffffff; background: rgba(30, 41, 59, 0.6); }
+    .toolbar-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .toolbar:not(.expanded) .toolbar-actions { display: none; }
+    .toolbar-actions button {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.375rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .toolbar-actions button:hover {
+      background: rgba(51, 65, 85, 0.9);
+      color: white;
+      border-color: #64748b;
+    }
+
+    @media print {
+      body { background: #020617; padding: 1rem; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>SakshyaTrace — National 1930 Cyber-Forensics Architecture</h1>
+        <div class="toolbar expanded">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Toggle export options" aria-label="Toggle export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">Zero-Upload Citizen Edge (500k DAU · 0 B stored) · 100k Evidence Uploads/Day (2.0 PB 7-Yr WORM) · 50-Sensor Indian 50 Hz ENF Consensus Grid</p>
+    </div>
+
+    <!-- Main Diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 1120 760" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-cyan" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#22d3ee" />
+          </marker>
+          <marker id="arrow-emerald" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#34d399" />
+          </marker>
+          <marker id="arrow-violet" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#a78bfa" />
+          </marker>
+          <marker id="arrow-orange" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#fb923c" />
+          </marker>
+          <marker id="arrow-amber" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#fbbf24" />
+          </marker>
+          <marker id="arrow-rose" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 9 3, 0 6" fill="#fb7185" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- 1. Background Grid -->
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- 2. Trust / Region Boundaries (drawn behind arrows & boxes) -->
+        <!-- Citizen Zero-Upload Trust Zone -->
+        <rect x="20" y="25" width="215" height="230" rx="12" fill="rgba(8, 51, 68, 0.16)" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="6,4"/>
+        <text x="32" y="45" fill="#22d3ee" font-size="10" font-weight="600">CITIZEN EDGE (0-UPLOAD)</text>
+        <text x="32" y="59" fill="#94a3b8" font-size="8">500k DAU · 0 B server storage</text>
+
+        <!-- India Sovereign Cloud Region -->
+        <rect x="275" y="25" width="825" height="635" rx="12" fill="rgba(251, 191, 36, 0.04)" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="8,4"/>
+        <text x="290" y="45" fill="#fbbf24" font-size="10" font-weight="600">INDIA SOVEREIGN CLOUD · ap-south-1 (Mumbai) + ap-south-2 DR (Hyderabad)</text>
+
+        <!-- Security Perimeter around Auth & Gateway -->
+        <rect x="295" y="195" width="185" height="175" rx="8" fill="transparent" stroke="#fb7185" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="305" y="211" fill="#fb7185" font-size="8" font-weight="600">sg-auth-perimeter :443</text>
+
+        <!-- 3. Arrows (drawn BEFORE component boxes so they sit cleanly behind masked boxes) -->
+        <!-- ① CDN -> Citizen Browser -->
+        <line x1="308" y1="108" x2="217" y2="108" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow-cyan)"/>
+        <rect x="231" y="88" width="60" height="14" rx="3" fill="#020617"/>
+        <text x="261" y="98" fill="#22d3ee" font-size="8" text-anchor="middle">① Static JS</text>
+
+        <!-- ② Investigator -> Auth Gateway -->
+        <line x1="215" y1="322" x2="310" y2="322" stroke="#fb7185" stroke-width="1.6" marker-end="url(#arrow-rose)"/>
+        <rect x="225" y="302" width="74" height="14" rx="3" fill="#020617"/>
+        <text x="262" y="312" fill="#fb7185" font-size="8" text-anchor="middle">② HTTPS/HMAC</text>
+
+        <!-- ③ Investigator -> Direct Presigned Upload to WORM Blob Vault (dashed bypass, clean y=396 rail) -->
+        <path d="M 127 352 L 127 396 L 935 396 L 935 272" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow-amber)"/>
+        <rect x="178" y="378" width="388" height="14" rx="3" fill="#020617"/>
+        <text x="372" y="388" fill="#fbbf24" font-size="8" text-anchor="middle">③ Direct Presigned Multipart Upload (SHA-256 · 27.8 MB/s · bypasses 4.5 MB cap)</text>
+
+        <!-- Auth -> Next.js / FastAPI Core -->
+        <line x1="464" y1="322" x2="528" y2="322" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrow-emerald)"/>
+        <text x="496" y="313" fill="#94a3b8" font-size="8" text-anchor="middle">TLS</text>
+
+        <!-- API -> Metadata + Hash Chain to Postgres (clean orthogonal elbow) -->
+        <path d="M 700 296 L 782 296 L 782 115 L 863 115" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow-violet)"/>
+        <rect x="722" y="96" width="116" height="14" rx="3" fill="#020617"/>
+        <text x="780" y="106" fill="#a78bfa" font-size="8" text-anchor="middle">④ Case + Hash Chain</text>
+
+        <!-- API -> Event Bus (Kafka/SQS) -->
+        <line x1="615" y1="353" x2="615" y2="452" stroke="#fb923c" stroke-width="1.6" marker-end="url(#arrow-orange)"/>
+        <rect x="622" y="414" width="76" height="14" rx="3" fill="#020617"/>
+        <text x="660" y="424" fill="#fb923c" font-size="8" text-anchor="middle">⑤ Enqueue Job</text>
+
+        <!-- Event Bus -> CPU Forensic Workers & GPU ENF Workers -->
+        <line x1="560" y1="490" x2="435" y2="538" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow-emerald)"/>
+        <line x1="670" y1="490" x2="735" y2="538" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow-emerald)"/>
+
+        <!-- GPU ENF Workers -> ENF Consensus Cache (routed cleanly up-and-right into left edge of Cache) -->
+        <path d="M 755 540 L 755 463 L 878 463" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow-cyan)"/>
+        <rect x="765" y="445" width="98" height="14" rx="3" fill="#020617"/>
+        <text x="814" y="455" fill="#38bdf8" font-size="8" text-anchor="middle">⑥ 1-Hz ENF Match</text>
+
+        <!-- 50 Sensors -> ENF Ingest Hub -> TimescaleDB & Redis Ring -->
+        <line x1="215" y1="575" x2="296" y2="575" stroke="#fbbf24" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+        <rect x="220" y="555" width="72" height="14" rx="3" fill="#020617"/>
+        <text x="256" y="565" fill="#fbbf24" font-size="8" text-anchor="middle">⑦ 1-Hz Stream</text>
+
+        <path d="M 383 612 L 383 640 L 977 640 L 977 614" fill="none" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow-violet)"/>
+        <rect x="520" y="623" width="320" height="14" rx="3" fill="#020617"/>
+        <text x="680" y="633" fill="#a78bfa" font-size="8" text-anchor="middle">Consensus Median (50 sensors → 5.5 MB/day · 14.1 GB / 7 yrs)</text>
+
+        <!-- TimescaleDB -> Redis Ring (sole vertical connector at x=977) -->
+        <line x1="977" y1="540" x2="977" y2="496" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-cyan)"/>
+
+        <!-- 4. Component Boxes (each has an opaque #0f172a mask rect underneath so arrows never bleed through) -->
+
+        <!-- Citizen Browser (/verify) -->
+        <rect x="40" y="74" width="175" height="96" rx="6" fill="#0f172a"/>
+        <rect x="40" y="74" width="175" height="96" rx="6" fill="rgba(8, 51, 68, 0.45)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="127" y="96" fill="white" font-size="11" font-weight="600" text-anchor="middle">Citizen /verify</text>
+        <text x="127" y="113" fill="#94a3b8" font-size="8.5" text-anchor="middle">100% In-Browser Sandbox</text>
+        <text x="127" y="128" fill="#94a3b8" font-size="8" text-anchor="middle">• OCR · EXIF · ELA · ENF</text>
+        <text x="127" y="143" fill="#94a3b8" font-size="8" text-anchor="middle">• Hinglish Scam Classifier</text>
+        <text x="127" y="160" fill="#22d3ee" font-size="7.5" text-anchor="middle">Verified: 0 bytes uploaded</text>
+
+        <!-- Offline BSA Verifier -->
+        <rect x="40" y="190" width="175" height="52" rx="6" fill="#0f172a"/>
+        <rect x="40" y="190" width="175" height="52" rx="6" fill="rgba(30, 41, 59, 0.6)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="127" y="211" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">Court Verifier CLI</text>
+        <text x="127" y="227" fill="#94a3b8" font-size="8" text-anchor="middle">verify_bundle.py · BSA §63(4)</text>
+
+        <!-- Investigator Workbench Client -->
+        <rect x="40" y="280" width="175" height="72" rx="6" fill="#0f172a"/>
+        <rect x="40" y="280" width="175" height="72" rx="6" fill="rgba(8, 51, 68, 0.45)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="127" y="303" fill="white" font-size="11" font-weight="600" text-anchor="middle">1930 Cyber Cell</text>
+        <text x="127" y="319" fill="#94a3b8" font-size="8.5" text-anchor="middle">25k Investigators · Workbench</text>
+        <text x="127" y="336" fill="#22d3ee" font-size="8" text-anchor="middle">100k evidence uploads/day</text>
+
+        <!-- 50-Sensor Indian Grid ENF Field Network -->
+        <rect x="40" y="535" width="175" height="80" rx="6" fill="#0f172a"/>
+        <rect x="40" y="535" width="175" height="80" rx="6" fill="rgba(120, 53, 15, 0.35)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="127" y="557" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">50 Hz Grid Sensors</text>
+        <text x="127" y="573" fill="#94a3b8" font-size="8" text-anchor="middle">50 nodes · 5 Indian Grids</text>
+        <text x="127" y="588" fill="#94a3b8" font-size="8" text-anchor="middle">100/200 Hz Harmonic Lock</text>
+        <text x="127" y="603" fill="#fbbf24" font-size="7.5" text-anchor="middle">50–100 writes/s · 6.4 KB/s</text>
+
+        <!-- CloudFront / Vercel Global Edge CDN -->
+        <rect x="308" y="74" width="165" height="68" rx="6" fill="#0f172a"/>
+        <rect x="308" y="74" width="165" height="68" rx="6" fill="rgba(120, 53, 15, 0.32)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="390" y="97" fill="white" font-size="11" font-weight="600" text-anchor="middle">Edge CDN + WAF</text>
+        <text x="390" y="113" fill="#94a3b8" font-size="8.5" text-anchor="middle">Vercel / CloudFront</text>
+        <text x="390" y="128" fill="#fbbf24" font-size="8" text-anchor="middle">35 peak QPS · Static /verify</text>
+
+        <!-- Auth & HMAC Session Gateway (inside sg-auth-perimeter) -->
+        <rect x="312" y="226" width="152" height="58" rx="6" fill="#0f172a"/>
+        <rect x="312" y="226" width="152" height="58" rx="6" fill="rgba(136, 19, 55, 0.42)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="388" y="249" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">Auth &amp; Isolation</text>
+        <text x="388" y="265" fill="#94a3b8" font-size="8" text-anchor="middle">HMAC-SHA256 · OIDC · RBAC</text>
+
+        <rect x="312" y="294" width="152" height="58" rx="6" fill="#0f172a"/>
+        <rect x="312" y="294" width="152" height="58" rx="6" fill="rgba(136, 19, 55, 0.42)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="388" y="317" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">API Gateway / LB</text>
+        <text x="388" y="333" fill="#94a3b8" font-size="8" text-anchor="middle">Rate Limit · TLS 1.3</text>
+
+        <!-- Core Case & Forensics API -->
+        <rect x="530" y="275" width="170" height="78" rx="6" fill="#0f172a"/>
+        <rect x="530" y="275" width="170" height="78" rx="6" fill="rgba(6, 78, 59, 0.45)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="615" y="298" fill="white" font-size="11" font-weight="600" text-anchor="middle">Case &amp; Vault API</text>
+        <text x="615" y="314" fill="#94a3b8" font-size="8.5" text-anchor="middle">Next.js + FastAPI Core</text>
+        <text x="615" y="329" fill="#94a3b8" font-size="8" text-anchor="middle">Presign · Claim Ledger</text>
+        <text x="615" y="343" fill="#34d399" font-size="7.5" text-anchor="middle">BSA §63(4) Audit Export</text>
+
+        <!-- Async Message Bus (Kafka / SQS) -->
+        <rect x="520" y="454" width="190" height="36" rx="6" fill="#0f172a"/>
+        <rect x="520" y="454" width="190" height="36" rx="6" fill="rgba(251, 146, 60, 0.28)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="615" y="476" fill="white" font-size="10" font-weight="600" text-anchor="middle">Forensic Queue (Kafka/SQS)</text>
+
+        <!-- CPU Forensic Workers -->
+        <rect x="298" y="540" width="170" height="72" rx="6" fill="#0f172a"/>
+        <rect x="298" y="540" width="170" height="72" rx="6" fill="rgba(6, 78, 59, 0.45)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="383" y="561" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">ENF Ingest &amp; CPU</text>
+        <text x="383" y="576" fill="#94a3b8" font-size="8" text-anchor="middle">Evidence Firewall · Tracer</text>
+        <text x="383" y="590" fill="#94a3b8" font-size="8" text-anchor="middle">FIFO/Pro-Rata/LIBR · FFmpeg</text>
+        <text x="383" y="603" fill="#34d399" font-size="7.5" text-anchor="middle">Classical DSP Fallback</text>
+
+        <!-- GPU AI & ENF Workers -->
+        <rect x="655" y="540" width="200" height="72" rx="6" fill="#0f172a"/>
+        <rect x="655" y="540" width="200" height="72" rx="6" fill="rgba(6, 78, 59, 0.45)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="755" y="561" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">GPU ENF &amp; AI Pool</text>
+        <text x="755" y="576" fill="#94a3b8" font-size="8" text-anchor="middle">EnfPresenceNet (AUC 0.993)</text>
+        <text x="755" y="590" fill="#94a3b8" font-size="8" text-anchor="middle">EnfSplice1DCNN (AUC 0.991)</text>
+        <text x="755" y="603" fill="#34d399" font-size="7.5" text-anchor="middle">2–4 GPUs · DECISION_SUPPORT</text>
+
+        <!-- PostgreSQL Case + Hash Chain DB -->
+        <rect x="865" y="74" width="210" height="82" rx="6" fill="#0f172a"/>
+        <rect x="865" y="74" width="210" height="82" rx="6" fill="rgba(76, 29, 149, 0.45)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="970" y="97" fill="white" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL (Multi-AZ)</text>
+        <text x="970" y="113" fill="#94a3b8" font-size="8" text-anchor="middle">• Cases · Findings · Claim Ledger</text>
+        <text x="970" y="127" fill="#94a3b8" font-size="8" text-anchor="middle">• SHA-256 Hash-Chained Reviews</text>
+        <text x="970" y="143" fill="#a78bfa" font-size="7.5" text-anchor="middle">Sharded by State at 100×</text>
+
+        <!-- S3 / R2 WORM Evidence Vault -->
+        <rect x="865" y="186" width="210" height="84" rx="6" fill="#0f172a"/>
+        <rect x="865" y="186" width="210" height="84" rx="6" fill="rgba(76, 29, 149, 0.45)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="970" y="209" fill="white" font-size="11" font-weight="600" text-anchor="middle">WORM Evidence Vault</text>
+        <text x="970" y="225" fill="#94a3b8" font-size="8" text-anchor="middle">S3 / R2 Object Lock (Immutable)</text>
+        <text x="970" y="239" fill="#94a3b8" font-size="8" text-anchor="middle">800 GB/day · 2.0 PB (7-yr BSA)</text>
+        <text x="970" y="256" fill="#fbbf24" font-size="7.5" text-anchor="middle">90d Hot → Glacier Archive</text>
+
+        <!-- Redis 1-Hz Consensus ENF Ring -->
+        <rect x="880" y="432" width="195" height="62" rx="6" fill="#0f172a"/>
+        <rect x="880" y="432" width="195" height="62" rx="6" fill="rgba(8, 51, 68, 0.45)" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="977" y="454" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">ENF Consensus Cache</text>
+        <text x="977" y="470" fill="#94a3b8" font-size="8" text-anchor="middle">Redis / RAM · 14.1 GB (7 yrs)</text>
+        <text x="977" y="484" fill="#38bdf8" font-size="7.5" text-anchor="middle">&lt; 1 s Blind Timestamp Search</text>
+
+        <!-- TimescaleDB Raw 50 Hz Archive -->
+        <rect x="880" y="540" width="195" height="72" rx="6" fill="#0f172a"/>
+        <rect x="880" y="540" width="195" height="72" rx="6" fill="rgba(76, 29, 149, 0.45)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="977" y="562" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">TimescaleDB ENF</text>
+        <text x="977" y="578" fill="#94a3b8" font-size="8" text-anchor="middle">Raw 50-Sensor 1-Hz Archive</text>
+        <text x="977" y="592" fill="#94a3b8" font-size="8" text-anchor="middle">276.5 MB/day · 706 GB (7 yrs)</text>
+        <text x="977" y="605" fill="#a78bfa" font-size="7.5" text-anchor="middle">Gap-safe 1-Hz Consensus</text>
+
+        <!-- 5. Legend (strictly OUTSIDE all boundary boxes, >= 20px below y=660) -->
+        <rect x="20" y="685" width="1080" height="56" rx="8" fill="rgba(15, 23, 42, 0.7)" stroke="#1e293b" stroke-width="1"/>
+        <text x="38" y="707" fill="white" font-size="9.5" font-weight="600">LEGEND</text>
+
+        <rect x="105" y="698" width="14" height="10" rx="2" fill="rgba(8, 51, 68, 0.45)" stroke="#22d3ee" stroke-width="1.2"/>
+        <text x="125" y="707" fill="#94a3b8" font-size="8.5">Client / Edge</text>
+
+        <rect x="220" y="698" width="14" height="10" rx="2" fill="rgba(6, 78, 59, 0.45)" stroke="#34d399" stroke-width="1.2"/>
+        <text x="240" y="707" fill="#94a3b8" font-size="8.5">API / Workers</text>
+
+        <rect x="340" y="698" width="14" height="10" rx="2" fill="rgba(76, 29, 149, 0.45)" stroke="#a78bfa" stroke-width="1.2"/>
+        <text x="360" y="707" fill="#94a3b8" font-size="8.5">WORM / DB</text>
+
+        <rect x="445" y="698" width="14" height="10" rx="2" fill="rgba(8, 51, 68, 0.45)" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="465" y="707" fill="#94a3b8" font-size="8.5">RAM Cache</text>
+
+        <rect x="550" y="698" width="14" height="10" rx="2" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.2"/>
+        <text x="570" y="707" fill="#94a3b8" font-size="8.5">Async Queue</text>
+
+        <rect x="665" y="698" width="14" height="10" rx="2" fill="rgba(136, 19, 55, 0.45)" stroke="#fb7185" stroke-width="1.2"/>
+        <text x="685" y="707" fill="#94a3b8" font-size="8.5">Auth / Security</text>
+
+        <rect x="795" y="698" width="14" height="10" rx="2" fill="rgba(120, 53, 15, 0.35)" stroke="#fbbf24" stroke-width="1.2"/>
+        <text x="815" y="707" fill="#94a3b8" font-size="8.5">Cloud / Sensors</text>
+
+        <line x1="105" y1="726" x2="132" y2="726" stroke="#34d399" stroke-width="1.5"/>
+        <text x="140" y="729" fill="#94a3b8" font-size="8">Solid: Sync / Primary Flow</text>
+
+        <line x1="305" y1="726" x2="332" y2="726" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="340" y="729" fill="#94a3b8" font-size="8">Dashed: Direct Presigned Upload / Async / Consensus Replication</text>
+
+        <rect x="705" y="720" width="16" height="10" rx="2" fill="transparent" stroke="#fb7185" stroke-width="1" stroke-dasharray="3,2"/>
+        <text x="728" y="729" fill="#94a3b8" font-size="8">Trust Zone / Security Perimeter</text>
+      </svg>
+    </div>
+
+    <!-- Summary Trade-off Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot cyan"></div>
+          <h3>Zero-Upload Citizen Privacy &amp; WORM Vault</h3>
+        </div>
+        <ul>
+          <li>• Citizen <code>/verify</code> runs 100% client-side: <strong>0 B</strong> evidence stored for 500k DAU.</li>
+          <li>• Investigator uploads bypass API limits via direct presigned multipart uploads to S3/R2 WORM.</li>
+          <li>• 7-year BSA §63(4) retention (<strong>2.0 PB</strong>) uses 90-day Glacier lifecycle tiering + SHA-256 chain.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot amber"></div>
+          <h3>50-Sensor Indian 50 Hz ENF Consensus Grid</h3>
+        </div>
+        <ul>
+          <li>• 50 sensors across India's 5 regional grids stream at 1 Hz (only <strong>6.4 KB/s</strong> total).</li>
+          <li>• Collapsed national 1-Hz consensus is just <strong>14.1 GB over 7 years</strong> — fits in RAM for &lt;1 s search.</li>
+          <li>• Proves national 50 Hz grid + exact IST timestamp + multi-cut splices even after WhatsApp re-encoding.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>Resilience &amp; Court-Defensible AI</h3>
+        </div>
+        <ul>
+          <li>• GPU outage degrades cleanly to classical 100/200 Hz STFT + Pearson <em>r</em> on CPU (~410 ms–2 s).</li>
+          <li>• Evidence Firewall neutralizes PDF hidden text &amp; prompt injections before any model runs.</li>
+          <li>• All AI outputs are tagged <code>DECISION_SUPPORT_ONLY</code> alongside competing hypotheses.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="footer">
+      SakshyaTrace • National-Scale System Design (botec.py + system-design-skills) • Companion: docs/design/sakshyatrace-scale-design.md
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = 'sakshyatrace-architecture.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('sakshyatrace-architecture.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>
