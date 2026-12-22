@@ -6,6 +6,7 @@ import {
   scanTextForFirewallAlerts,
   type FirewallAlert,
 } from "@/lib/evidenceFirewall";
+import { detectAiProvenance } from "@/lib/aiProvenance";
 import { inspectJpegBitstream } from "@/lib/jpegForensics";
 import { inspectMp4Bitstream, type Mp4BitstreamReport } from "@/lib/mp4Forensics";
 import { analyzeImagePixels } from "@/lib/pixelForensics";
@@ -1331,6 +1332,34 @@ export async function scanArtifactBatch(
             ...baseImgMeta,
             anomaly_type: "DJPEG_LAUNDERING_MISMATCH",
             laundered_patch: launderedPatch,
+          },
+        });
+      }
+
+      const aiProv = detectAiProvenance(input.bytes);
+      if (aiProv.detected) {
+        findings.push({
+          finding_id: `FND-AIPROV-${ef.file_id}`,
+          category: "AI_PROVENANCE_INDICATOR",
+          is_alert: true,
+          confidence: "HIGH",
+          uncertainty_reason:
+            "Embedded AI/C2PA provenance metadata indicates generative AI involvement. Verify the original file and cross-check any payment UTR against official bank records.",
+          summary: `AI provenance marker detected in ${ef.original_name}: ${aiProv.signals.join(", ")}.`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: aiProv.locator,
+              raw_excerpt: aiProv.excerpt,
+            },
+          ],
+          metadata: {
+            ...baseImgMeta,
+            has_c2pa: aiProv.hasC2pa,
+            has_iptc_ai_source: aiProv.hasIptcAiSource,
+            ai_signals: aiProv.signals,
           },
         });
       }

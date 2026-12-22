@@ -25,6 +25,19 @@ function formatMinutesSeconds(sec: unknown): string {
 export function humanizeFinding(f: Finding): HumanizedFinding {
   const m = f.metadata || {};
   switch (f.category) {
+    case "AI_PROVENANCE_INDICATOR": {
+      const signals = Array.isArray(m.ai_signals) ? (m.ai_signals as string[]) : [];
+      return {
+        title: "Generative AI / C2PA marker detected",
+        subtitle:
+          signals.length > 0
+            ? `${signals.join(" · ")}. Metadata indicates AI generation or editing — corroborate against original source and bank records.`
+            : "Embedded provenance bytes indicate AI generation or editing.",
+        priority: "attention",
+        badgeLabel: "AI Provenance",
+        nextStepHint: "Request the original device file and verify any transaction UTR against the bank CSV.",
+      };
+    }
     case "CONTRADICTION": {
       const claimed = formatInr(m.claimed_inr);
       const ledger = formatInr(m.ledger_inr);

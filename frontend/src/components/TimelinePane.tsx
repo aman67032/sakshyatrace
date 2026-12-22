@@ -28,6 +28,11 @@ const CATEGORY_STYLE: Record<
     dotClass: "bg-red-700",
     badgeClass: "bg-red-50 text-red-900 border-red-200",
   },
+  AI_PROVENANCE_INDICATOR: {
+    label: "AI provenance",
+    dotClass: "bg-amber-700",
+    badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
+  },
   ENF_TIMESTAMP_RECOVERED: {
     label: "ENF timestamp",
     dotClass: "bg-teal-700",
