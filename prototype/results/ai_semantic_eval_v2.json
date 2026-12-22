@@ -1,0 +1,98 @@
+{
+  "model_id": "sakshyatrace-hinglish-intent-tfidf-lr-v2",
+  "v1_baseline": {
+    "n_samples": 84,
+    "cv_macro_f1": 0.6555,
+    "benign_false_positive_rate": 0.35
+  },
+  "corpus_note": "Expanded zero-PII synthetic Hinglish corpus with hard negatives (n=240, prototype evaluation, not real police corpus).",
+  "n_samples": 240,
+  "n_splits": 5,
+  "best_params": {
+    "C": 6.0,
+    "benign_class_weight": 1.5
+  },
+  "raw_cv_macro_f1": 0.7791,
+  "raw_cv_benign_fp_rate": 0.0208,
+  "threshold_gated_prob_0_42": {
+    "macro_f1": 0.6918,
+    "benign_false_positive_rate": 0.0208
+  },
+  "model_size_kb": 409.1,
+  "classes": [
+    "BENIGN_CHAT",
+    "CODED_MONEY_DEMAND",
+    "COERCION_EXTORTION",
+    "EVIDENCE_TAMPER_INTENT",
+    "URGENT_PAYMENT_PRESSURE"
+  ],
+  "confusion_matrix": [
+    [
+      94,
+      0,
+      0,
+      2,
+      0
+    ],
+    [
+      0,
+      35,
+      0,
+      1,
+      0
+    ],
+    [
+      14,
+      0,
+      18,
+      0,
+      4
+    ],
+    [
+      18,
+      0,
+      0,
+      18,
+      0
+    ],
+    [
+      8,
+      0,
+      1,
+      0,
+      27
+    ]
+  ],
+  "per_class": {
+    "BENIGN_CHAT": {
+      "precision": 0.7015,
+      "recall": 0.9792,
+      "f1": 0.8174,
+      "support": 96
+    },
+    "CODED_MONEY_DEMAND": {
+      "precision": 1.0,
+      "recall": 0.9722,
+      "f1": 0.9859,
+      "support": 36
+    },
+    "COERCION_EXTORTION": {
+      "precision": 0.9474,
+      "recall": 0.5,
+      "f1": 0.6545,
+      "support": 36
+    },
+    "EVIDENCE_TAMPER_INTENT": {
+      "precision": 0.8571,
+      "recall": 0.5,
+      "f1": 0.6316,
+      "support": 36
+    },
+    "URGENT_PAYMENT_PRESSURE": {
+      "precision": 0.871,
+      "recall": 0.75,
+      "f1": 0.806,
+      "support": 36
+    }
+  }
+}
