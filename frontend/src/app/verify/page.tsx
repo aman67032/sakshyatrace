@@ -31,6 +31,7 @@ import { scanTextForFirewallAlerts, type FirewallAlert } from "@/lib/evidenceFir
 import { getOtherSideForFinding } from "@/lib/claimLedger";
 import { VideoForensicInspector } from "@/components/VideoForensicInspector";
 import { BsaCertificateModal } from "@/components/BsaCertificateModal";
+import { LocalWhisperPanel } from "@/components/LocalWhisperPanel";
 import {
   CitizenCategoryBars,
   CitizenEnfTrace,
@@ -511,6 +512,9 @@ export default function CitizenVerifyPage() {
                 </div>
               )}
             </section>
+
+            {/* Opt-In Call Audio Speech Scan (faster-whisper PIN/OTP/CVV scanner) */}
+            <LocalWhisperPanel />
           </>
         ) : (
           /* STATE B: Slim Top Bar + Structured Results Immediately Above the Fold */

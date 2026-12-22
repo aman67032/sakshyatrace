@@ -93,10 +93,10 @@ export function LocalWhisperPanel() {
           <AudioLines className="h-4 w-4 shrink-0 text-teal-800" />
           <div>
             <div className="text-xs font-semibold text-ink">
-              Offline Audio Speech Scan (faster-whisper base · local FSL)
+              Call Audio Speech Scan (faster-whisper · opt-in PIN / OTP / CVV detector)
             </div>
             <p className="text-[11.5px] text-ink-secondary">
-              Transcribes audio locally and flags spoken PIN / OTP / CVV disclosures (digits masked).
+              Transcribes audio/video calls, flags spoken PIN / OTP / CVV (masked ••••), and deletes the file immediately after scan.
             </p>
           </div>
         </div>
