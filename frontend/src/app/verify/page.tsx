@@ -512,9 +512,6 @@ export default function CitizenVerifyPage() {
                 </div>
               )}
             </section>
-
-            {/* Opt-In Call Audio Speech Scan (faster-whisper PIN/OTP/CVV scanner) */}
-            <LocalWhisperPanel />
           </>
         ) : (
           /* STATE B: Slim Top Bar + Structured Results Immediately Above the Fold */
@@ -1041,6 +1038,11 @@ export default function CitizenVerifyPage() {
             </div>
           </div>
         )}
+
+        {/* Opt-In Call Audio Speech Scan (always visible on /verify) */}
+        <div className="mt-4">
+          <LocalWhisperPanel />
+        </div>
       </main>
 
       {result && (
