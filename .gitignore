@@ -21,6 +21,8 @@ prototype/results/*.db
 prototype/results/workbench_state.json
 prototype/vault/
 prototype/data/real_enf_whu/
+prototype/data/real_enf_india/
+prototype/results/*.pt
 
 # HyperFrames render intermediates (final web demo lives in frontend/public/sakshyatrace-demo.mp4)
 demo-video/.hyperframes/

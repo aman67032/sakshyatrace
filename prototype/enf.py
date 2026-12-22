@@ -70,8 +70,8 @@ def _extract_single_harmonic(
     hann = np.hanning(win_len)
     freqs_axis = np.fft.rfftfreq(nfft, d=1.0 / fs)
 
-    f_lo = harmonic_k * 49.88
-    f_hi = harmonic_k * 50.12
+    f_lo = harmonic_k * 49.82
+    f_hi = harmonic_k * 50.18
     enf_mask = (freqs_axis >= f_lo) & (freqs_axis <= f_hi)
     enf_indices = np.where(enf_mask)[0]
 

@@ -24,6 +24,7 @@ import {
 } from "@/lib/forensicScanner";
 import {
   analyzeOpticalEnfFrames,
+  crossCheckAudioOpticalEnf,
   type OpticalEnfFrameSample,
   type OpticalEnfResult,
 } from "@/lib/opticalEnf";
@@ -484,24 +485,63 @@ export function VideoForensicInspector({
         ? `${opticalResult.detectedGridHz} Hz Optical Lock (Room light ${opticalResult.detectedGridHz * 2} Hz @ ~${opticalResult.estimatedFps} fps — works even when muted)`
         : `No reliable 50/60 Hz audio hum (SNR ${enfResult?.snrDbMedian ?? 0} dB < 6.5 dB — play video for optical room-light check)`;
 
-  // Build SVG polyline for ENF frequency curve if available
+  // Build calibrated SVG polyline + area fill for ENF frequency curve if available
   const times = enfResult?.timesSec ?? [];
   const freqs = enfResult?.freqsHz50Scale ?? [];
+  const plotLeft = 52;
+  const plotRight = 552;
+  const plotTop = 12;
+  const plotBottom = 94;
+  const plotW = plotRight - plotLeft;
+  const plotH = plotBottom - plotTop;
   let svgPath = "";
+  let svgAreaPath = "";
+  let fMin = 49.9;
+  let fMax = 50.1;
+  let tMax = Math.max(duration || 1, times[times.length - 1] || 1);
+  let currentHz: number | null = null;
+
   if (times.length >= 2) {
-    const fMin = Math.min(...freqs) - 0.01;
-    const fMax = Math.max(...freqs) + 0.01;
-    const tMax = Math.max(duration || 1, times[times.length - 1] || 1);
-    svgPath = times
-      .map((t, idx) => {
-        const x = (t / tMax) * 500;
-        const y = 62 - ((freqs[idx] - fMin) / Math.max(0.005, fMax - fMin)) * 50;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
+    const rawMin = Math.min(...freqs);
+    const rawMax = Math.max(...freqs);
+    fMin = Math.min(rawMin, 49.98) - 0.015;
+    fMax = Math.max(rawMax, 50.02) + 0.015;
+    tMax = Math.max(duration || 1, times[times.length - 1] || 1);
+    const pts = times.map((t, idx) => {
+      const x = plotLeft + (t / tMax) * plotW;
+      const y = plotBottom - ((freqs[idx] - fMin) / Math.max(0.01, fMax - fMin)) * plotH;
+      return { x, y };
+    });
+    svgPath = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    svgAreaPath = `M ${pts[0].x.toFixed(1)},${plotBottom} ${pts
+      .map((p) => `L ${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+      .join(" ")} L ${pts[pts.length - 1].x.toFixed(1)},${plotBottom} Z`;
+
+    // Nearest frequency reading to current video playhead
+    let nearestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < times.length; i++) {
+      const d = Math.abs(times[i] - currentTime);
+      if (d < bestDist) {
+        bestDist = d;
+        nearestIdx = i;
+      }
+    }
+    currentHz = freqs[nearestIdx] ?? null;
   }
+
+  const nominal50Y =
+    plotBottom - ((50.0 - fMin) / Math.max(0.01, fMax - fMin)) * plotH;
   const playheadPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
-  const playheadX = (playheadPct / 100) * 500;
+  const playheadX = plotLeft + (playheadPct / 100) * plotW;
+
+  const avCrossCheck = opticalResult
+    ? crossCheckAudioOpticalEnf({
+        audioGridHz: enfResult?.gridFamilyHz ?? null,
+        audioSnrDb: enfResult?.snrDbMedian ?? null,
+        optical: opticalResult,
+      })
+    : null;
   const activeBlurCount = blurRegions.filter((b) => b.enabled).length;
   const activeMuteCount = audioWindows.filter((w) => w.muteEnabled).length;
   const visibleBoxesNow = blurRegions.filter(
@@ -690,6 +730,24 @@ export function VideoForensicInspector({
                 {opticalResult.beatHz120} Hz ({opticalResult.power120Ratio}×)
               </p>
             )}
+            {avCrossCheck && (
+              <div
+                className={`mt-2 rounded border px-2 py-1 text-[10.5px] leading-snug ${
+                  avCrossCheck.verdict === "GRID_FAMILY_MISMATCH" ||
+                  avCrossCheck.verdict === "TRACE_DIVERGENCE"
+                    ? "border-red-300 bg-red-50 text-red-900"
+                    : avCrossCheck.verdict === "CONSISTENT" ||
+                        avCrossCheck.verdict === "GRID_FAMILY_CONSISTENT"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                      : "border-line bg-surface text-ink-muted"
+                }`}
+              >
+                <span className="font-mono font-semibold">
+                  A/V ENF Cross-Check: {avCrossCheck.verdict}
+                </span>{" "}
+                — {avCrossCheck.explanation}
+              </div>
+            )}
             <p className="mt-1 text-[10.5px] leading-snug text-ink-muted">
               Honest boundary: India runs one synchronous 50 Hz grid — frequency proves indoor mains
               zone (50 vs 60 Hz) &amp; splice timing, not street-level GPS without a regional PMU/grid CSV.
@@ -812,43 +870,135 @@ export function VideoForensicInspector({
           />
         </div>
 
-        {/* Track 3: Audio ENF Frequency Trace */}
-        <svg
-          viewBox="0 0 500 64"
-          className="h-14 w-full cursor-pointer rounded border border-line bg-surface"
-          onClick={(e) => {
-            if (!duration) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            seekTo(((e.clientX - rect.left) / Math.max(1, rect.width)) * duration);
-          }}
-        >
-          <line x1="0" y1="32" x2="500" y2="32" stroke="#E3E6EB" strokeDasharray="4 3" />
-          {svgPath ? (
-            <polyline fill="none" stroke="#0E6B7E" strokeWidth="2" points={svgPath} />
-          ) : (
-            <text x="250" y="36" textAnchor="middle" fontSize="11" fill="#5B6574">
-              {decodingAudio
-                ? "Analyzing audio frequency track…"
-                : "Low/absent audio mains hum (< 6.5 dB SNR) — play video for optical check"}
+        {/* Track 3: Live Calibrated Audio ENF Frequency Curve */}
+        <div className="rounded border border-line bg-surface p-2">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+              {decodingAudio && (
+                <span className="h-2 w-2 animate-pulse rounded-full bg-teal-600" />
+              )}
+              Live ENF Frequency Trace ({enfResult?.harmonicUsedHz ?? 50} Hz harmonic → 50 Hz scale)
+            </span>
+            {times.length >= 2 ? (
+              <span className="font-mono text-ink-secondary tabular-nums">
+                Now:{" "}
+                <strong className="text-[#0E6B7E]">
+                  {currentHz !== null ? `${currentHz.toFixed(4)} Hz` : "—"}
+                </strong>{" "}
+                · Range {Math.min(...freqs).toFixed(3)}–{Math.max(...freqs).toFixed(3)} Hz · SNR{" "}
+                {enfResult?.snrDbMedian ?? 0} dB
+                {enfResult && enfResult.splices.length > 0
+                  ? ` · ${enfResult.splices.length} jump${enfResult.splices.length === 1 ? "" : "s"}`
+                  : ""}
+              </span>
+            ) : (
+              <span className="font-mono text-ink-muted">
+                {decodingAudio ? "Decoding PCM & running Goertzel ENF…" : "Waiting for reliable hum"}
+              </span>
+            )}
+          </div>
+
+          <svg
+            viewBox="0 0 560 112"
+            className="h-28 w-full cursor-pointer rounded bg-[#fafbfc]"
+            onClick={(e) => {
+              if (!duration) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const relX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 560;
+              const frac = Math.max(0, Math.min(1, (relX - plotLeft) / plotW));
+              seekTo(frac * duration);
+            }}
+          >
+            {/* Horizontal gridlines & Y-axis Hz ticks */}
+            <line x1={plotLeft} y1={plotTop} x2={plotRight} y2={plotTop} stroke="#E3E6EB" strokeWidth="1" />
+            <line x1={plotLeft} y1={plotBottom} x2={plotRight} y2={plotBottom} stroke="#E3E6EB" strokeWidth="1" />
+            <text x={plotLeft - 6} y={plotTop + 4} textAnchor="end" fontSize="9" fill="#5B6574" fontFamily="monospace">
+              {fMax.toFixed(2)}
             </text>
-          )}
-          {enfResult?.splices.map((sp) => {
-            const sx = duration > 0 ? (sp.cutSec / duration) * 500 : 250;
-            return (
-              <line
-                key={sp.cutSec}
-                x1={sx}
-                y1="0"
-                x2={sx}
-                y2="64"
-                stroke="#B91C1C"
-                strokeWidth="1.8"
-                strokeDasharray="3 2"
-              />
-            );
-          })}
-          <line x1={playheadX} y1="0" x2={playheadX} y2="64" stroke="#1A3E6F" strokeWidth="2" />
-        </svg>
+            <text x={plotLeft - 6} y={plotBottom + 3} textAnchor="end" fontSize="9" fill="#5B6574" fontFamily="monospace">
+              {fMin.toFixed(2)}
+            </text>
+            {nominal50Y >= plotTop && nominal50Y <= plotBottom && (
+              <>
+                <line
+                  x1={plotLeft}
+                  y1={nominal50Y}
+                  x2={plotRight}
+                  y2={nominal50Y}
+                  stroke="#94A3B8"
+                  strokeDasharray="4 3"
+                  strokeWidth="1"
+                />
+                <text
+                  x={plotLeft - 6}
+                  y={nominal50Y + 3}
+                  textAnchor="end"
+                  fontSize="9"
+                  fill="#1A3E6F"
+                  fontWeight="600"
+                  fontFamily="monospace"
+                >
+                  50.00
+                </text>
+              </>
+            )}
+
+            {svgPath ? (
+              <>
+                <path d={svgAreaPath} fill="#0E6B7E" fillOpacity="0.10" />
+                <polyline
+                  fill="none"
+                  stroke="#0E6B7E"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  points={svgPath}
+                />
+              </>
+            ) : (
+              <text x={(plotLeft + plotRight) / 2} y="58" textAnchor="middle" fontSize="11" fill="#5B6574">
+                {decodingAudio
+                  ? "Extracting 50/100/150 Hz frequency trace from uploaded video…"
+                  : "Low/absent audio mains hum (< 6.5 dB SNR) — play video for optical check"}
+              </text>
+            )}
+
+            {enfResult?.splices.map((sp) => {
+              const sx = plotLeft + (sp.cutSec / Math.max(1, tMax)) * plotW;
+              return (
+                <g key={sp.cutSec}>
+                  <line
+                    x1={sx}
+                    y1={plotTop}
+                    x2={sx}
+                    y2={plotBottom}
+                    stroke="#B91C1C"
+                    strokeWidth="1.8"
+                    strokeDasharray="3 2"
+                  />
+                  <text x={sx + 3} y={plotTop + 10} fontSize="8.5" fill="#B91C1C" fontFamily="monospace">
+                    {sp.cutSec}s
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Playhead cursor */}
+            <line
+              x1={playheadX}
+              y1={plotTop}
+              x2={playheadX}
+              y2={plotBottom}
+              stroke="#1A3E6F"
+              strokeWidth="2"
+            />
+            <text x={plotLeft} y="107" fontSize="8.5" fill="#5B6574" fontFamily="monospace">
+              0s
+            </text>
+            <text x={plotRight} y="107" textAnchor="end" fontSize="8.5" fill="#5B6574" fontFamily="monospace">
+              {Math.round(tMax)}s
+            </text>
+          </svg>
+        </div>
       </div>
 
       {/* Detected Blur Boxes & Audio Mute Windows Lists */}

@@ -1,0 +1,26 @@
+{
+  "device_used": "cuda (NVIDIA GeForce RTX 4060 Laptop GPU)",
+  "generated_at_utc": "2026-12-22T11:54:17.785113+00:00",
+  "split_protocol": "Device-disjoint: trained on Phone 1 (Android 14) + WHU H1/001; blind validation on unseen Phone 2 (NARZO 70x 5G) + WHU H1/003",
+  "forensic_guardrail": "DECISION_SUPPORT_ONLY \u2014 classical STFT + Pearson-r remain the auditable court evidence.",
+  "enf_presence_triage_net": {
+    "train_windows": 817,
+    "val_samples": 734,
+    "val_accuracy": 0.9714,
+    "val_precision": 0.9885,
+    "val_recall": 0.953,
+    "val_f1": 0.9705,
+    "val_roc_auc": 0.9932,
+    "val_false_positive_rate": 0.0108
+  },
+  "reference_free_splice_1dcnn": {
+    "train_windows": 1377,
+    "val_samples": 1022,
+    "val_accuracy": 0.953,
+    "val_precision": 0.9487,
+    "val_recall": 0.9628,
+    "val_f1": 0.9557,
+    "val_roc_auc": 0.9914,
+    "val_false_positive_rate": 0.0579
+  }
+}

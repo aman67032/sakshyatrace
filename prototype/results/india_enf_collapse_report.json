@@ -1,0 +1,92 @@
+{
+  "phone1": {
+    "file": "20261222_145024.mp4",
+    "start_ist": "2026-12-22T14:50:26.561511+05:30",
+    "stop_ist": "2026-12-22T16:22:24+05:30",
+    "duration_sec": 5517.438,
+    "fused_median_snr_db": 29.03,
+    "dominant_harmonic_hz": 100,
+    "has_reliable_enf": true,
+    "per_harmonic": {
+      "50Hz": {
+        "median_snr_db": 4.89,
+        "p90_snr_db": 8.98,
+        "mean_freq_hz": 49.99562,
+        "std_freq_hz": 0.13112
+      },
+      "100Hz": {
+        "median_snr_db": 29.0,
+        "p90_snr_db": 31.76,
+        "mean_freq_hz": 50.04541,
+        "std_freq_hz": 0.07257
+      },
+      "150Hz": {
+        "median_snr_db": 5.33,
+        "p90_snr_db": 8.44,
+        "mean_freq_hz": 49.99927,
+        "std_freq_hz": 0.11435
+      },
+      "200Hz": {
+        "median_snr_db": 22.9,
+        "p90_snr_db": 26.54,
+        "mean_freq_hz": 50.03804,
+        "std_freq_hz": 0.07185
+      }
+    }
+  },
+  "phone2": {
+    "file": "VID20261222151624.mp4",
+    "start_ist": "2026-12-22T15:16:24.746271+05:30",
+    "stop_ist": "2026-12-22T16:36:19+05:30",
+    "duration_sec": 4794.254,
+    "fused_median_snr_db": 22.67,
+    "dominant_harmonic_hz": 100,
+    "has_reliable_enf": true,
+    "per_harmonic": {
+      "50Hz": {
+        "median_snr_db": 3.32,
+        "p90_snr_db": 7.33,
+        "mean_freq_hz": 49.99309,
+        "std_freq_hz": 0.12986
+      },
+      "100Hz": {
+        "median_snr_db": 22.51,
+        "p90_snr_db": 25.38,
+        "mean_freq_hz": 50.05314,
+        "std_freq_hz": 0.07945
+      },
+      "150Hz": {
+        "median_snr_db": 5.53,
+        "p90_snr_db": 8.71,
+        "mean_freq_hz": 50.00443,
+        "std_freq_hz": 0.11449
+      },
+      "200Hz": {
+        "median_snr_db": 18.16,
+        "p90_snr_db": 23.3,
+        "mean_freq_hz": 50.04455,
+        "std_freq_hz": 0.07981
+      }
+    }
+  },
+  "overlap_alignment": {
+    "metadata_offset_sec": 1558,
+    "best_lag_adjustment_sec": 1,
+    "effective_offset_sec": 1559,
+    "overlap_samples": 3951,
+    "zero_lag_pearson_r": 0.9654,
+    "best_pearson_r": 0.9671
+  },
+  "collapsed_reference": {
+    "csv_path": "C:\\Users\\MSI1\\Downloads\\challange2.0\\prototype\\data\\india_grid_ref_20261222.csv",
+    "total_seconds": 6345,
+    "total_minutes": 105.75,
+    "start_ist": "2026-12-22T14:50:30.561511+05:30",
+    "end_ist": "2026-12-22T16:36:14.561511+05:30",
+    "mean_freq_hz": 50.0447,
+    "min_freq_hz": 49.89344,
+    "max_freq_hz": 50.17986,
+    "median_snr_db": 28.38,
+    "overlap_fused_seconds": 3951
+  }
+}
