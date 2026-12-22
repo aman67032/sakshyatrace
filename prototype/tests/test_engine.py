@@ -246,3 +246,96 @@ def test_jfif_spoofed_wa_alibi_and_djpeg_laundering_detection(tmp_path: Path):
     assert spoof_alert["is_alert"] is True
     assert spoof_alert["metadata"]["chroma_subsampling"] == "4:4:4"
     assert spoof_alert["metadata"]["estimated_q2"] >= 91
+
+
+def test_whatsapp_hd_exif_and_motion_photo_no_false_positives(tmp_path: Path):
+    import io
+    import numpy as np
+    from PIL import Image
+
+    in_dir = tmp_path / "wa_fp_check"
+    in_dir.mkdir()
+
+    # Create a natural-looking image with rich 2D texture and save as Q=92 HD JPEG with EXIF and trailer bytes
+    rng = np.random.default_rng(123)
+    yy, xx = np.mgrid[0:480, 0:640]
+    base = 128.0 + 35.0 * np.sin(xx / 9.0) + 25.0 * np.cos(yy / 11.0) + rng.normal(0, 14.0, (480, 640))
+    rgb = np.stack([np.clip(base, 0, 255)] * 3, axis=-1).astype(np.uint8)
+    img = Image.fromarray(rgb)
+
+    # 1. Real WhatsApp HD / Document image with EXIF + Q=92 + 4:2:0
+    exif = img.getexif()
+    exif[0x010F] = "Apple"
+    exif[0x0110] = "iPhone 15"
+    b1 = io.BytesIO()
+    img.save(b1, format="JPEG", quality=92, subsampling="4:2:0", exif=exif.tobytes())
+    (in_dir / "IMG-20261014-WA0020.jpg").write_bytes(b1.getvalue())
+
+    # 2. Android Motion Photo / Ultra HDR JPEG with trailing bytes after EOI
+    b2 = io.BytesIO()
+    img.save(b2, format="JPEG", quality=80, progressive=True, subsampling="4:2:0")
+    (in_dir / "IMG-20261014-WA0021.jpg").write_bytes(b2.getvalue() + b"\x00" * 512)
+
+    out = run_case_analysis("CASE-WA-NO-FP", in_dir, tmp_path / "vault", tmp_path / "fp.db")
+    alerts = [f for f in out["findings"] if f["is_alert"]]
+    assert alerts == [], f"Unexpected false positives on benign WhatsApp images: {alerts}"
+
+
+def test_mp4_isobmff_double_gop_forensics():
+    import shutil
+    import subprocess
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg not available")
+
+    from mp4_forensics import inspect_mp4_forensics
+
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        tdir = Path(td)
+        cam_mp4 = tdir / "cam_g23.mp4"
+        wa_double = tdir / "VID-20261014-WA0001.mp4"
+        wa_single = tdir / "VID-20261014-WA0002.mp4"
+
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=8",
+                "-c:v", "libx264", "-g", "23", "-keyint_min", "23", "-sc_threshold", "0",
+                "-crf", "29", "-pix_fmt", "yuv420p", str(cam_mp4),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-i", str(cam_mp4), "-map_metadata", "-1",
+                "-c:v", "libx264", "-profile:v", "baseline", "-g", "60", "-keyint_min", "60",
+                "-sc_threshold", "0", "-crf", "24", "-movflags", "+faststart", str(wa_double),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=8",
+                "-map_metadata", "-1", "-c:v", "libx264", "-profile:v", "baseline",
+                "-g", "60", "-keyint_min", "60", "-sc_threshold", "0", "-crf", "24",
+                "-movflags", "+faststart", str(wa_single),
+            ],
+            check=True,
+            capture_output=True,
+        )
+
+        r_double = inspect_mp4_forensics(wa_double.read_bytes(), wa_double.name)
+        assert r_double["is_isobmff"] is True
+        assert r_double["avc_profile_name"] == "Baseline"
+        assert r_double["secondary_gop_g2"] == 60
+        assert r_double["recovered_pre_transcode_gop_g1"] is not None
+        assert r_double["double_gop_z"] >= 5.5
+        assert "x264 Bitstream SEI" in r_double["encoder_signatures"]
+
+        r_single = inspect_mp4_forensics(wa_single.read_bytes(), wa_single.name)
+        assert r_single["is_isobmff"] is True
+        assert r_single["recovered_pre_transcode_gop_g1"] is None

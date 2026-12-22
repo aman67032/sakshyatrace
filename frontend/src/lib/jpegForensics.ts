@@ -30,6 +30,7 @@ export interface JpegBitstreamReport {
   trailingBytesAfterEoi: number;
   claimsWaFilename: boolean;
   waProfileCompatible: boolean;
+  containerNotes: string[];
   spoofReasons: string[];
 }
 
@@ -139,6 +140,7 @@ export function inspectJpegBitstream(bytes: Uint8Array, fileName = ""): JpegBits
       trailingBytesAfterEoi: 0,
       claimsWaFilename: false,
       waProfileCompatible: false,
+      containerNotes: [],
       spoofReasons: [],
     };
   }
@@ -270,38 +272,48 @@ export function inspectJpegBitstream(bytes: Uint8Array, fileName = ""): JpegBits
     /(?:^|[-_])wa\d+/i.test(fileName) || fileName.toLowerCase().includes("whatsapp image");
 
   const spoofReasons: string[] = [];
+  const containerNotes: string[] = [];
   if (editorSignatures.length > 0) {
     spoofReasons.push(`Embedded editor/IRB marker (${editorSignatures.join(", ")})`);
   }
   if (claimsWaFilename) {
     if (hasExifApp1 || hasXmp) {
-      spoofReasons.push("Claims WhatsApp media filename (-WA) but retains unstripped APP1 EXIF/XMP block");
+      containerNotes.push(
+        "Retains APP1 EXIF/XMP block despite -WA filename (possible 'Send as Document', iOS share, or unstripped copy)"
+      );
     }
-    if (chromaSubsampling === "4:4:4" || chromaSubsampling === "4:2:2") {
-      spoofReasons.push(`Chroma subsampling is ${chromaSubsampling} (WhatsApp photo transcoder forces 4:2:0)`);
-    }
-    if (estimatedQ2 !== null && estimatedQ2 >= 91) {
+    if (chromaSubsampling === "4:4:4") {
       spoofReasons.push(
-        `Luminance DQT matches near-lossless Q≈${estimatedQ2} (exceeds WhatsApp Standard/HD compression profile)`
+        "Chroma subsampling is 4:4:4 (WhatsApp photo transcoder forces 4:2:0; 4:4:4 indicates direct editor/graphics export)"
+      );
+    } else if (chromaSubsampling === "4:2:2") {
+      containerNotes.push(
+        "Chroma subsampling is 4:2:2 (unusual for WhatsApp standard photos; verify if sent as Document)"
+      );
+    }
+    if (estimatedQ2 !== null && estimatedQ2 >= 95) {
+      containerNotes.push(
+        `Luminance DQT is near-lossless Q≈${estimatedQ2} (verify whether sent as HD / Document or exported from an editor)`
       );
     }
     if (Math.max(width, height) > 4200) {
-      spoofReasons.push(`Dimensions ${width}x${height} exceed WhatsApp HD 4096px ceiling`);
+      containerNotes.push(
+        `Dimensions ${width}x${height} exceed WhatsApp HD 4096px ceiling (possible 'Send as Document' original)`
+      );
     }
   }
   if (trailingBytesAfterEoi > 16) {
-    spoofReasons.push(`${trailingBytesAfterEoi} trailing bytes appended after JPEG EOI (0xFFD9)`);
+    containerNotes.push(
+      `${trailingBytesAfterEoi} trailing bytes after JPEG EOI (0xFFD9) — common in Android Motion Photos/Ultra HDR or appended payloads`
+    );
   }
 
   const waProfileCompatible =
     hasJfif &&
-    !hasExifApp1 &&
-    !hasXmp &&
     editorSignatures.length === 0 &&
     (chromaSubsampling === "4:2:0" || chromaSubsampling === "GRAYSCALE") &&
-    (estimatedQ2 === null || (estimatedQ2 >= 60 && estimatedQ2 <= 89)) &&
-    Math.max(width, height) <= 4200 &&
-    trailingBytesAfterEoi <= 16;
+    (estimatedQ2 === null || (estimatedQ2 >= 50 && estimatedQ2 <= 94)) &&
+    Math.max(width, height) <= 4200;
 
   return {
     isJpeg: true,
@@ -320,6 +332,7 @@ export function inspectJpegBitstream(bytes: Uint8Array, fileName = ""): JpegBits
     trailingBytesAfterEoi,
     claimsWaFilename,
     waProfileCompatible,
+    containerNotes,
     spoofReasons,
   };
 }
@@ -577,7 +590,7 @@ export function analyzeDjpegBlocks(
     }
   }
 
-  const djpegDetected = bestQ1 !== null && bestGain >= 0.06 && bestPosModes >= 4;
+  const djpegDetected = bestQ1 !== null && bestGain >= 0.25 && bestPosModes >= 5;
   if (!djpegDetected || bestQ1 === null) {
     return {
       djpegDetected: false,
@@ -633,7 +646,7 @@ export function analyzeDjpegBlocks(
       if (validCnt < Math.max(16, Math.floor((winB * winB) / 3))) continue;
       const wMean = sum / validCnt;
       const effectD = (wMean - med) / mad;
-      if (wMean > 0.8 && effectD >= 1.65 && effectD > bestD) {
+      if (med < -0.5 && wMean >= 3.0 && effectD >= 3.5 && effectD > bestD) {
         bestD = effectD;
         bestPatch = {
           xPx: bx * 8,

@@ -180,33 +180,41 @@ def inspect_jpeg_bitstream(raw: bytes, file_name: str = "") -> Dict[str, Any]:
     )
 
     spoof_reasons: List[str] = []
+    container_notes: List[str] = []
     if editor_hits:
         spoof_reasons.append(f"Embedded editor/IRB marker ({', '.join(editor_hits)})")
     if claims_wa_name:
         if has_exif_app1 or has_xmp:
-            spoof_reasons.append("Claims WhatsApp media filename (-WA) but retains unstripped APP1 EXIF/XMP block")
-        if chroma_subsampling in ("4:4:4", "4:2:2"):
-            spoof_reasons.append(
-                f"Chroma subsampling is {chroma_subsampling} (WhatsApp photo transcoder forces 4:2:0)"
+            container_notes.append(
+                "Retains APP1 EXIF/XMP block despite -WA filename (possible 'Send as Document', iOS share, or unstripped copy)"
             )
-        if q2_est is not None and q2_est >= 91:
+        if chroma_subsampling == "4:4:4":
             spoof_reasons.append(
-                f"Luminance DQT matches near-lossless Q≈{q2_est} (exceeds WhatsApp Standard/HD compression profile)"
+                f"Chroma subsampling is 4:4:4 (WhatsApp photo transcoder forces 4:2:0; 4:4:4 indicates direct editor/graphics export)"
+            )
+        elif chroma_subsampling == "4:2:2":
+            container_notes.append(
+                "Chroma subsampling is 4:2:2 (unusual for WhatsApp standard photos; verify if sent as Document)"
+            )
+        if q2_est is not None and q2_est >= 95:
+            container_notes.append(
+                f"Luminance DQT is near-lossless Q≈{q2_est} (verify whether sent as HD / Document or exported from an editor)"
             )
         if max(width, height) > 4200:
-            spoof_reasons.append(f"Dimensions {width}x{height} exceed WhatsApp HD 4096px ceiling")
+            container_notes.append(
+                f"Dimensions {width}x{height} exceed WhatsApp HD 4096px ceiling (possible 'Send as Document' original)"
+            )
     if trailing_bytes > 16:
-        spoof_reasons.append(f"{trailing_bytes} trailing bytes appended after JPEG EOI (0xFFD9)")
+        container_notes.append(
+            f"{trailing_bytes} trailing bytes after JPEG EOI (0xFFD9) — common in Android Motion Photos/Ultra HDR or appended payloads"
+        )
 
     wa_profile_compatible = (
         has_jfif
-        and not has_exif_app1
-        and not has_xmp
         and not editor_hits
         and chroma_subsampling in ("4:2:0", "GRAYSCALE")
-        and (q2_est is None or 60 <= q2_est <= 89)
+        and (q2_est is None or 50 <= q2_est <= 94)
         and max(width, height) <= 4200
-        and trailing_bytes <= 16
     )
 
     return {
@@ -227,6 +235,7 @@ def inspect_jpeg_bitstream(raw: bytes, file_name: str = "") -> Dict[str, Any]:
         "claims_wa_filename": claims_wa_name,
         "wa_profile_compatible": wa_profile_compatible,
         "spoof_reasons": spoof_reasons,
+        "container_notes": container_notes,
         "_q2_mat": q2_mat,
     }
 
@@ -403,7 +412,7 @@ def analyze_jpeg_forensics(raw: bytes, file_name: str = "") -> Dict[str, Any]:
             best_q1 = cand_q1
             best_pos_modes = pos_modes
 
-    djpeg_detected = bool(best_q1 is not None and best_gain >= 0.06 and best_pos_modes >= 4)
+    djpeg_detected = bool(best_q1 is not None and best_gain >= 0.25 and best_pos_modes >= 5)
     if not djpeg_detected or best_q1 is None:
         return {
             **hdr,
@@ -444,7 +453,7 @@ def analyze_jpeg_forensics(raw: bytes, file_name: str = "") -> Dict[str, Any]:
                 continue
             w_mean = float(np.mean(valid))
             effect_d = (w_mean - med) / mad
-            if w_mean > 0.8 and effect_d >= 1.65 and effect_d > best_win_d:
+            if med < -0.5 and w_mean >= 3.0 and effect_d >= 3.5 and effect_d > best_win_d:
                 best_win_d = effect_d
                 best_win = {
                     "x_px": int(bx * 8),

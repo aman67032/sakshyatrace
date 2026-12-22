@@ -7,6 +7,7 @@ import {
   type FirewallAlert,
 } from "@/lib/evidenceFirewall";
 import { inspectJpegBitstream } from "@/lib/jpegForensics";
+import { inspectMp4Bitstream, type Mp4BitstreamReport } from "@/lib/mp4Forensics";
 import { analyzeImagePixels } from "@/lib/pixelForensics";
 
 export interface RawArtifactInput {
@@ -42,6 +43,7 @@ export interface VideoContainerReport {
   hasGpsAtom: boolean;
   encoderSignatures: string[];
   gpsStrippedByPlatform: boolean;
+  bitstream?: Mp4BitstreamReport;
 }
 
 export interface BatchScanResult {
@@ -295,12 +297,16 @@ export function inspectVideoBytes(bytes: Uint8Array): VideoContainerReport {
     ["handbrake", "HandBrake"],
     ["lavf", "FFmpeg/Lavf"],
   ];
+  const bitstream = inspectMp4Bitstream(bytes);
   const encoderSignatures = checks.filter(([tok]) => lower.includes(tok)).map(([, label]) => label);
+  if (bitstream.seiEncoderHead && bitstream.seiEncoderHead.toLowerCase().includes("x264")) {
+    encoderSignatures.push("x264 Bitstream SEI");
+  }
   const hasGpsAtom = combined.includes("\xa9xyz") || lower.includes("loci") || gpsCoordinates !== null;
   const gpsStrippedByPlatform =
     !gpsCoordinates &&
     encoderSignatures.some((e) =>
-      ["WhatsApp Transcoder", "Instagram Re-encoder", "FFmpeg/Lavf"].includes(e)
+      ["WhatsApp Transcoder", "Instagram Re-encoder", "FFmpeg/Lavf", "x264 Bitstream SEI"].includes(e)
     );
 
   return {
@@ -309,6 +315,7 @@ export function inspectVideoBytes(bytes: Uint8Array): VideoContainerReport {
     hasGpsAtom,
     encoderSignatures: encoderSignatures.length > 0 ? encoderSignatures : ["Native Camera Container"],
     gpsStrippedByPlatform,
+    bitstream,
   };
 }
 
@@ -1152,24 +1159,35 @@ export async function scanArtifactBatch(
       videoReportsByFileId[ef.file_id] = vrep;
       const encStr = vrep.encoderSignatures.join(", ");
       const hasGps = Boolean(vrep.gpsCoordinates);
+      const bs = vrep.bitstream;
+      const g1 = bs?.recoveredPreTranscodeGopG1 ?? null;
+      const g2 = bs?.secondaryGopG2 ?? null;
+      const avcLabel = bs?.avcProfileName ?? null;
+      const gopClause =
+        g1 && g2
+          ? ` Double-GOP ghost recovered: G1≈${g1}f inside G2=${g2}f (z=${bs?.doubleGopZ}).`
+          : g2
+            ? ` Keyframe GOP G2=${g2}f.`
+            : "";
+      const avcClause = avcLabel ? ` [${avcLabel}]` : "";
       findings.push({
         finding_id: `FND-VID-${ef.file_id}`,
         category: "VIDEO_GRID_PRIVACY_AUDIT",
         is_alert: hasGps,
-        confidence: hasGps ? "HIGH" : "INCONCLUSIVE",
+        confidence: hasGps ? "HIGH" : g1 ? "UNCERTAIN" : "INCONCLUSIVE",
         uncertainty_reason: hasGps
           ? null
-          : "Container GPS atom stripped by encoder; use the interactive 0.5x Slow-Mo 50/60 Hz Video HUD below to inspect indoor mains grid lock & optical flicker windows.",
+          : "Container GPS atom stripped by encoder; inspect ISO-BMFF GOP/SEI bitstream and the interactive 0.5x Slow-Mo 50/60 Hz Video HUD.",
         summary: hasGps
-          ? `Video ${ef.original_name} leaks exact ISO-6709 GPS coordinates (${vrep.gpsCoordinates}) in container metadata (${encStr}).`
-          : `Video ${ef.original_name} GPS stripped (${encStr}) — run live 0.5x 50/100 Hz Audio & Optical Scanline HUD for grid zone & cut windows.`,
+          ? `Video ${ef.original_name}${avcClause} leaks exact ISO-6709 GPS coordinates (${vrep.gpsCoordinates}) in container metadata (${encStr}).${gopClause}`
+          : `Video ${ef.original_name}${avcClause} GPS stripped (${encStr}).${gopClause} Run live 0.5x 50/100 Hz Audio & Optical Scanline HUD for grid zone & cut windows.`,
         evidence_pointers: [
           {
             file_id: ef.file_id,
             original_name: ef.original_name,
             sha256: ef.sha256_hash,
-            locator: hasGps ? `mp4:byte_${vrep.gpsByteOffset}` : "mp4:moov/udta",
-            raw_excerpt: `GPS=${vrep.gpsCoordinates ?? "STRIPPED"} | Encoder=${encStr}`,
+            locator: hasGps ? `mp4:byte_${vrep.gpsByteOffset}` : "mp4:moov/udta+stbl",
+            raw_excerpt: `GPS=${vrep.gpsCoordinates ?? "STRIPPED"} | Encoder=${encStr} | Profile=${avcLabel ?? "n/a"} | G2=${g2 ?? "n/a"} | G1_ghost=${g1 ?? "NONE"}`,
           },
         ],
         metadata: {
@@ -1177,6 +1195,12 @@ export async function scanArtifactBatch(
           gps_byte_offset: vrep.gpsByteOffset,
           encoder_signatures: vrep.encoderSignatures,
           gps_stripped_by_platform: vrep.gpsStrippedByPlatform,
+          major_brand: bs?.majorBrand ?? null,
+          avc_profile_name: avcLabel,
+          sei_encoder_head: bs?.seiEncoderHead ?? null,
+          secondary_gop_g2: g2,
+          recovered_pre_transcode_gop_g1: g1,
+          double_gop_z: bs?.doubleGopZ ?? 0,
         },
       });
     } else if (ef.source_type === "IMAGE") {

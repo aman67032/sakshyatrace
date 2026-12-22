@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from enf import detect_enf_splices, extract_enf_trace, match_enf_to_grid
 from jpeg_forensics import analyze_jpeg_forensics
+from mp4_forensics import inspect_mp4_forensics
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -298,37 +299,7 @@ def _parse_wa_datetime(date_s: str, time_s: str) -> Optional[datetime]:
 
 
 def _inspect_video_container(path: Path) -> Dict[str, Any]:
-    raw = path.read_bytes()[:2_097_152]
-    if path.stat().st_size > 2_097_152:
-        with path.open("rb") as vf:
-            vf.seek(max(0, path.stat().st_size - 262_144))
-            raw += b"||" + vf.read()
-    gps_m = ISO6709_RE.search(raw)
-    gps_coord = f"{gps_m.group(1).decode()},{gps_m.group(2).decode()}" if gps_m else None
-    gps_offset = gps_m.start() if gps_m else None
-    lower = raw.lower()
-    encoders = [
-        label
-        for token, label in (
-            (b"whatsapp", "WhatsApp Transcoder"),
-            (b"instagram", "Instagram Re-encoder"),
-            (b"capcut", "CapCut Video Editor"),
-            (b"premiere", "Adobe Premiere"),
-            (b"handbrake", "HandBrake"),
-            (b"lavf", "FFmpeg/Lavf"),
-        )
-        if token in lower
-    ]
-    has_gps_box = (b"\xa9xyz" in raw) or (b"loci" in lower) or (gps_coord is not None)
-    return {
-        "gps_coordinates": gps_coord,
-        "gps_byte_offset": gps_offset,
-        "has_gps_atom": has_gps_box,
-        "encoder_signatures": encoders or ["Unstripped / Native Camera Container"],
-        "gps_stripped_by_platform": (not gps_coord) and any(
-            k in (encoders or []) for k in ("WhatsApp Transcoder", "Instagram Re-encoder", "FFmpeg/Lavf")
-        ),
-    }
+    return inspect_mp4_forensics(path.read_bytes(), path.name)
 
 
 def _extract_utr(text: str) -> Optional[str]:
@@ -1074,7 +1045,7 @@ def run_case_analysis(
                     )
                 )
 
-        # Stage 2H: Video Container GPS / Encoder & 50 Hz Optical-Audio Audit
+        # Stage 2H: Video Container GPS / Encoder, ISO-BMFF Bitstream, Double-GOP & 50 Hz Optical-Audio Audit
         for ef in evidence_map.values():
             if ef.source_type != "VIDEO_MP4":
                 continue
@@ -1082,29 +1053,41 @@ def run_case_analysis(
             gps_val = vmeta["gps_coordinates"]
             enc_str = ", ".join(vmeta["encoder_signatures"])
             is_leak = bool(gps_val)
+            g1 = vmeta.get("recovered_pre_transcode_gop_g1")
+            g2 = vmeta.get("secondary_gop_g2")
+            avc_label = vmeta.get("avc_profile_name")
+            gop_clause = (
+                f" Double-GOP ghost recovered: G1≈{g1}f inside G2={g2}f (z={vmeta.get('double_gop_z')})."
+                if g1 and g2
+                else (f" Keyframe GOP G2={g2}f." if g2 else "")
+            )
+            avc_clause = f" [{avc_label}]" if avc_label else ""
             findings.append(
                 Finding(
                     finding_id=f"FND-VID-{ef.file_id}",
                     category="VIDEO_GRID_PRIVACY_AUDIT",
                     is_alert=is_leak,
-                    confidence="HIGH" if is_leak else "INCONCLUSIVE",
+                    confidence="HIGH" if is_leak else ("UNCERTAIN" if g1 else "INCONCLUSIVE"),
                     uncertainty_reason=(
                         None
                         if is_leak
-                        else "Container GPS atom absent/stripped; open Live 0.5x Video 50/60 Hz Grid & Optical Flicker HUD for mains verification."
+                        else "Container GPS atom absent/stripped; inspect ISO-BMFF GOP/SEI bitstream and Live 0.5x Video 50/60 Hz Grid HUD."
                     ),
                     summary=(
-                        f"Video {ef.original_name} exposes embedded ISO-6709 GPS coordinates ({gps_val}) via {enc_str}."
+                        f"Video {ef.original_name}{avc_clause} exposes embedded ISO-6709 GPS coordinates ({gps_val}) via {enc_str}.{gop_clause}"
                         if is_leak
-                        else f"Video {ef.original_name} container GPS stripped ({enc_str}); inspect 50/100 Hz audio & rolling-shutter grid lock."
+                        else f"Video {ef.original_name}{avc_clause} container GPS stripped ({enc_str}).{gop_clause} Inspect 50/100 Hz audio & rolling-shutter grid lock."
                     ),
                     evidence_pointers=[
                         EvidencePointer(
                             file_id=ef.file_id,
                             original_name=ef.original_name,
                             sha256=ef.sha256_hash,
-                            locator=f"mp4:byte_{vmeta['gps_byte_offset']}" if is_leak else "mp4:moov/udta",
-                            raw_excerpt=f"GPS={gps_val or 'STRIPPED'} | Encoder={enc_str}",
+                            locator=f"mp4:byte_{vmeta['gps_byte_offset']}" if is_leak else "mp4:moov/udta+stbl",
+                            raw_excerpt=(
+                                f"GPS={gps_val or 'STRIPPED'} | Encoder={enc_str} | "
+                                f"Profile={avc_label or 'n/a'} | G2={g2 or 'n/a'} | G1_ghost={g1 or 'NONE'}"
+                            ),
                         )
                     ],
                     metadata=vmeta,
