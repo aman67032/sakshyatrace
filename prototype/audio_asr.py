@@ -397,7 +397,7 @@ def _prepare_clean_speech_wav(media_path: Path) -> Optional[np.ndarray]:
                 str(media_path),
                 "-vn",
                 "-af",
-                "highpass=f=100,afftdn=nf=-25,loudnorm=I=-16:TP=-1.5:LRA=11",
+                "highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11",
                 "-ac",
                 "1",
                 "-ar",
@@ -435,8 +435,9 @@ def transcribe_and_scan_audio(
     segments_gen, info = model.transcribe(
         audio_input,
         language=language,
+        task="translate",
         vad_filter=True,
-        beam_size=1,
+        beam_size=2,
         condition_on_previous_text=False,
     )
 
