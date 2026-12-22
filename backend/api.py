@@ -26,6 +26,7 @@ if str(PROTOTYPE_DIR) not in sys.path:
 
 from engine import record_review_decision, run_case_analysis, verify_audit_chain
 from generate_synthetic_case import generate_case
+from audio_asr import is_asr_available, transcribe_and_scan_audio
 from intelligence import build_media_consistency_matrix, reconstruct_scam_playbook
 from verify_bundle import compute_bundle_anchor
 
@@ -206,6 +207,7 @@ def health() -> Dict[str, Any]:
         "status": "ok",
         "engine_mode": "LOCAL_PYTHON_FSL",
         "ocr_available": shutil.which("tesseract") is not None,
+        "asr_available": is_asr_available(),
         "case_id": state["case_id"],
         "offline_mode": True,
         "audit_chain_valid": verify_audit_chain(p["db_path"]),
@@ -362,6 +364,45 @@ def get_case_intelligence() -> Dict[str, Any]:
         "anchor_digest_sha256": anchor,
         "case_diary_shortcode": f"ST-{anchor[:12].upper()}",
     }
+
+
+@app.post("/api/audio/scan", dependencies=[Depends(_require_optional_token)])
+async def scan_audio_speech(file: UploadFile = File(...)) -> Dict[str, Any]:
+    """Offline faster-whisper ('base') transcription + redacted PIN/OTP/CVV scanner."""
+    import tempfile
+
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing filename")
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", Path(file.filename).name)
+    ext = Path(safe_name).suffix.lower()
+    if ext not in {".wav", ".mp3", ".m4a", ".ogg", ".flac"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported audio extension: {ext}")
+    if not is_asr_available():
+        raise HTTPException(status_code=503, detail="faster-whisper is not installed locally.")
+
+    max_bytes = int(os.environ.get("SAKSHYA_MAX_UPLOAD_MB", "25")) * 1024 * 1024
+    chunks: List[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(status_code=413, detail="Audio exceeds upload size limit.")
+        chunks.append(chunk)
+
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
+            tf.write(b"".join(chunks))
+            tmp_path = Path(tf.name)
+        result = transcribe_and_scan_audio(tmp_path, model_size="base")
+        result["file_name"] = safe_name
+        return result
+    finally:
+        if tmp_path and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 @app.get("/api/audit/export")

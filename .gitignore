@@ -20,6 +20,7 @@ __pycache__/
 prototype/results/*.db
 prototype/results/workbench_state.json
 prototype/vault/
+prototype/models/
 prototype/data/real_enf_whu/
 prototype/data/real_enf_india/
 prototype/data/live_enf/

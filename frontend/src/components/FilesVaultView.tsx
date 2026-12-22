@@ -23,6 +23,7 @@ import {
 import type { EvidenceFile, Finding, TimelineEvent } from "@/lib/types";
 import { humanizeFileType } from "@/lib/humanize";
 import { EASE_OUT } from "@/lib/motion";
+import { LocalWhisperPanel } from "@/components/LocalWhisperPanel";
 import {
   buildFileDateMap,
   DATA_CATEGORY_META,
@@ -349,6 +350,9 @@ export function FilesVaultView({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Capability-gated Offline Whisper Speech Panel (local Python FSL only; hidden on Vercel) */}
+      <LocalWhisperPanel />
 
       {/* Search, Grouping & Date Sort Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line-strong bg-surface px-3.5 py-2.5">
