@@ -134,7 +134,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
     const xStr = toX(sample.t).toFixed(1);
     const yStr = toY(sample.f).toFixed(1);
     const nearSplice = Math.abs(sample.t - cutSec) <= 3.0;
-    const color = nearSplice ? "#b91c1c" : "#1f497d";
+    const color = nearSplice ? "#940400" : "#2d120d";
 
     if (scrubGroupRef.current && scrubLineRef.current && scrubDotRef.current) {
       scrubLineRef.current.setAttribute("x1", xStr);
@@ -168,15 +168,15 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
   };
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3">
+    <div className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-3">
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h4 className="text-xs font-semibold text-slate-900">
+          <h4 className="text-xs font-semibold text-[#081825]">
             50 Hz ENF frequency match and splice trace ({data.harmonic_used_hz ?? 100} Hz harmonic)
           </h4>
-          <p className="text-[11px] text-slate-600 tabular-nums">
+          <p className="text-[11px] text-[#2c3e4e] tabular-nums">
             {data.source_dataset} · Pearson r ={" "}
-            <span className="font-mono font-semibold text-teal-800">
+            <span className="font-mono font-semibold text-[#2d120d]">
               {data.correlation_r?.toFixed(4) ?? "n/a"}
             </span>{" "}
             · SNR {data.call_snr_db?.toFixed(1) ?? "n/a"} dB
@@ -185,7 +185,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
         <div
           ref={badgeRef}
           data-splice="false"
-          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 tabular-nums data-[splice=true]:border-red-300 data-[splice=true]:bg-red-50 data-[splice=true]:font-semibold data-[splice=true]:text-red-800"
+          className="rounded border border-[#bfcfde] bg-[#eef3f7] px-2 py-0.5 font-mono text-[11px] text-[#2c3e4e] tabular-nums data-[splice=true]:border-[#940400]/40 data-[splice=true]:bg-[#f9e6e5] data-[splice=true]:font-semibold data-[splice=true]:text-[#940400]"
         >
           Drag or click trace to scrub audio
         </div>
@@ -224,7 +224,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
               x2={width - padR}
               y1={toY(f)}
               y2={toY(f)}
-              stroke="#e2e8f0"
+              stroke="#eef3f7"
               strokeWidth={1}
             />
             <text
@@ -232,7 +232,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
               y={toY(f) + 3}
               textAnchor="end"
               fontSize={9.5}
-              fill="#475569"
+              fill="#536575"
               className="font-mono tabular-nums"
             >
               {f.toFixed(2)}
@@ -247,7 +247,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
               x2={toX(t)}
               y1={padT}
               y2={height - padB}
-              stroke="#f1f5f9"
+              stroke="#eef3f7"
               strokeWidth={1}
             />
             <text
@@ -255,7 +255,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
               y={height - 10}
               textAnchor="middle"
               fontSize={9.5}
-              fill="#475569"
+              fill="#536575"
               className="font-mono tabular-nums"
             >
               {t}s
@@ -269,34 +269,34 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
           width={plotW}
           height={plotH}
           fill="none"
-          stroke="#cbd5e1"
+          stroke="#bfcfde"
           strokeWidth={1}
         />
 
         <path
           d={buildPath(preRefPts)}
           fill="none"
-          stroke="#94a3b8"
+          stroke="#8fa9c2"
           strokeWidth={2}
           strokeDasharray="4 3"
         />
         <path
           d={buildPath(postRefPts)}
           fill="none"
-          stroke="#94a3b8"
+          stroke="#8fa9c2"
           strokeWidth={2}
           strokeDasharray="4 3"
         />
 
-        <path d={buildPath(preAudioPts)} fill="none" stroke="#0e7490" strokeWidth={2.2} />
-        <path d={buildPath(postAudioPts)} fill="none" stroke="#b91c1c" strokeWidth={2.2} />
+        <path d={buildPath(preAudioPts)} fill="none" stroke="#081825" strokeWidth={2.2} />
+        <path d={buildPath(postAudioPts)} fill="none" stroke="#940400" strokeWidth={2.2} />
 
         <line
           x1={toX(cutSec)}
           x2={toX(cutSec)}
           y1={padT}
           y2={height - padB}
-          stroke="#b91c1c"
+          stroke="#940400"
           strokeWidth={1.6}
           strokeDasharray="3 3"
         />
@@ -305,7 +305,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
           y={height - padB - 9}
           fontSize={10}
           fontWeight="600"
-          fill="#b91c1c"
+          fill="#940400"
         >
           Splice at {cutSec.toFixed(1)}s
         </text>
@@ -317,7 +317,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
           x2={padL}
           y1={padT}
           y2={height - padB}
-          stroke="#15803d"
+          stroke="#2d120d"
           strokeWidth={1.75}
           style={{ opacity: 0, pointerEvents: "none" }}
         />
@@ -330,7 +330,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
             x2={padL}
             y1={padT}
             y2={height - padB}
-            stroke="#1f497d"
+            stroke="#2d120d"
             strokeWidth={1.2}
             strokeOpacity={0.65}
           />
@@ -339,24 +339,24 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
             cx={padL}
             cy={padT}
             r={4}
-            fill="#1f497d"
-            stroke="#ffffff"
+            fill="#2d120d"
+            stroke="#fffdf7"
             strokeWidth={1.5}
           />
         </g>
       </svg>
 
-      <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
+      <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-[#2c3e4e]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-slate-400" />
+          <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#8fa9c2]" />
           Mains reference (003_ref.wav)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 bg-teal-700" />
+          <span className="inline-block h-0.5 w-4 bg-[#081825]" />
           Audio pre-splice (003.wav)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 bg-red-700" />
+          <span className="inline-block h-0.5 w-4 bg-[#940400]" />
           Post-splice jump
         </span>
       </div>

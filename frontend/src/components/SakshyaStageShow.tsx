@@ -43,13 +43,13 @@ interface DemoState {
 }
 
 const STEP_LABELS: Array<{ id: DemoStep; short: string; caption: string }> = [
-  { id: 1, short: "1. Hash vault", caption: "8 files SHA-256 hashed offline in 410 ms" },
-  { id: 2, short: "2. Cross-check", caption: "Flags ₹45,000 claim vs ₹4,500 ledger + Canva PDF" },
-  { id: 3, short: "3. 100 Hz ENF", caption: "Matches H1/003.wav (r = 0.9489) and spots 91.0s splice" },
+  { id: 1, short: "1. Hash vault", caption: "8 files SHA-256 hashed locally (offline)" },
+  { id: 2, short: "2. Cross-check", caption: "Flags Rs 45,000 claim vs Rs 4,500 ledger + Canva PDF" },
+  { id: 3, short: "3. 100 Hz ENF", caption: "Matches H1/003.wav (r = 0.9489) and spots 91.0 s splice (~3.8 min cap)" },
   { id: 4, short: "4. Sign off", caption: "Locks investigator decision into SHA-256 Sec. 63 chain" },
 ];
 
-// Exact 100 Hz ENF-WHU snippet frequencies mapped onto smooth chart points (49.98..50.09 Hz range scaled 10..95)
+// Exact 100 Hz ENF-WHU snippet frequencies mapped onto chart points (49.98..50.09 Hz range scaled 10..95)
 const ENF_PRE_SPLICE = [42, 46, 44, 49, 47, 51, 48, 45];
 const ENF_FULL_TRACE = [42, 46, 44, 49, 47, 51, 48, 86, 82, 88, 84, 79];
 
@@ -64,7 +64,7 @@ function stateForBeat(step: DemoStep): DemoState {
       spliceFocused: false,
       reviewedCount: 0,
       confirmed: false,
-      toastText: "Vaulted 8 files offline (410 ms)",
+      toastText: "Vaulted 8 files locally (SHA-256)",
       showToast: true,
     };
   }
@@ -142,18 +142,18 @@ export function SakshyaStageShow() {
       await a.set({
         vaultProgress: 1,
         hashedCount: 8,
-        toastText: "8 artifacts hashed offline (410 ms)",
+        toastText: "8 artifacts hashed locally (SHA-256)",
         showToast: true,
       });
       await a.wait(1450);
 
-      // Beat 2: Switch to Issues -> Inspect ₹45k vs ₹4.5k + Canva flag
+      // Beat 2: Switch to Issues -> Inspect Rs 45k vs Rs 4.5k + Canva flag
       await a.set({ showToast: false });
       await a.click("tab-issues");
       await a.set({ step: 2, tab: "ISSUES", selectedIssue: "FORGERY" });
       await a.wait(2100);
 
-      // Beat 3: Select 50 Hz ENF Audio Splice issue -> scrub to 91.0s jump
+      // Beat 3: Select 50 Hz ENF Audio Splice issue -> scrub to 91.0 s jump
       await a.click("issue-enf");
       await a.set({ step: 3, selectedIssue: "ENF" });
       await a.wait(500);
@@ -187,7 +187,7 @@ export function SakshyaStageShow() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-hidden rounded-xl border border-slate-300 bg-[#EEF1F5]">
+      <div className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fff8e6]">
         <Stage<DemoState>
           key={`${runKey}-${paused ? "paused" : "auto"}-${pinnedStep ?? "loop"}`}
           width={860}
@@ -201,8 +201,8 @@ export function SakshyaStageShow() {
               ? undefined
               : { at: "vault-drop", kind: "pointer", ripple: true }
           }
-          accent="#1F497D"
-          greys="cool"
+          accent="#2d120d"
+          greys="warm"
           unframed
         >
           {(s, _rect, layout) => {
@@ -217,12 +217,11 @@ export function SakshyaStageShow() {
                   alignItems: "center",
                   justifyContent: "center",
                   position: "relative",
-                  background:
-                    "radial-gradient(circle at 20% 15%, rgba(31,73,125,0.08), transparent 55%), #EEF1F5",
+                  background: "#fff8e6",
                 }}
               >
                 <Window
-                  title={`SakshyaTrace Workbench — CASE-SYN-001`}
+                  title="SakshyaTrace Workbench — CASE-SYN-001"
                   style={{
                     width: isCompact ? 352 : 804,
                     height: isCompact ? 386 : 398,
@@ -236,8 +235,8 @@ export function SakshyaStageShow() {
                       alignItems: "center",
                       justifyContent: "space-between",
                       padding: isCompact ? "8px 12px" : "10px 18px",
-                      borderBottom: "1px solid var(--ss-line)",
-                      background: "#fff",
+                      borderBottom: "1px solid #bfcfde",
+                      background: "#fffdf7",
                       fontSize: 12,
                     }}
                   >
@@ -249,8 +248,8 @@ export function SakshyaStageShow() {
                           borderRadius: 6,
                           fontWeight: 600,
                           fontSize: 11,
-                          background: s.tab === "FILES" ? "#1F497D" : "#F1F5F9",
-                          color: s.tab === "FILES" ? "#fff" : "#334155",
+                          background: s.tab === "FILES" ? "#2d120d" : "#eef3f7",
+                          color: s.tab === "FILES" ? "#fff8e6" : "#081825",
                         }}
                       >
                         Files (<Count value={s.hashedCount} />)
@@ -262,8 +261,8 @@ export function SakshyaStageShow() {
                           borderRadius: 6,
                           fontWeight: 600,
                           fontSize: 11,
-                          background: s.tab === "ISSUES" ? "#1F497D" : "#F1F5F9",
-                          color: s.tab === "ISSUES" ? "#fff" : "#334155",
+                          background: s.tab === "ISSUES" ? "#2d120d" : "#eef3f7",
+                          color: s.tab === "ISSUES" ? "#fff8e6" : "#081825",
                         }}
                       >
                         Issues (8)
@@ -275,40 +274,48 @@ export function SakshyaStageShow() {
                         style={{
                           fontFamily: "var(--ss-mono)",
                           fontSize: 11,
-                          color: "#334155",
+                          color: "#081825",
                           fontWeight: 600,
                         }}
                       >
                         <Count value={s.reviewedCount} />/8 verified
                       </span>
-                      <Badge tone="success">Offline CPU</Badge>
+                      <Badge tone="neutral">Offline CPU</Badge>
                     </div>
                   </div>
 
                   {/* Body */}
                   {s.tab === "FILES" ? (
-                    <div style={{ padding: isCompact ? 12 : 18, display: "grid", gap: 12 }}>
+                    <div
+                      style={{
+                        padding: isCompact ? 12 : 18,
+                        display: "grid",
+                        gap: 12,
+                        background: "#fffdf7",
+                        height: "calc(100% - 44px)",
+                      }}
+                    >
                       <div
                         data-target="vault-drop"
                         style={{
-                          border: "1.5px dashed #1F497D",
-                          borderRadius: 10,
+                          border: "1.5px dashed #2d120d",
+                          borderRadius: 8,
                           padding: isCompact ? 12 : 16,
-                          background: "#F8FAFC",
+                          background: "#eef3f7",
                           display: "flex",
                           flexDirection: "column",
                           gap: 8,
                         }}
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: "#0b0b0b" }}>
                             Read-only SHA-256 Evidence Vault
                           </span>
-                          <Badge tone="accent">410 ms runtime</Badge>
+                          <Badge tone="accent">~3.8 min audio cap</Badge>
                         </div>
                         <Meter value={s.vaultProgress} tone="accent" />
-                        <div style={{ fontSize: 11, color: "#475569", fontFamily: "var(--ss-mono)" }}>
-                          Originals isolated · CSV, CDR, Hinglish TXT, PDF, JPG &amp; WAV hashed locally
+                        <div style={{ fontSize: 11, color: "#2c3e4e", fontFamily: "var(--ss-mono)" }}>
+                          Originals isolated · CSV, CDR, TXT, PDF, JPG &amp; WAV hashed locally
                         </div>
                       </div>
 
@@ -327,9 +334,9 @@ export function SakshyaStageShow() {
                           <div
                             key={item.name}
                             style={{
-                              border: "1px solid var(--ss-line)",
-                              borderRadius: 8,
-                              background: "#fff",
+                              border: "1px solid #bfcfde",
+                              borderRadius: 6,
+                              background: "#fffdf7",
                               padding: "10px 12px",
                               display: "flex",
                               flexDirection: "column",
@@ -337,12 +344,12 @@ export function SakshyaStageShow() {
                             }}
                           >
                             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <Lock size={12} color="#15803D" />
-                              <span style={{ fontSize: 11, fontWeight: 700, color: "#0F172A" }}>
+                              <Lock size={12} color="#081825" />
+                              <span style={{ fontSize: 11, fontWeight: 700, color: "#0b0b0b" }}>
                                 {item.name}
                               </span>
                             </div>
-                            <span style={{ fontSize: 10.5, color: "#475569" }}>{item.kind}</span>
+                            <span style={{ fontSize: 10.5, color: "#536575" }}>{item.kind}</span>
                             <Bar w={92} />
                           </div>
                         ))}
@@ -356,35 +363,35 @@ export function SakshyaStageShow() {
                         height: "calc(100% - 44px)",
                       }}
                     >
-                      {/* Issue List (hidden on compact to keep 1.4x legibility on right pane) */}
+                      {/* Issue List (hidden on compact to keep legibility on right pane) */}
                       {!isCompact && (
                         <div
                           style={{
-                            borderRight: "1px solid var(--ss-line)",
+                            borderRight: "1px solid #bfcfde",
                             padding: 12,
                             display: "flex",
                             flexDirection: "column",
                             gap: 8,
-                            background: "#F8FAFC",
+                            background: "#eef3f7",
                           }}
                         >
                           <div
                             data-target="issue-forgery"
                             style={{
-                              borderRadius: 8,
+                              borderRadius: 6,
                               padding: 10,
                               border:
                                 s.selectedIssue === "FORGERY"
-                                  ? "1.5px solid #1F497D"
-                                  : "1px solid var(--ss-line)",
-                              background: "#fff",
+                                  ? "1.5px solid #2d120d"
+                                  : "1px solid #bfcfde",
+                              background: "#fffdf7",
                             }}
                           >
                             <Badge tone="danger">High alert</Badge>
-                            <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#0F172A" }}>
-                              ₹45,000 claim vs ₹4,500 bank debit
+                            <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#0b0b0b" }}>
+                              Rs 45,000 claim vs Rs 4,500 bank debit
                             </div>
-                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#64748B" }}>
+                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#536575" }}>
                               Canva PDF Editor 2.4 (+79.6h)
                             </div>
                           </div>
@@ -392,38 +399,38 @@ export function SakshyaStageShow() {
                           <div
                             data-target="issue-enf"
                             style={{
-                              borderRadius: 8,
+                              borderRadius: 6,
                               padding: 10,
                               border:
                                 s.selectedIssue === "ENF"
-                                  ? "1.5px solid #1F497D"
-                                  : "1px solid var(--ss-line)",
-                              background: "#fff",
+                                  ? "1.5px solid #2d120d"
+                                  : "1px solid #bfcfde",
+                              background: "#fffdf7",
                             }}
                           >
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                               <Badge tone="danger">Audio splice</Badge>
                               <Check on={s.confirmed} />
                             </div>
-                            <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#0F172A" }}>
-                              50 Hz grid splice at 91.0s
+                            <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#0b0b0b" }}>
+                              50 Hz grid splice at 91.0 s
                             </div>
-                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#64748B" }}>
+                            <div style={{ marginTop: 2, fontSize: 10.5, color: "#536575" }}>
                               real_whu_spliced_call.wav (100 Hz)
                             </div>
                           </div>
 
                           <div
                             style={{
-                              borderRadius: 8,
+                              borderRadius: 6,
                               padding: 10,
-                              border: "1px solid var(--ss-line)",
-                              background: "#fff",
-                              opacity: 0.78,
+                              border: "1px solid #bfcfde",
+                              background: "#fffdf7",
+                              opacity: 0.8,
                             }}
                           >
-                            <Badge tone="neutral">Benign check</Badge>
-                            <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 600, color: "#334155" }}>
+                            <Badge tone="neutral">Control check</Badge>
+                            <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 600, color: "#081825" }}>
                               H0/01.wav noisy audio (0 FP)
                             </div>
                           </div>
@@ -437,24 +444,24 @@ export function SakshyaStageShow() {
                           display: "flex",
                           flexDirection: "column",
                           justifyContent: "space-between",
-                          background: "#fff",
+                          background: "#fffdf7",
                         }}
                       >
                         {s.selectedIssue === "FORGERY" ? (
                           <div style={{ display: "grid", gap: 10 }}>
-                            <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
-                              ₹45,000 WhatsApp claim vs ₹4,500 bank debit
+                            <div style={{ fontSize: 14, fontWeight: 700, color: "#0b0b0b" }}>
+                              Rs 45,000 WhatsApp claim vs Rs 4,500 bank debit
                             </div>
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                               <div
                                 style={{
-                                  border: "1px solid #FECACA",
-                                  borderRadius: 8,
+                                  border: "1px solid #940400",
+                                  borderRadius: 6,
                                   padding: 10,
-                                  background: "#FEF2F2",
+                                  background: "#f9e6e5",
                                 }}
                               >
-                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#991B1B" }}>
+                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#940400" }}>
                                   Chat + PDF receipt
                                 </div>
                                 <div
@@ -463,21 +470,21 @@ export function SakshyaStageShow() {
                                     fontFamily: "var(--ss-mono)",
                                     fontSize: 18,
                                     fontWeight: 800,
-                                    color: "#0F172A",
+                                    color: "#0b0b0b",
                                   }}
                                 >
-                                  ₹45,000
+                                  Rs 45,000
                                 </div>
                               </div>
                               <div
                                 style={{
-                                  border: "1px solid #BBF7D0",
-                                  borderRadius: 8,
+                                  border: "1px solid #bfcfde",
+                                  borderRadius: 6,
                                   padding: 10,
-                                  background: "#F0FDF4",
+                                  background: "#eef3f7",
                                 }}
                               >
-                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#166534" }}>
+                                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#081825" }}>
                                   Official bank debit
                                 </div>
                                 <div
@@ -486,26 +493,27 @@ export function SakshyaStageShow() {
                                     fontFamily: "var(--ss-mono)",
                                     fontSize: 18,
                                     fontWeight: 800,
-                                    color: "#0F172A",
+                                    color: "#0b0b0b",
                                   }}
                                 >
-                                  ₹4,500
+                                  Rs 4,500
                                 </div>
                               </div>
                             </div>
                             <div
                               style={{
-                                border: "1px solid var(--ss-line)",
-                                borderRadius: 8,
+                                border: "1px solid #bfcfde",
+                                borderRadius: 6,
                                 padding: "8px 10px",
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 8,
                                 fontSize: 11,
-                                color: "#334155",
+                                color: "#2c3e4e",
+                                background: "#fff8e6",
                               }}
                             >
-                              <FileText size={14} color="#B91C1C" />
+                              <FileText size={14} color="#940400" />
                               <span>
                                 UTR4288109921 · Edited in <b>Canva PDF Editor 2.4</b> (+79.6h)
                               </span>
@@ -515,23 +523,23 @@ export function SakshyaStageShow() {
                           <div style={{ display: "grid", gap: 10 }}>
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                <AudioLines size={15} color="#0E7490" />
-                                <span style={{ fontSize: 13.5, fontWeight: 700, color: "#0F172A" }}>
+                                <AudioLines size={15} color="#081825" />
+                                <span style={{ fontSize: 13.5, fontWeight: 700, color: "#0b0b0b" }}>
                                   ENF-WHU 100 Hz match &amp; splice jump
                                 </span>
                               </div>
                               <Badge tone={s.spliceFocused ? "danger" : "accent"}>
-                                {s.spliceFocused ? "Splice @ 91.0s (0.0766 Hz)" : "r = 0.9489"}
+                                {s.spliceFocused ? "Splice @ 91.0 s (0.0766 Hz)" : "r = 0.9489"}
                               </Badge>
                             </div>
 
                             <div
                               data-target="enf-chart"
                               style={{
-                                border: "1px solid var(--ss-line)",
-                                borderRadius: 8,
+                                border: "1px solid #bfcfde",
+                                borderRadius: 6,
                                 padding: 10,
-                                background: "#F8FAFC",
+                                background: "#fff8e6",
                               }}
                             >
                               <Chart
@@ -548,12 +556,12 @@ export function SakshyaStageShow() {
                                   justifyContent: "space-between",
                                   fontFamily: "var(--ss-mono)",
                                   fontSize: 10.5,
-                                  color: s.spliceFocused ? "#B91C1C" : "#475569",
+                                  color: s.spliceFocused ? "#940400" : "#536575",
                                   fontWeight: s.spliceFocused ? 700 : 500,
                                 }}
                               >
-                                <span>003.wav vs 003_ref.wav · 0.0s lag error</span>
-                                <span>{s.spliceFocused ? "Cut @ 91.0s" : "Aligned to grid"}</span>
+                                <span>003.wav vs 003_ref.wav · 0.0 s lag error</span>
+                                <span>{s.spliceFocused ? "Cut @ 91.0 s" : "Aligned to grid"}</span>
                               </div>
                             </div>
                           </div>
@@ -563,21 +571,21 @@ export function SakshyaStageShow() {
                           style={{
                             marginTop: 10,
                             paddingTop: 10,
-                            borderTop: "1px solid var(--ss-line)",
+                            borderTop: "1px solid #bfcfde",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
                             gap: 8,
                           }}
                         >
-                          <span style={{ fontSize: 11, color: "#475569" }}>
-                            Reviewer: <b style={{ fontFamily: "var(--ss-mono)" }}>IO_ANALYST_01</b>
+                          <span style={{ fontSize: 11, color: "#536575" }}>
+                            Reviewer: <b style={{ fontFamily: "var(--ss-mono)", color: "#081825" }}>IO_ANALYST_01</b>
                           </span>
                           <Button
                             data-target="confirm-btn"
                             variant={s.confirmed ? "secondary" : "primary"}
                             size="medium"
-                            icon={s.confirmed ? <CheckCircle2 size={13} color="#15803D" /> : undefined}
+                            icon={s.confirmed ? <CheckCircle2 size={13} color="#081825" /> : undefined}
                           >
                             {s.confirmed ? "Confirmed" : "Confirm issue"}
                           </Button>
@@ -606,7 +614,7 @@ export function SakshyaStageShow() {
       </div>
 
       {/* Interactive Beat Controls & Caption */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#bfcfde] bg-[#fffdf7] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Walkthrough steps">
           {STEP_LABELS.map((item) => {
             const active = pinnedStep === item.id || (!pinnedStep && activeStepDisplay === item.id);
@@ -621,8 +629,8 @@ export function SakshyaStageShow() {
                 }}
                 className={`pressable min-h-[34px] rounded-md px-2.5 py-1 text-xs font-semibold ${
                   active
-                    ? "bg-[#1F497D] text-white"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-[#2d120d] text-[#fff8e6]"
+                    : "bg-[#eef3f7] text-[#081825] hover:bg-[#bfcfde]/60"
                 }`}
               >
                 {item.short}
@@ -643,11 +651,11 @@ export function SakshyaStageShow() {
                 setPaused(true);
               }
             }}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#fffdf7] px-2.5 py-1 text-xs font-semibold text-[#081825] hover:bg-[#eef3f7]"
           >
             {paused || pinnedStep !== null ? (
               <>
-                <Play className="h-3.5 w-3.5 text-[#1F497D]" />
+                <Play className="h-3.5 w-3.5 text-[#2d120d]" />
                 Auto-play loop
               </>
             ) : (
@@ -665,7 +673,7 @@ export function SakshyaStageShow() {
               setPaused(false);
               setRunKey((k) => k + 1);
             }}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#eef3f7] px-2.5 py-1 text-xs font-semibold text-[#081825] hover:bg-[#bfcfde]/60"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Replay
@@ -673,7 +681,7 @@ export function SakshyaStageShow() {
 
           <Link
             href="/workbench"
-            className="pressable inline-flex min-h-[34px] items-center gap-1 rounded-md bg-[#1F497D]/10 px-3 py-1 text-xs font-semibold text-[#1F497D] hover:bg-[#1F497D]/15"
+            className="pressable inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#bfcfde] bg-[#f2e8e5] px-3 py-1 text-xs font-semibold text-[#2d120d] hover:bg-[#e5d5d0]"
           >
             Try live
             <ArrowRight className="h-3.5 w-3.5" />
@@ -682,8 +690,8 @@ export function SakshyaStageShow() {
       </div>
 
       {pinnedStep !== null && (
-        <p className="px-1 text-xs text-slate-600">
-          <span className="font-semibold text-slate-900">
+        <p className="px-1 text-xs text-[#536575]">
+          <span className="font-semibold text-[#0b0b0b]">
             Step {pinnedStep}:
           </span>{" "}
           {STEP_LABELS.find((b) => b.id === pinnedStep)?.caption}

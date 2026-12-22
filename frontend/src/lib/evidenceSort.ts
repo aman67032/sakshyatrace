@@ -15,32 +15,32 @@ export const DATA_CATEGORY_META: Record<
   FINANCIAL: {
     label: "Financial",
     order: 0,
-    badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    badgeClass: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]",
   },
   COMMS: {
     label: "Comms & CDR",
     order: 1,
-    badgeClass: "border-amber-200 bg-amber-50 text-amber-900",
+    badgeClass: "border-[#bfcfde] bg-[#f2e8e5] text-[#2d120d]",
   },
   DOCUMENTS: {
     label: "Documents",
     order: 2,
-    badgeClass: "border-red-200 bg-red-50 text-red-900",
+    badgeClass: "border-[#940400]/30 bg-[#f9e6e5] text-[#940400]",
   },
   IMAGES: {
     label: "Images",
     order: 3,
-    badgeClass: "border-blue-200 bg-blue-50 text-blue-900",
+    badgeClass: "border-[#bfcfde] bg-[#eef3f7] text-[#081825]",
   },
   MEDIA: {
     label: "Audio & Video",
     order: 4,
-    badgeClass: "border-teal-200 bg-teal-50 text-teal-900",
+    badgeClass: "border-[#8fa9c2] bg-[#f2e8e5] text-[#2d120d]",
   },
   GRID_REF: {
     label: "Grid Logs",
     order: 5,
-    badgeClass: "border-slate-200 bg-slate-100 text-slate-700",
+    badgeClass: "border-[#bfcfde] bg-[#fffdf7] text-[#2c3e4e]",
   },
 };
 

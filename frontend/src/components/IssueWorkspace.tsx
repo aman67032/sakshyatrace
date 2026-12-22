@@ -32,15 +32,15 @@ interface IssueWorkspaceProps {
 type FilterMode = "ALL" | "PENDING" | "ALERTS" | "INFO";
 
 const PRIORITY_DOT: Record<"critical" | "attention" | "info", string> = {
-  critical: "bg-red-700",
-  attention: "bg-amber-600",
-  info: "bg-blue-700",
+  critical: "bg-[#940400]",
+  attention: "bg-[#2d120d]",
+  info: "bg-[#081825]",
 };
 
 const PRIORITY_BADGE: Record<"critical" | "attention" | "info", string> = {
-  critical: "bg-red-50 text-red-900 border-red-200",
-  attention: "bg-amber-50 text-amber-900 border-amber-200",
-  info: "bg-blue-50 text-blue-900 border-blue-200",
+  critical: "bg-[#f9e6e5] text-[#940400] border-[#940400]/30",
+  attention: "bg-[#f2e8e5] text-[#2d120d] border-[#2d120d]/25",
+  info: "bg-[#eef3f7] text-[#081825] border-[#bfcfde]",
 };
 
 const PRIORITY_RANK: Record<"critical" | "attention" | "info", number> = {
@@ -267,15 +267,15 @@ export function IssueWorkspace({
   return (
     <div className="flex flex-col gap-4">
       {/* Top Progress & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-strong bg-surface px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#bfcfde] bg-[#fffdf7] px-4 py-3">
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <div className="text-xs font-medium text-ink tabular-nums">
+            <div className="text-xs font-medium text-[#081825] tabular-nums">
               {reviewedCount} of {findings.length} reviewed
             </div>
-            <div className="mt-1.5 h-1.5 w-40 overflow-hidden rounded-full bg-canvas">
+            <div className="mt-1.5 h-1.5 w-40 overflow-hidden rounded-full bg-[#eef3f7]">
               <div
-                className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                className="h-full w-full origin-left rounded-full bg-[#2d120d] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
                 style={{ transform: `scaleX(${progressRatio.toFixed(4)})` }}
               />
             </div>
@@ -297,8 +297,8 @@ export function IssueWorkspace({
                 onClick={() => setFilter(key)}
                 className={`pressable min-h-[40px] rounded-md px-2.5 text-xs font-medium sm:min-h-[34px] ${
                   filter === key
-                    ? "bg-accent text-white"
-                    : "bg-canvas text-ink-secondary hover:bg-line"
+                    ? "bg-[#2d120d] text-[#fffdf7]"
+                    : "border border-[#bfcfde] bg-[#fff8e6] text-[#2c3e4e] hover:bg-[#eef3f7]"
                 }`}
               >
                 {label}
@@ -311,7 +311,7 @@ export function IssueWorkspace({
           type="button"
           disabled={!nextUnreviewed && reviewedCount === findings.length}
           onClick={goToNextUnreviewed}
-          className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-xs font-medium text-accent hover:bg-subtle disabled:opacity-45 sm:min-h-[34px]"
+          className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-3 text-xs font-medium text-[#2d120d] hover:bg-[#eef3f7] disabled:opacity-45 sm:min-h-[34px]"
         >
           {reviewedCount === findings.length ? "All issues reviewed" : "Next unreviewed"}
           {reviewedCount < findings.length && <ArrowRight className="h-3.5 w-3.5" />}
@@ -327,7 +327,7 @@ export function IssueWorkspace({
           }`}
         >
           {visibleFindings.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-600">
+            <div className="rounded-lg border border-dashed border-[#8fa9c2] bg-[#fffdf7] p-6 text-center text-xs text-[#2c3e4e]">
               No issues match this filter.
             </div>
           ) : (
@@ -347,13 +347,13 @@ export function IssueWorkspace({
                     onKeyDown={(e) => handleKeyNav(e, idx)}
                     className={`pressable w-full rounded-md border p-3.5 text-left ${
                       isSelected
-                        ? "border-accent border-l-[3px] bg-accent-soft/35"
-                        : "border-line bg-surface hover:border-line-strong hover:bg-subtle"
+                        ? "border-[#2d120d] border-l-[3px] bg-[#f2e8e5]"
+                        : "border-[#bfcfde] bg-[#fffdf7] hover:border-[#8fa9c2] hover:bg-[#eef3f7]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-semibold ${
                           PRIORITY_BADGE[h.priority]
                         }`}
                       >
@@ -362,19 +362,19 @@ export function IssueWorkspace({
                       </span>
 
                       {f.review_decision ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" strokeWidth={2} />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#081825]">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#081825]" strokeWidth={2} />
                           {formatReviewAction(f.review_decision.action)}
                         </span>
                       ) : (
-                        <span className="text-[11px] font-medium text-slate-500">Needs review</span>
+                        <span className="text-[11px] font-medium text-[#536575]">Needs review</span>
                       )}
                     </div>
 
-                    <div className="mt-2 text-sm font-semibold leading-snug text-slate-900">
+                    <div className="mt-2 text-sm font-semibold leading-snug text-[#081825]">
                       {h.title}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{h.subtitle}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">{h.subtitle}</p>
                   </motion.button>
                 );
               })}
@@ -382,14 +382,14 @@ export function IssueWorkspace({
           )}
         </div>
 
-        {/* Right Investigation Canvas (Supports mobile horizontal swipe-to-dismiss + directional crossfade) */}
+        {/* Right Investigation Canvas */}
         <div
           ref={detailSheetRef}
           onPointerDown={onSheetPointerDown}
           onPointerMove={onSheetPointerMove}
           onPointerUp={onSheetPointerEnd}
           onPointerCancel={onSheetPointerEnd}
-          className={`relative min-w-0 overflow-hidden rounded-lg border border-line-strong bg-surface p-4 sm:p-5 ${
+          className={`relative min-w-0 overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4 sm:p-5 ${
             mobileDetailOpen ? "flex flex-col gap-4" : "hidden lg:flex lg:flex-col lg:gap-4"
           }`}
         >
@@ -408,18 +408,18 @@ export function IssueWorkspace({
                 <button
                   type="button"
                   onClick={() => setMobileDetailOpen(false)}
-                  className="pressable inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 lg:hidden"
+                  className="pressable inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-md border border-[#bfcfde] px-3 text-xs font-semibold text-[#081825] lg:hidden"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   Back to all issues
                 </button>
 
                 {/* Issue Headline */}
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#bfcfde] pb-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                        className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-0.5 text-xs font-semibold ${
                           PRIORITY_BADGE[activeHuman.priority]
                         }`}
                       >
@@ -428,27 +428,27 @@ export function IssueWorkspace({
                         />
                         {activeHuman.badgeLabel}
                       </span>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-[#536575]">
                         {activeFinding.confidence.toLowerCase()} confidence
                       </span>
                       {activeFinding.review_decision && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+                        <span className="inline-flex items-center gap-1 rounded border border-[#bfcfde] bg-[#eef3f7] px-2.5 py-0.5 text-xs font-semibold text-[#081825]">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#081825]" />
                           {formatReviewAction(activeFinding.review_decision.action)} by{" "}
                           {activeFinding.review_decision.reviewer_id}
                         </span>
                       )}
                     </div>
-                    <h2 className="mt-2 text-lg font-bold tracking-tight text-slate-900">
+                    <h2 className="mt-2 text-lg font-bold tracking-tight text-[#081825]">
                       {activeHuman.title}
                     </h2>
-                    <p className="mt-1 text-sm text-slate-600">{activeHuman.nextStepHint}</p>
+                    <p className="mt-1 text-sm text-[#2c3e4e]">{activeHuman.nextStepHint}</p>
                   </div>
                 </div>
 
                 {activeFinding.uncertainty_reason && (
-                  <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.75} />
+                  <div className="flex items-start gap-2.5 rounded-md border border-[#2d120d]/25 bg-[#f2e8e5] p-3 text-xs leading-relaxed text-[#2d120d]">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2d120d]" strokeWidth={1.75} />
                     <span>{activeFinding.uncertainty_reason}</span>
                   </div>
                 )}
@@ -461,32 +461,32 @@ export function IssueWorkspace({
                 />
 
                 {/* Expandable Technical Forensic Proof */}
-                <details className="group rounded-lg border border-slate-200 bg-slate-50">
-                  <summary className="flex min-h-[44px] items-center justify-between gap-2 px-3.5 py-2 text-xs font-semibold text-slate-800 select-none">
+                <details className="group rounded-md border border-[#bfcfde] bg-[#eef3f7]">
+                  <summary className="flex min-h-[44px] items-center justify-between gap-2 px-3.5 py-2 text-xs font-semibold text-[#081825] select-none">
                     <span>
                       Technical forensic proof ({activeFinding.evidence_pointers.length} linked{" "}
                       {activeFinding.evidence_pointers.length === 1 ? "source" : "sources"} &amp;
                       SHA-256 hashes)
                     </span>
-                    <ChevronDown className="h-4 w-4 text-slate-500 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-open:rotate-180" />
+                    <ChevronDown className="h-4 w-4 text-[#536575] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-open:rotate-180" />
                   </summary>
-                  <div className="flex flex-col gap-2.5 border-t border-slate-200 bg-white p-3.5">
-                    <p className="text-xs text-slate-600">{activeFinding.summary}</p>
+                  <div className="flex flex-col gap-2.5 border-t border-[#bfcfde] bg-[#fffdf7] p-3.5">
+                    <p className="text-xs text-[#2c3e4e]">{activeFinding.summary}</p>
                     {activeFinding.evidence_pointers.map((ptr, idx) => (
                       <div
                         key={idx}
-                        className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs"
+                        className="rounded-md border border-[#bfcfde] bg-[#eef3f7] p-2.5 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-900">{ptr.original_name}</span>
-                          <span className="max-w-full break-all rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1F497D]">
+                          <span className="font-semibold text-[#081825]">{ptr.original_name}</span>
+                          <span className="max-w-full break-all rounded bg-[#fffdf7] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#2d120d]">
                             {ptr.locator}
                           </span>
                         </div>
-                        <pre className="mt-1.5 overflow-x-auto rounded border border-slate-200 bg-white p-2 font-mono text-[11px] whitespace-pre-wrap text-slate-900">
+                        <pre className="mt-1.5 overflow-x-auto rounded border border-[#bfcfde] bg-[#fff8e6] p-2 font-mono text-[11px] whitespace-pre-wrap text-[#081825]">
                           {ptr.raw_excerpt}
                         </pre>
-                        <div className="mt-1.5 break-all font-mono text-[10.5px] text-slate-500 tabular-nums">
+                        <div className="mt-1.5 break-all font-mono text-[10.5px] text-[#536575] tabular-nums">
                           SHA-256: {ptr.sha256}
                         </div>
                       </div>
@@ -499,69 +499,69 @@ export function IssueWorkspace({
                   const otherSide = getOtherSideForFinding(activeFinding);
                   const modelCard = getModelCardForFinding(activeFinding);
                   return (
-                    <details className="group rounded-lg border border-slate-200 bg-slate-50">
-                      <summary className="flex min-h-[44px] items-center justify-between gap-2 px-3.5 py-2 text-xs font-semibold text-slate-800 select-none">
+                    <details className="group rounded-md border border-[#bfcfde] bg-[#eef3f7]">
+                      <summary className="flex min-h-[44px] items-center justify-between gap-2 px-3.5 py-2 text-xs font-semibold text-[#081825] select-none">
                         <span className="inline-flex items-center gap-1.5">
-                          <Scale className="h-3.5 w-3.5 text-[#1F497D]" />
+                          <Scale className="h-3.5 w-3.5 text-[#2d120d]" />
                           The Other Side &amp; Court Model Card (competing hypotheses, BNSS s. 94 next step, method limits)
                         </span>
-                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-open:rotate-180" />
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[#536575] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-open:rotate-180" />
                       </summary>
-                      <div className="space-y-3 border-t border-slate-200 bg-white p-3.5 text-xs text-slate-700">
+                      <div className="space-y-3 border-t border-[#bfcfde] bg-[#fffdf7] p-3.5 text-xs text-[#2c3e4e]">
                         <div>
-                          <div className="font-semibold text-slate-900">
+                          <div className="font-semibold text-[#081825]">
                             Alternative non-malicious explanations
                           </div>
-                          <ul className="mt-1 list-disc space-y-1 pl-4 text-slate-600">
+                          <ul className="mt-1 list-disc space-y-1 pl-4 text-[#2c3e4e]">
                             {otherSide.alternative_explanations.map((alt, i) => (
                               <li key={i}>{alt}</li>
                             ))}
                           </ul>
                         </div>
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
-                            <div className="font-semibold text-slate-900">
+                          <div className="rounded-md border border-[#bfcfde] bg-[#eef3f7] p-2.5">
+                            <div className="font-semibold text-[#081825]">
                               What would cut against this alert
                             </div>
-                            <p className="mt-1 text-slate-600">{otherSide.evidence_against_alert}</p>
+                            <p className="mt-1 text-[#2c3e4e]">{otherSide.evidence_against_alert}</p>
                           </div>
-                          <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
-                            <div className="font-semibold text-slate-900">
+                          <div className="rounded-md border border-[#bfcfde] bg-[#eef3f7] p-2.5">
+                            <div className="font-semibold text-[#081825]">
                               Recommended lawful next step
                             </div>
-                            <p className="mt-1 text-slate-600">{otherSide.lawful_next_step}</p>
+                            <p className="mt-1 text-[#2c3e4e]">{otherSide.lawful_next_step}</p>
                           </div>
                         </div>
-                        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                          <div className="font-semibold text-slate-900">
+                        <div className="rounded-md border border-[#bfcfde] bg-[#eef3f7] p-3">
+                          <div className="font-semibold text-[#081825]">
                             Court Validation Record (Model Card)
                           </div>
                           <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
                             <div>
-                              <dt className="text-[11px] text-slate-500">Method</dt>
-                              <dd className="font-medium text-slate-800">{modelCard.method}</dd>
+                              <dt className="text-[11px] text-[#536575]">Method</dt>
+                              <dd className="font-medium text-[#081825]">{modelCard.method}</dd>
                             </div>
                             <div>
-                              <dt className="text-[11px] text-slate-500">Version</dt>
-                              <dd className="font-mono text-[11px] text-[#1F497D]">
+                              <dt className="text-[11px] text-[#536575]">Version</dt>
+                              <dd className="font-mono text-[11px] text-[#2d120d]">
                                 {modelCard.model_version}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-[11px] text-slate-500">Training / calibration</dt>
-                              <dd className="text-slate-700">{modelCard.training_data}</dd>
+                              <dt className="text-[11px] text-[#536575]">Training / calibration</dt>
+                              <dd className="text-[#2c3e4e]">{modelCard.training_data}</dd>
                             </div>
                             <div>
-                              <dt className="text-[11px] text-slate-500">Measured error / caveat</dt>
-                              <dd className="text-slate-700">{modelCard.measured_error_note}</dd>
+                              <dt className="text-[11px] text-[#536575]">Measured error / caveat</dt>
+                              <dd className="text-[#2c3e4e]">{modelCard.measured_error_note}</dd>
                             </div>
                             <div>
-                              <dt className="text-[11px] text-slate-500">Compression limits</dt>
-                              <dd className="text-slate-700">{modelCard.compression_robustness}</dd>
+                              <dt className="text-[11px] text-[#536575]">Compression limits</dt>
+                              <dd className="text-[#2c3e4e]">{modelCard.compression_robustness}</dd>
                             </div>
                             <div>
-                              <dt className="text-[11px] text-slate-500">Reproduce command</dt>
-                              <dd className="break-all font-mono text-[11px] text-slate-800">
+                              <dt className="text-[11px] text-[#536575]">Reproduce command</dt>
+                              <dd className="break-all font-mono text-[11px] text-[#081825]">
                                 {modelCard.reproduce_cmd}
                               </dd>
                             </div>
@@ -573,20 +573,20 @@ export function IssueWorkspace({
                 })()}
 
                 {/* Friendly Decision Bar */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="rounded-lg border border-[#bfcfde] bg-[#eef3f7] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor="issue-note-input"
-                      className="text-xs font-semibold text-slate-900"
+                      className="text-xs font-semibold text-[#081825]"
                     >
                       Record your verification decision (as{" "}
-                      <span className="font-mono text-[#1F497D]">{reviewerId}</span>)
+                      <span className="font-mono text-[#2d120d]">{reviewerId}</span>)
                     </label>
                     {nextUnreviewed && (
                       <button
                         type="button"
                         onClick={goToNextUnreviewed}
-                        className="pressable text-xs font-semibold text-[#1F497D] hover:underline"
+                        className="pressable text-xs font-semibold text-[#2d120d] hover:underline"
                       >
                         Skip to next unreviewed →
                       </button>
@@ -600,7 +600,7 @@ export function IssueWorkspace({
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Optional note (e.g. verified against bank statement row 6)"
-                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-xs"
+                    className="mt-2 w-full rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-3 py-2 text-base text-[#081825] placeholder:text-[#536575] sm:text-xs"
                   />
 
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -608,7 +608,7 @@ export function IssueWorkspace({
                       type="button"
                       disabled={submitting}
                       onClick={() => handleDecision("CONFIRMED")}
-                      className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#1F497D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16375F] disabled:opacity-50 sm:min-h-[38px]"
+                      className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#081825] px-3.5 py-2 text-xs font-semibold text-[#fffdf7] hover:bg-[#2d120d] disabled:opacity-50 sm:min-h-[38px]"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       {submitting ? "Saving…" : "Confirm issue"}
@@ -617,16 +617,16 @@ export function IssueWorkspace({
                       type="button"
                       disabled={submitting}
                       onClick={() => handleDecision("REJECTED_FALSE_ALARM")}
-                      className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50 sm:min-h-[38px]"
+                      className="pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#940400]/40 bg-[#f9e6e5] px-3 py-2 text-xs font-semibold text-[#940400] hover:bg-[#f2e8e5] disabled:opacity-50 sm:min-h-[38px]"
                     >
-                      <XCircle className="h-4 w-4 text-slate-600" />
+                      <XCircle className="h-4 w-4 text-[#940400]" />
                       False alarm
                     </button>
                     <button
                       type="button"
                       disabled={submitting}
                       onClick={() => handleDecision("DISMISSED_BENIGN")}
-                      className="pressable min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50 sm:min-h-[38px]"
+                      className="pressable min-h-[44px] rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-3 py-2 text-xs font-semibold text-[#081825] hover:bg-[#fff8e6] disabled:opacity-50 sm:min-h-[38px]"
                     >
                       Dismiss benign
                     </button>
@@ -634,7 +634,7 @@ export function IssueWorkspace({
                       type="button"
                       disabled={submitting}
                       onClick={() => handleDecision("MARKED_INCONCLUSIVE")}
-                      className="pressable min-h-[44px] rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-50 sm:min-h-[38px]"
+                      className="pressable min-h-[44px] rounded-md border border-[#2d120d]/30 bg-[#f2e8e5] px-3 py-2 text-xs font-semibold text-[#2d120d] hover:bg-[#e8d9d4] disabled:opacity-50 sm:min-h-[38px]"
                     >
                       Mark inconclusive
                     </button>
@@ -643,7 +643,7 @@ export function IssueWorkspace({
               </motion.div>
             </AnimatePresence>
           ) : (
-            <div className="p-8 text-center text-sm text-slate-600">
+            <div className="p-8 text-center text-sm text-[#2c3e4e]">
               Select an issue on the left to inspect its evidence.
             </div>
           )}

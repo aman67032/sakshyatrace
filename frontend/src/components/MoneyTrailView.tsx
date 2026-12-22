@@ -91,20 +91,20 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
   return (
     <div className="flex flex-col gap-5">
       {/* Editorial Split Header */}
-      <section className="overflow-hidden rounded-xl border border-line-strong bg-surface">
+      <section className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7]">
         <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-6 lg:grid-cols-[1.2fr_0.8fr]">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
-              <Scale className="h-3.5 w-3.5 text-accent" />
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#eef3f7] px-2.5 py-1 text-[11px] font-medium text-[#2c3e4e]">
+              <Scale className="h-3.5 w-3.5 text-[#2d120d]" />
               BNSS s. 106 &amp; High Court Proportional Lien Advisor · {caseId}
             </div>
-            <h1 className="mt-3 text-xl font-semibold tracking-tight text-ink sm:text-2xl">
+            <h1 className="mt-3 text-xl font-semibold tracking-tight text-[#081825] sm:text-2xl">
               Victim-Rupee Tracer &amp; Proportional Lien Advisor
             </h1>
-            <p className="mt-1.5 max-w-[62ch] text-xs leading-relaxed text-ink-secondary sm:text-sm">
-              Compares <strong className="text-ink">FIFO (Clayton&apos;s Case)</strong>,{" "}
-              <strong className="text-ink">Pro-Rata</strong>, and{" "}
-              <strong className="text-ink">LIBR (Roscoe v. Winder)</strong> side by side so officers
+            <p className="mt-1.5 max-w-[62ch] text-xs leading-relaxed text-[#2c3e4e] sm:text-sm">
+              Compares <strong className="text-[#081825]">FIFO (Clayton&apos;s Case)</strong>,{" "}
+              <strong className="text-[#081825]">Pro-Rata</strong>, and{" "}
+              <strong className="text-[#081825]">LIBR (Roscoe v. Winder)</strong> side by side so officers
               request a defensible per-account hold instead of a blanket freeze.
             </p>
 
@@ -113,13 +113,13 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
               <div
                 role="group"
                 aria-label="Ledger source mode"
-                className="inline-flex rounded-md border border-line-strong bg-subtle p-0.5"
+                className="inline-flex rounded-md border border-[#8fa9c2] bg-[#eef3f7] p-0.5"
               >
                 <button
                   type="button"
                   onClick={() => setMode("DEMO")}
                   className={`pressable min-h-[36px] rounded px-3 text-xs font-medium ${
-                    mode === "DEMO" ? "bg-accent text-white" : "text-ink-secondary hover:text-ink"
+                    mode === "DEMO" ? "bg-[#2d120d] text-[#fffdf7]" : "text-[#2c3e4e] hover:text-[#081825]"
                   }`}
                 >
                   Multi-Hop Commingled Demo
@@ -129,20 +129,20 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
                   disabled={caseBankTxs.length === 0}
                   onClick={() => setMode("CASE")}
                   className={`pressable min-h-[36px] rounded px-3 text-xs font-medium disabled:opacity-40 ${
-                    mode === "CASE" ? "bg-accent text-white" : "text-ink-secondary hover:text-ink"
+                    mode === "CASE" ? "bg-[#2d120d] text-[#fffdf7]" : "text-[#2c3e4e] hover:text-[#081825]"
                   }`}
                 >
                   Case CSV Rows ({caseBankTxs.length})
                 </button>
               </div>
-              <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+              <span className="font-mono text-[11px] text-[#536575] tabular-nums">
                 Seed: {formatInr(trace.total_victim_seed_inr)} · {trace.accounts.length} accounts ·{" "}
                 {trace.trail_halts.length} trail halts
               </span>
             </div>
           </div>
 
-          <figure className="overflow-hidden rounded-lg border border-line bg-[#fafbfc]">
+          <figure className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fff8e6]">
             <img
               src="/illustrations/money-trail-flow.jpg"
               alt="Editorial illustration of ledger flows branching into accounts with a brass caliper measuring one proportional slice"
@@ -153,12 +153,12 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
       </section>
 
       {/* Side-by-Side Legal Convention Table */}
-      <section className="overflow-hidden rounded-lg border border-line-strong bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-ink">
+      <section className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#bfcfde] px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-[#081825]">
             Per-Account Commingled Balance &amp; Suggested Hold
           </h2>
-          <span className="text-[11px] text-ink-muted">
+          <span className="text-[11px] text-[#536575]">
             {mode === "DEMO"
               ? "Illustrative 2-hop scenario (₹50k opening + ₹50k victim → ₹60k & ₹20k)"
               : "Computed directly from uploaded BANK_CSV rows"}
@@ -168,7 +168,7 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-line bg-subtle text-[11px] font-semibold text-ink-secondary">
+              <tr className="border-b border-[#bfcfde] bg-[#eef3f7] text-[11px] font-semibold text-[#2c3e4e]">
                 <th className="px-4 py-2.5">Account</th>
                 <th className="px-4 py-2.5 text-right">Ending Bal.</th>
                 <th className="px-4 py-2.5 text-right">FIFO</th>
@@ -178,32 +178,32 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
                 <th className="px-4 py-2.5">Statement</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line tabular-nums">
+            <tbody className="divide-y divide-[#bfcfde] tabular-nums">
               {trace.accounts.map((a) => (
-                <tr key={a.account_id} className="hover:bg-subtle/60">
-                  <td className="px-4 py-3 font-mono font-semibold text-ink">{a.account_id}</td>
-                  <td className="px-4 py-3 text-right text-ink-secondary">
+                <tr key={a.account_id} className="hover:bg-[#eef3f7]/60">
+                  <td className="px-4 py-3 font-mono font-semibold text-[#081825]">{a.account_id}</td>
+                  <td className="px-4 py-3 text-right text-[#2c3e4e]">
                     {formatInr(a.ending_balance_inr)}
                   </td>
-                  <td className="px-4 py-3 text-right text-ink-secondary">
+                  <td className="px-4 py-3 text-right text-[#2c3e4e]">
                     {formatInr(a.fifo_remaining_inr)}
                   </td>
-                  <td className="px-4 py-3 text-right text-ink-secondary">
+                  <td className="px-4 py-3 text-right text-[#2c3e4e]">
                     {formatInr(a.prorata_remaining_inr)}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold text-accent">
+                  <td className="px-4 py-3 text-right font-semibold text-[#2d120d]">
                     {formatInr(a.libr_remaining_inr)}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono text-[11px] text-ink">
+                  <td className="px-4 py-3 text-right font-mono text-[11px] text-[#081825]">
                     {formatInr(a.lien_range_inr[0])} – {formatInr(a.lien_range_inr[1])}
                   </td>
                   <td className="px-4 py-3">
                     {a.statement_available ? (
-                      <span className="inline-flex rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
+                      <span className="inline-flex rounded border border-[#bfcfde] bg-[#eef3f7] px-2 py-0.5 text-[11px] font-medium text-[#081825]">
                         Available
                       </span>
                     ) : (
-                      <span className="inline-flex rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                      <span className="inline-flex rounded border border-[#940400]/30 bg-[#f9e6e5] px-2 py-0.5 text-[11px] font-medium text-[#940400]">
                         Missing (halt)
                       </span>
                     )}
@@ -217,42 +217,42 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
 
       {/* Balanced Role Indicators + Trail Halts */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="rounded-lg border border-line-strong bg-surface p-5">
-          <h2 className="text-sm font-semibold text-ink">Balanced Account Indicators</h2>
-          <p className="mt-1 text-xs text-ink-muted">
+        <section className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5">
+          <h2 className="text-sm font-semibold text-[#081825]">Balanced Account Indicators</h2>
+          <p className="mt-1 text-xs text-[#536575]">
             Investigative indicators only — never a guilt or confirmed-mule determination.
           </p>
           <div className="mt-3 space-y-3">
             {trace.accounts.map((a) => (
-              <div key={a.account_id} className="rounded-md border border-line bg-subtle p-3 text-xs">
-                <div className="font-mono font-semibold text-ink">{a.account_id}</div>
+              <div key={a.account_id} className="rounded-md border border-[#bfcfde] bg-[#eef3f7] p-3 text-xs">
+                <div className="font-mono font-semibold text-[#081825]">{a.account_id}</div>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div>
-                    <div className="text-[11px] font-semibold text-amber-900">
+                    <div className="text-[11px] font-semibold text-[#940400]">
                       Layering / velocity signals
                     </div>
                     {a.risk_indicators.length > 0 ? (
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-secondary">
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[#2c3e4e]">
                         {a.risk_indicators.map((r, i) => (
                           <li key={i}>{r}</li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-1 text-ink-muted">None observed</p>
+                      <p className="mt-1 text-[#536575]">None observed</p>
                     )}
                   </div>
                   <div>
-                    <div className="text-[11px] font-semibold text-emerald-900">
+                    <div className="text-[11px] font-semibold text-[#081825]">
                       Mitigating / unwitting signals
                     </div>
                     {a.mitigating_indicators.length > 0 ? (
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-secondary">
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[#2c3e4e]">
                         {a.mitigating_indicators.map((m, i) => (
                           <li key={i}>{m}</li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-1 text-ink-muted">None observed</p>
+                      <p className="mt-1 text-[#536575]">None observed</p>
                     )}
                   </div>
                 </div>
@@ -263,11 +263,11 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
 
         <div className="flex flex-col gap-5">
           {/* Trail Halts */}
-          <section className="rounded-lg border border-line-strong bg-surface p-5">
-            <h2 className="text-sm font-semibold text-ink">Trail Halts &amp; Missing Statements</h2>
+          <section className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5">
+            <h2 className="text-sm font-semibold text-[#081825]">Trail Halts &amp; Missing Statements</h2>
             {trace.trail_halts.length === 0 ? (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-ink-secondary">
-                <Info className="h-3.5 w-3.5 text-accent" />
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#2c3e4e]">
+                <Info className="h-3.5 w-3.5 text-[#2d120d]" />
                 No missing statement halts in the selected ledger view.
               </p>
             ) : (
@@ -275,13 +275,13 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
                 {trace.trail_halts.map((h) => (
                   <li
                     key={h.account_id}
-                    className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-amber-950"
+                    className="rounded-md border border-[#940400]/30 bg-[#f9e6e5] p-3 text-[#081825]"
                   >
-                    <div className="flex items-center gap-1.5 font-semibold">
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                    <div className="flex items-center gap-1.5 font-semibold text-[#940400]">
+                      <AlertTriangle className="h-3.5 w-3.5 text-[#940400]" />
                       {h.reason}
                     </div>
-                    <p className="mt-1 text-amber-900">{h.lawful_next_step}</p>
+                    <p className="mt-1 text-[#2c3e4e]">{h.lawful_next_step}</p>
                   </li>
                 ))}
               </ul>
@@ -289,28 +289,28 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
           </section>
 
           {/* Draft Proportional Lien Notice */}
-          <section className="rounded-lg border border-line-strong bg-surface p-5">
+          <section className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">Draft Proportional Lien Notice</h2>
+              <h2 className="text-sm font-semibold text-[#081825]">Draft Proportional Lien Notice</h2>
               <button
                 type="button"
                 onClick={copyNotice}
-                className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-subtle px-3 text-xs font-medium text-ink hover:bg-canvas"
+                className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#8fa9c2] bg-[#eef3f7] px-3 text-xs font-medium text-[#081825] hover:bg-[#fff8e6]"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-700" />
+                    <Check className="h-3.5 w-3.5 text-[#2d120d]" />
                     Copied
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5 text-accent" />
+                    <Copy className="h-3.5 w-3.5 text-[#2d120d]" />
                     Copy draft notice
                   </>
                 )}
               </button>
             </div>
-            <pre className="mt-3 overflow-x-auto rounded-md border border-line bg-subtle p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-secondary">
+            <pre className="mt-3 overflow-x-auto rounded-md border border-[#bfcfde] bg-[#fff8e6] p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-[#2c3e4e]">
               {trace.draft_lien_notice}
             </pre>
           </section>

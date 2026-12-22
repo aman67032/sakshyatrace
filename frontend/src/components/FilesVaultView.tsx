@@ -56,14 +56,14 @@ const ALLOWED_EXTS = [
 ];
 
 const FILE_ICON: Record<EvidenceFile["source_type"], React.ReactNode> = {
-  BANK_CSV: <FileSpreadsheet className="h-5 w-5 text-emerald-700" strokeWidth={1.75} />,
-  CDR_CSV: <Radio className="h-5 w-5 text-amber-700" strokeWidth={1.75} />,
-  WHATSAPP_TXT: <MessageSquareText className="h-5 w-5 text-teal-700" strokeWidth={1.75} />,
-  PDF_DOC: <FileText className="h-5 w-5 text-red-700" strokeWidth={1.75} />,
-  IMAGE: <ImageIcon className="h-5 w-5 text-blue-700" strokeWidth={1.75} />,
-  AUDIO_WAV: <AudioLines className="h-5 w-5 text-teal-800" strokeWidth={1.75} />,
-  VIDEO_MP4: <Video className="h-5 w-5 text-[#1F497D]" strokeWidth={1.75} />,
-  GRID_LOG: <Radio className="h-5 w-5 text-slate-600" strokeWidth={1.75} />,
+  BANK_CSV: <FileSpreadsheet className="h-5 w-5 text-[#081825]" strokeWidth={1.75} />,
+  CDR_CSV: <Radio className="h-5 w-5 text-[#2d120d]" strokeWidth={1.75} />,
+  WHATSAPP_TXT: <MessageSquareText className="h-5 w-5 text-[#081825]" strokeWidth={1.75} />,
+  PDF_DOC: <FileText className="h-5 w-5 text-[#940400]" strokeWidth={1.75} />,
+  IMAGE: <ImageIcon className="h-5 w-5 text-[#2c3e4e]" strokeWidth={1.75} />,
+  AUDIO_WAV: <AudioLines className="h-5 w-5 text-[#2d120d]" strokeWidth={1.75} />,
+  VIDEO_MP4: <Video className="h-5 w-5 text-[#081825]" strokeWidth={1.75} />,
+  GRID_LOG: <Radio className="h-5 w-5 text-[#536575]" strokeWidth={1.75} />,
 };
 
 type GroupMode = "BY_TYPE" | "BY_DATE" | "FLAT";
@@ -221,20 +221,20 @@ export function FilesVaultView({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Zero-PII Client-Side Privacy Toggle Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-strong bg-surface px-4 py-3">
+      {/* Local Browser-Only Privacy Toggle Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#bfcfde] bg-[#fffdf7] px-4 py-3">
         <div className="flex items-center gap-2.5">
           <ShieldCheck
-            className={`h-4 w-4 shrink-0 ${localPrivacyMode ? "text-emerald-700" : "text-accent"}`}
+            className={`h-4 w-4 shrink-0 ${localPrivacyMode ? "text-[#081825]" : "text-[#2d120d]"}`}
           />
           <div>
-            <div className="text-xs font-semibold text-ink">
+            <div className="text-xs font-semibold text-[#081825]">
               {localPrivacyMode
-                ? "Zero-PII Browser-Only Scan ON (0 bytes sent to cloud DB)"
+                ? "Local Browser-Only Scan ON (0 bytes sent to cloud DB)"
                 : "Vault Intake Mode (Persists to local FastAPI / Neon DB)"}
             </div>
-            <p className="text-[11.5px] text-ink-secondary">
-              SHA-256 locks <strong className="font-semibold text-ink">post-intake byte integrity</strong>; pre-intake origin
+            <p className="text-[11.5px] text-[#2c3e4e]">
+              SHA-256 locks <strong className="font-semibold text-[#081825]">post-intake byte integrity</strong>; pre-intake origin
               authenticity must still be corroborated via bank/telecom records and seizure custody.
             </p>
           </div>
@@ -246,16 +246,16 @@ export function FilesVaultView({
           onClick={() => onToggleLocalPrivacyMode(!localPrivacyMode)}
           className={`pressable inline-flex min-h-[38px] items-center gap-2 rounded-md border px-3 text-xs font-medium ${
             localPrivacyMode
-              ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-              : "border-line-strong bg-subtle text-ink-secondary hover:bg-canvas hover:text-ink"
+              ? "border-[#081825]/30 bg-[#eef3f7] text-[#081825]"
+              : "border-[#8fa9c2] bg-[#fff8e6] text-[#2c3e4e] hover:bg-[#eef3f7] hover:text-[#081825]"
           }`}
         >
           <span
             className={`h-2 w-2 rounded-full ${
-              localPrivacyMode ? "bg-emerald-600" : "bg-slate-400"
+              localPrivacyMode ? "bg-[#081825]" : "bg-[#8fa9c2]"
             }`}
           />
-          {localPrivacyMode ? "Zero-PII Local: ON" : "Zero-PII Local: OFF"}
+          {localPrivacyMode ? "Local Only: ON" : "Local Only: OFF"}
         </button>
       </div>
 
@@ -275,21 +275,21 @@ export function FilesVaultView({
         }}
         className={`flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-5 text-center transition-[border-color,background-color] duration-150 ${
           dragging
-            ? "border-accent bg-accent-soft/60"
-            : "border-line-strong bg-surface hover:border-slate-400"
+            ? "border-[#2d120d] bg-[#f2e8e5]"
+            : "border-[#8fa9c2] bg-[#fffdf7] hover:border-[#2d120d]/60"
         }`}
       >
         <Upload
           className={`h-5 w-5 transition-transform duration-150 ${
-            dragging ? "-translate-y-0.5 text-[#1F497D]" : "text-[#1F497D]"
+            dragging ? "-translate-y-0.5 text-[#2d120d]" : "text-[#2d120d]"
           }`}
           strokeWidth={1.75}
         />
-        <div className="text-sm font-semibold text-slate-900">
+        <div className="text-sm font-semibold text-[#081825]">
           Add evidence file(s) to {localPrivacyMode ? "local RAM scanner" : "read-only vault"}
         </div>
-        <p className="text-xs text-slate-600">
-          CSV, TXT, PDF, JPG, PNG, WAV, or MP4/MOV/WebM
+        <p className="text-xs text-[#2c3e4e]">
+          CSV, TXT, PDF, JPG, PNG, WAV (~3.8 min cap), or MP4/MOV/WebM
         </p>
         <input
           ref={inputRef}
@@ -306,7 +306,7 @@ export function FilesVaultView({
           type="button"
           disabled={busy}
           onClick={() => inputRef.current?.click()}
-          className="pressable mt-1 inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1F497D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16375F] disabled:opacity-50"
+          className="pressable mt-1 inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#2d120d] px-4 py-2 text-xs font-semibold text-[#fffdf7] hover:bg-[#1f0c09] disabled:opacity-50"
         >
           {busy ? "Hashing & analyzing…" : "Choose evidence file(s)"}
         </button>
@@ -314,9 +314,9 @@ export function FilesVaultView({
         {uploadError && (
           <div
             role="alert"
-            className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-900"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-[#940400]/30 bg-[#f9e6e5] px-3 py-1.5 text-xs font-medium text-[#940400]"
           >
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-700" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#940400]" />
             {uploadError}
           </div>
         )}
@@ -330,17 +330,17 @@ export function FilesVaultView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: EASE_OUT }}
-            className="rounded-xl border border-[#1F497D]/30 bg-white p-3.5"
+            className="rounded-lg border border-[#2d120d]/30 bg-[#fffdf7] p-3.5"
           >
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#081825]">
               <span>Hashing &amp; scanning {pendingUploadName ?? "artifact"}…</span>
-              <span className="font-mono text-[11px] text-[#1F497D]">
+              <span className="font-mono text-[11px] text-[#2d120d]">
                 {localPrivacyMode ? "Browser RAM · 0 Upload" : "SHA-256 + Triage"}
               </span>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#eef3f7]">
               <motion.div
-                className="h-full w-full origin-left rounded-full bg-[#1F497D]"
+                className="h-full w-full origin-left rounded-full bg-[#2d120d]"
                 initial={{ scaleX: 0.08 }}
                 animate={{ scaleX: 0.92 }}
                 transition={{ duration: 0.65, ease: EASE_OUT }}
@@ -351,15 +351,15 @@ export function FilesVaultView({
       </AnimatePresence>
 
       {/* Search, Grouping & Date Sort Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line-strong bg-surface px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#bfcfde] bg-[#fffdf7] px-3.5 py-2.5">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#536575]" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search filename, ID, or SHA-256…"
-            className="h-8 w-full rounded-md border border-line bg-subtle pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:bg-white focus:outline-none"
+            className="h-8 w-full rounded-md border border-[#bfcfde] bg-[#eef3f7] pl-8 pr-3 text-xs text-[#081825] placeholder:text-[#536575] focus:border-[#2d120d] focus:bg-[#fffdf7] focus:outline-none"
           />
         </div>
 
@@ -368,7 +368,7 @@ export function FilesVaultView({
             aria-label="Filter by data type"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as DataCategoryId | "ALL")}
-            className="h-8 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-ink"
+            className="h-8 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2.5 text-xs text-[#081825]"
           >
             <option value="ALL">All Types</option>
             {(Object.keys(DATA_CATEGORY_META) as DataCategoryId[]).map((cat) => (
@@ -382,7 +382,7 @@ export function FilesVaultView({
             aria-label="Group evidence"
             value={groupMode}
             onChange={(e) => setGroupMode(e.target.value as GroupMode)}
-            className="h-8 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-ink"
+            className="h-8 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2.5 text-xs text-[#081825]"
           >
             <option value="BY_TYPE">Group: Data Type</option>
             <option value="BY_DATE">Group: Event Date</option>
@@ -393,7 +393,7 @@ export function FilesVaultView({
             aria-label="Sort evidence"
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="h-8 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-ink"
+            className="h-8 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2.5 text-xs text-[#081825]"
           >
             <option value="DATE_DESC">Date: Newest First</option>
             <option value="DATE_ASC">Date: Oldest First</option>
@@ -404,7 +404,7 @@ export function FilesVaultView({
           <button
             type="button"
             onClick={() => setTz((prev) => (prev === "IST" ? "UTC" : "IST"))}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-line-strong bg-surface px-2.5 font-mono text-[11px] font-medium text-ink-secondary hover:bg-subtle"
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2.5 font-mono text-[11px] font-medium text-[#2c3e4e] hover:bg-[#eef3f7]"
           >
             <CalendarClock className="h-3.5 w-3.5" />
             {tz}
@@ -414,14 +414,14 @@ export function FilesVaultView({
 
       {/* Grouped Vault Sections */}
       {groupedSections.length === 0 || filteredFiles.length === 0 ? (
-        <div className="rounded-lg border border-line bg-surface p-8 text-center text-xs text-ink-muted">
+        <div className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-8 text-center text-xs text-[#536575]">
           No matching evidence files.
         </div>
       ) : (
         <div className="flex flex-col gap-5">
           {groupedSections.map((section) => (
             <section key={section.key} className="flex flex-col gap-2.5">
-              <h3 className="px-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <h3 className="px-1 text-xs font-semibold uppercase tracking-wider text-[#536575]">
                 {section.title}
               </h3>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -435,36 +435,36 @@ export function FilesVaultView({
                   return (
                     <div
                       key={ef.file_id}
-                      className="flex flex-col justify-between gap-3 rounded-lg border border-line bg-surface p-4"
+                      className="flex flex-col justify-between gap-3 rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2.5">
                             {FILE_ICON[ef.source_type]}
                             <div className="min-w-0">
-                              <div className="text-[11px] font-medium text-ink-muted">
+                              <div className="text-[11px] font-medium text-[#536575]">
                                 {humanizeFileType(ef.source_type)}
                               </div>
                               <div
-                                className="truncate text-sm font-semibold text-ink"
+                                className="truncate text-sm font-semibold text-[#081825]"
                                 title={ef.original_name}
                               >
                                 {ef.original_name}
                               </div>
                             </div>
                           </div>
-                          <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-medium text-emerald-800">
-                            <Lock className="h-3 w-3 text-emerald-700" />
+                          <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-medium text-[#081825]">
+                            <Lock className="h-3 w-3 text-[#2d120d]" />
                             {isLocalBlob ? "RAM" : "Vault"}
                           </span>
                         </div>
 
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] text-ink-muted">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] text-[#536575]">
                           <span className="tabular-nums">
                             {formatEvidenceDate(fd?.earliestIso, tz)}
                           </span>
                           {fd?.tzConfidence === "AMBIGUOUS" && (
-                            <span className="rounded bg-amber-100 px-1 text-[9.5px] font-semibold text-amber-900">
+                            <span className="rounded border border-[#2d120d]/25 bg-[#f2e8e5] px-1 text-[9.5px] font-semibold text-[#2d120d]">
                               TZ?
                             </span>
                           )}
@@ -472,8 +472,8 @@ export function FilesVaultView({
                             <span
                               className={`ml-auto rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                                 fc.alerts > 0
-                                  ? "border-red-200 bg-red-50 text-red-900"
-                                  : "border-teal-200 bg-teal-50 text-teal-900"
+                                  ? "border-[#940400]/30 bg-[#f9e6e5] text-[#940400]"
+                                  : "border-[#bfcfde] bg-[#eef3f7] text-[#081825]"
                               }`}
                             >
                               {fc.alerts > 0 ? `${fc.alerts} alerts` : `${fc.total} info`}
@@ -481,7 +481,7 @@ export function FilesVaultView({
                           )}
                         </div>
 
-                        <div className="mt-2 rounded border border-line bg-subtle px-2.5 py-1.5 font-mono text-[10.5px] break-all text-ink-muted tabular-nums">
+                        <div className="mt-2 rounded border border-[#bfcfde] bg-[#eef3f7] px-2.5 py-1.5 font-mono text-[10.5px] break-all text-[#2c3e4e] tabular-nums">
                           {ef.sha256_hash}
                         </div>
                       </div>
@@ -491,7 +491,7 @@ export function FilesVaultView({
                           href={openHref}
                           target="_blank"
                           rel="noreferrer"
-                          className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-xs font-medium text-accent hover:bg-subtle"
+                          className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-3 text-xs font-medium text-[#2d120d] hover:bg-[#eef3f7]"
                         >
                           Open file
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -499,11 +499,11 @@ export function FilesVaultView({
                         <button
                           type="button"
                           onClick={() => handleCopy(ef)}
-                          className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-line bg-subtle px-3 text-xs font-medium text-ink-secondary hover:bg-canvas hover:text-ink"
+                          className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#bfcfde] bg-[#eef3f7] px-3 text-xs font-medium text-[#2c3e4e] hover:bg-[#fff8e6] hover:text-[#081825]"
                         >
                           {copiedId === ef.file_id ? (
                             <>
-                              <Check className="h-3.5 w-3.5 text-emerald-700" />
+                              <Check className="h-3.5 w-3.5 text-[#2d120d]" />
                               Copied
                             </>
                           ) : (

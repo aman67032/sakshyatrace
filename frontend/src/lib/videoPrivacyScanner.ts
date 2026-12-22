@@ -598,7 +598,7 @@ export async function exportSafeRedactedVideo(params: {
         ctx.drawImage(tmpCanvas, 0, 0, pxW, pxH, bx, by, bw, bh);
         ctx.imageSmoothingEnabled = true;
       } else {
-        ctx.fillStyle = "#0F172A";
+        ctx.fillStyle = "#081825";
         ctx.fillRect(bx, by, bw, bh);
       }
     }

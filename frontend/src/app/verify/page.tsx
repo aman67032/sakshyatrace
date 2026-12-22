@@ -1,10 +1,8 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -17,10 +15,8 @@ import {
   Plus,
   RotateCcw,
   Upload,
-  Video,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
 import {
   scanArtifactBatch,
   type BatchScanResult,
@@ -297,22 +293,30 @@ export default function CitizenVerifyPage() {
     : null;
 
   const totalAlerts = counts.flagged + counts.review;
-  const verdictTone =
+  const verdictBannerCls =
     counts.flagged > 0
-      ? "border-l-red-700"
+      ? "border-[#940400]/35 border-l-4 border-l-[#940400] bg-[#f9e6e5]"
       : counts.review > 0
-        ? "border-l-amber-600"
-        : "border-l-emerald-700";
+        ? "border-[#2d120d]/35 border-l-4 border-l-[#2d120d] bg-[#f2e8e5]"
+        : "border-[#bfcfde] border-l-4 border-l-[#081825] bg-[#eef3f7]";
+  const verdictHeadingCls =
+    counts.flagged > 0
+      ? "text-[#940400]"
+      : counts.review > 0
+        ? "text-[#2d120d]"
+        : "text-[#081825]";
   const verdictTitle =
     counts.flagged > 0
-      ? `${counts.flagged} suspicious ${counts.flagged === 1 ? "issue" : "issues"} found`
+      ? "Signs of editing"
       : counts.review > 0
-        ? `${counts.review} ${counts.review === 1 ? "item needs" : "items need"} a closer check`
-        : "No tampering indicators found";
+        ? "Cannot tell"
+        : "None found";
   const verdictSubtitle =
-    totalAlerts > 0
-      ? "Review the plain-English summary below and verify amounts directly in your bank app."
-      : "No alerts triggered in the checks that could run on these files.";
+    counts.flagged > 0
+      ? "What do I do next? Do not send money or share OTPs. Call 1930 or report at cybercrime.gov.in with your downloaded report."
+      : counts.review > 0
+        ? "What do I do next? Verify amounts and sender details directly in your bank app before taking action."
+        : "What do I do next? No tampering signs appeared in the checks that ran. Still double-check with the sender if anything feels off.";
 
   const tabs: Array<{ id: ResultTab; label: string; count?: number }> = [
     { id: "SUMMARY", label: "Summary" },
@@ -321,16 +325,16 @@ export default function CitizenVerifyPage() {
       ? [
           {
             id: "MEDIA" as const,
-            label: "Media & Signals",
+            label: "Photo, audio, video",
             count: videoFiles.length + audioEnfEntries.length + imageFiles.length,
           },
         ]
       : []),
-    { id: "HASHES", label: "Hashes", count: result?.files.length ?? 0 },
+    { id: "HASHES", label: "File fingerprint", count: result?.files.length ?? 0 },
   ];
 
   return (
-    <div className="min-h-[100dvh] bg-canvas text-ink">
+    <div className="min-h-[100dvh] bg-[#fff8e6] text-[#081825]">
       <input
         ref={inputRef}
         type="file"
@@ -343,177 +347,218 @@ export default function CitizenVerifyPage() {
         className="hidden"
       />
 
-      {/* Crisp Header — Same Color Scheme */}
-      <header className="surface-chrome">
-        <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <Link href="/" className="inline-flex items-center gap-2 font-semibold text-ink">
-              <BrandLogo className="h-5 w-5" tone="dark" />
-              <span className="text-[15px] tracking-tight">SakshyaTrace</span>
-            </Link>
-            <span className="text-xs text-ink-muted">/ Citizen Check</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-900 sm:inline-flex">
-              <Lock className="h-3 w-3 text-emerald-700" />
-              Local Browser Only
-            </span>
-            <a
-              href="tel:1930"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100"
-            >
-              <PhoneCall className="h-3.5 w-3.5 text-red-700" />
-              Helpline 1930
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1080px] px-4 py-5 sm:px-6 sm:py-6">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         {!result ? (
-          /* STATE A: Calm Pre-Scan Hero */
-          <>
-            <Link
-              href="/"
-              className="mb-4 inline-flex min-h-[34px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to home
-            </Link>
-
-            <section className="overflow-hidden rounded-xl border border-line-strong bg-surface">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle/80 px-5 py-2.5 sm:px-7">
-                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-900">
-                  <Lock className="h-3.5 w-3.5 text-emerald-700" />
-                  Local browser scan — CSP-enforced, zero file uploads
-                </div>
-                <span className="font-mono text-[11px] text-ink-muted">
-                  Files stay inside your device RAM
-                </span>
+          /* STATE A: Citizen Check Pre-Scan */
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+            {/* Left Column */}
+            <div className="flex flex-col gap-6">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#0b0b0b] sm:text-4xl sm:leading-[1.15]">
+                  Check files on this device
+                </h1>
+                <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#2c3e4e] sm:text-base">
+                  Inspect payment receipts, chat exports, audio, and video in your browser. Files
+                  stay on this device.
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-7 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8">
-                <div>
-                  <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px] sm:leading-[1.2]">
-                    Check suspicious receipts, chats, audio &amp; video locally
-                  </h1>
-                  <p className="mt-2.5 max-w-[58ch] text-sm leading-relaxed text-ink-secondary">
-                    Verify payment screenshots, WhatsApp exports, bank CSVs, or call clips before
-                    calling Helpline 1930 — without sending personal evidence to any cloud server.
-                  </p>
+              {/* 3-Step Card */}
+              <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5 sm:grid-cols-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#2d120d] font-mono text-xs font-semibold text-[#fffdf7]">
+                    1
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-semibold text-[#081825]">Add file</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">
+                      Drop a file or load the sample scam bundle.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#2d120d] font-mono text-xs font-semibold text-[#fffdf7]">
+                    2
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-semibold text-[#081825]">Read verdict</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">
+                      Review flagged edits, mismatches, and metadata notes.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#2d120d] font-mono text-xs font-semibold text-[#fffdf7]">
+                    3
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-semibold text-[#081825]">Save report</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2c3e4e]">
+                      Download SHA-256 hashes or a 1930 Part-A draft.
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-                  <ol className="mt-4 grid grid-cols-1 gap-2 text-xs text-ink-secondary sm:grid-cols-3">
-                    <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[11px] font-semibold text-white">
-                        1
-                      </span>
-                      <span>Drop files locally</span>
-                    </li>
-                    <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
-                        2
-                      </span>
-                      <span>Read visual results</span>
-                    </li>
-                    <li className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">
-                        3
-                      </span>
-                      <span>Print 1930 Part-A</span>
-                    </li>
-                  </ol>
-
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragging(true);
-                    }}
-                    onDragLeave={() => setDragging(false)}
-                    onDrop={async (e) => {
-                      e.preventDefault();
-                      setDragging(false);
-                      if (e.dataTransfer.files?.length) {
-                        await handleFilesSelected(e.dataTransfer.files);
-                      }
-                    }}
-                    className={`mt-5 flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 transition-colors sm:p-5 ${
-                      dragging
-                        ? "border-accent bg-accent-soft/70"
-                        : "border-line-strong bg-subtle hover:border-slate-400"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Upload className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
-                      <div className="text-sm font-medium text-ink">
-                        Drag files here or select from this device
+              {/* Supported File Types */}
+              <div className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-5">
+                <h2 className="mb-3 text-sm font-semibold text-[#081825]">
+                  Supported file types
+                </h2>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#081825]" />
+                    <div>
+                      <div className="text-sm font-semibold text-[#081825]">PDF / Receipts</div>
+                      <div className="text-xs text-[#536575]">
+                        Payment receipts, bank statements, PDFs
                       </div>
                     </div>
-                    <p className="font-mono text-[11px] text-ink-muted">
-                      CSV · TXT · PDF · JPG · PNG · WAV · MP4 · MOV · WebM
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={scanning}
-                        onClick={() => inputRef.current?.click()}
-                        className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-accent px-5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
-                      >
-                        {scanning ? "Scanning locally…" : "Choose files"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={scanning}
-                        onClick={loadSampleUpiScam}
-                        className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-                      >
-                        <FileSearch className="h-3.5 w-3.5 text-accent" />
-                        Load sample scam bundle
-                      </button>
-                      <button
-                        type="button"
-                        disabled={scanning}
-                        onClick={loadSampleVideoPrivacyScan}
-                        className="pressable inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-                      >
-                        <Video className="h-3.5 w-3.5 text-[#0E6B7E]" />
-                        Load sample video
-                      </button>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#081825]" />
+                    <div>
+                      <div className="text-sm font-semibold text-[#081825]">Chats / CSV</div>
+                      <div className="text-xs text-[#536575]">
+                        WhatsApp .txt exports, transaction logs
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#081825]" />
+                    <div>
+                      <div className="text-sm font-semibold text-[#081825]">
+                        Audio up to ~3.8 min
+                      </div>
+                      <div className="text-xs text-[#536575]">
+                        WAV voice notes and call recordings
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#081825]" />
+                    <div>
+                      <div className="text-sm font-semibold text-[#081825]">Photos / Video</div>
+                      <div className="text-xs text-[#536575]">JPG, PNG, MP4, MOV, WebM</div>
                     </div>
                   </div>
                 </div>
+              </div>
 
-                <figure className="overflow-hidden rounded-lg border border-line bg-[#fafbfc]">
-                  <img
-                    src="/illustrations/citizen-shield-hero.jpg"
-                    alt="Smartphone receipt under a forensic lens beside a sealed evidence folder and waveform"
-                    className="aspect-[16/10] w-full object-cover"
-                  />
-                </figure>
+              {/* Primary CTAs */}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={() => inputRef.current?.click()}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#2d120d] px-6 text-sm font-semibold text-[#fffdf7] transition-colors hover:bg-[#1f0c09] disabled:opacity-50"
+                >
+                  {scanning ? "Scanning on device…" : "Choose file"}
+                </button>
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={loadSampleUpiScam}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-5 text-sm font-semibold text-[#081825] transition-colors hover:bg-[#eef3f7] disabled:opacity-50"
+                >
+                  Try sample scam
+                </button>
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={loadSampleVideoPrivacyScan}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md px-3 text-xs font-medium text-[#2c3e4e] underline-offset-4 hover:text-[#2d120d] hover:underline disabled:opacity-50"
+                >
+                  Try sample video
+                </button>
               </div>
 
               {error && (
                 <div
                   role="alert"
-                  className="mx-5 mb-5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900 sm:mx-7"
+                  className="rounded-md border border-[#940400]/40 bg-[#f9e6e5] px-3.5 py-2.5 text-xs font-medium text-[#940400]"
                 >
                   {error}
                 </div>
               )}
-            </section>
-          </>
+            </div>
+
+            {/* Right Column: Crisp Drop Zone */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={async (e) => {
+                e.preventDefault();
+                setDragging(false);
+                if (e.dataTransfer.files?.length) {
+                  await handleFilesSelected(e.dataTransfer.files);
+                }
+              }}
+              className={`flex flex-col rounded-lg border bg-[#fffdf7] p-5 transition-colors sm:p-6 ${
+                dragging ? "border-[#2d120d] bg-[#f2e8e5]" : "border-[#bfcfde]"
+              }`}
+            >
+              <button
+                type="button"
+                disabled={scanning}
+                onClick={() => inputRef.current?.click()}
+                className={`flex min-h-[280px] w-full flex-col items-center justify-center rounded-md border border-dashed px-6 py-10 text-center transition-colors disabled:opacity-60 ${
+                  dragging
+                    ? "border-[#2d120d] bg-[#f2e8e5]"
+                    : "border-[#8fa9c2] bg-[#eef3f7]/60 hover:border-[#2d120d] hover:bg-[#eef3f7]"
+                }`}
+              >
+                <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-md border border-[#bfcfde] bg-[#fffdf7] text-[#081825]">
+                  <Upload className="h-5 w-5" />
+                </span>
+                <span className="text-base font-semibold text-[#0b0b0b]">
+                  {dragging ? "Release to scan files" : "Drop files here"}
+                </span>
+                <span className="mt-1.5 max-w-[260px] text-xs leading-relaxed text-[#2c3e4e]">
+                  Select one or multiple files to inspect locally in this browser tab.
+                </span>
+                <span className="mt-4 rounded-md border border-[#bfcfde] bg-[#fffdf7] px-2.5 py-1 font-mono text-[11px] text-[#536575]">
+                  CSV · TXT · PDF · JPG · PNG · WAV · MP4
+                </span>
+              </button>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={() => inputRef.current?.click()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-[#2d120d] px-4 text-sm font-semibold text-[#fffdf7] transition-colors hover:bg-[#1f0c09] disabled:opacity-50"
+                >
+                  <FileSearch className="h-4 w-4" />
+                  <span>{scanning ? "Scanning…" : "Choose file"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={loadSampleUpiScam}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-4 text-sm font-medium text-[#081825] transition-colors hover:bg-[#eef3f7] disabled:opacity-50"
+                >
+                  <span>Try sample scam</span>
+                </button>
+              </div>
+            </div>
+          </div>
         ) : (
           /* STATE B: Slim Top Bar + Structured Results Immediately Above the Fold */
           <div className="flex flex-col gap-4">
             {/* Slim Post-Scan Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line-strong bg-surface px-4 py-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-                <Lock className="h-3.5 w-3.5 text-emerald-700" />
-                <span className="font-medium text-ink">
-                  {result.files.length} {result.files.length === 1 ? "file" : "files"} scanned locally
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#bfcfde] bg-[#fffdf7] px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#2c3e4e]">
+                <Lock className="h-3.5 w-3.5 text-[#081825]" />
+                <span className="font-medium text-[#081825]">
+                  {result.files.length} {result.files.length === 1 ? "file" : "files"} scanned on
+                  device
                 </span>
                 {networkAudit && (
-                  <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                  <span className="font-mono text-[11px] text-[#536575] tabular-nums">
                     · {networkAudit.externalOriginsCount} external · {networkAudit.scanMs} ms
                   </span>
                 )}
@@ -524,7 +569,7 @@ export default function CitizenVerifyPage() {
                   type="button"
                   disabled={scanning}
                   onClick={() => inputRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2.5 text-xs font-medium text-[#2c3e4e] hover:bg-[#eef3f7] hover:text-[#081825]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   New scan
@@ -538,14 +583,14 @@ export default function CitizenVerifyPage() {
                     resetFilters();
                   }}
                   aria-label="Clear results"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-subtle hover:text-ink"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#bfcfde] bg-[#fffdf7] text-[#536575] hover:bg-[#eef3f7] hover:text-[#081825]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={downloadBundleJson}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2.5 text-xs font-medium text-[#2c3e4e] hover:bg-[#eef3f7] hover:text-[#081825]"
                 >
                   <Download className="h-3.5 w-3.5" />
                   JSON
@@ -553,7 +598,7 @@ export default function CitizenVerifyPage() {
                 <button
                   type="button"
                   onClick={() => setCertOpen(true)}
-                  className="pressable inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-white hover:bg-accent-hover"
+                  className="pressable inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2d120d] px-3 text-xs font-medium text-[#fffdf7] hover:bg-[#1f0c09]"
                 >
                   <FileCheck2 className="h-3.5 w-3.5" />
                   1930 Part-A
@@ -564,7 +609,7 @@ export default function CitizenVerifyPage() {
             {error && (
               <div
                 role="alert"
-                className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900"
+                className="rounded-md border border-[#940400]/40 bg-[#f9e6e5] px-3.5 py-2.5 text-xs font-medium text-[#940400]"
               >
                 {error}
               </div>
@@ -572,37 +617,39 @@ export default function CitizenVerifyPage() {
 
             {/* Clear Verdict Banner + 3-Number Strip */}
             <section
-              className={`grid grid-cols-1 items-center gap-4 rounded-lg border border-line-strong border-l-4 bg-surface p-4 sm:p-5 md:grid-cols-[1fr_auto] ${verdictTone}`}
+              className={`grid grid-cols-1 items-center gap-4 rounded-lg border p-4 sm:p-5 md:grid-cols-[1fr_auto] ${verdictBannerCls}`}
             >
               <div>
-                <h1 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                <h1
+                  className={`text-lg font-bold tracking-tight sm:text-xl ${verdictHeadingCls}`}
+                >
                   {verdictTitle}
                 </h1>
-                <p className="mt-1 text-xs text-ink-secondary">{verdictSubtitle}</p>
+                <p className="mt-1 text-xs text-[#2c3e4e]">{verdictSubtitle}</p>
               </div>
 
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <div className="rounded-md border border-line bg-subtle px-3 py-2 text-center">
-                  <div className="font-mono text-lg font-semibold text-ink tabular-nums">
+                <div className="rounded-md border border-[#bfcfde] bg-[#fffdf7] px-3 py-2 text-center">
+                  <div className="font-mono text-lg font-semibold text-[#0b0b0b] tabular-nums">
                     {result.files.length}
                   </div>
-                  <div className="text-[10.5px] text-ink-muted">Files</div>
+                  <div className="text-[10.5px] text-[#536575]">Files</div>
                 </div>
-                <div className="rounded-md border border-line bg-subtle px-3 py-2 text-center">
+                <div className="rounded-md border border-[#bfcfde] bg-[#fffdf7] px-3 py-2 text-center">
                   <div
                     className={`font-mono text-lg font-semibold tabular-nums ${
-                      counts.flagged > 0 ? "text-red-700" : "text-emerald-700"
+                      counts.flagged > 0 ? "text-[#940400]" : "text-[#081825]"
                     }`}
                   >
                     {counts.flagged}
                   </div>
-                  <div className="text-[10.5px] text-ink-muted">Flagged</div>
+                  <div className="text-[10.5px] text-[#536575]">Flagged</div>
                 </div>
-                <div className="rounded-md border border-line bg-subtle px-3 py-2 text-center">
-                  <div className="font-mono text-lg font-semibold text-teal-800 tabular-nums">
+                <div className="rounded-md border border-[#bfcfde] bg-[#fffdf7] px-3 py-2 text-center">
+                  <div className="font-mono text-lg font-semibold text-[#2d120d] tabular-nums">
                     {counts.review + counts.info}
                   </div>
-                  <div className="text-[10.5px] text-ink-muted">Check / Info</div>
+                  <div className="text-[10.5px] text-[#536575]">Check / Info</div>
                 </div>
               </div>
             </section>
@@ -611,7 +658,7 @@ export default function CitizenVerifyPage() {
             {firewallAlerts.length > 0 && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-300 border-l-4 border-l-red-800 bg-red-50/70 px-4 py-3 text-xs text-red-950"
+                className="rounded-lg border border-[#940400]/40 border-l-4 border-l-[#940400] bg-[#f9e6e5] px-4 py-3 text-xs text-[#940400]"
               >
                 <span className="font-semibold">
                   Safety alert: {firewallAlerts.length} concealed or spoofed{" "}
@@ -624,7 +671,7 @@ export default function CitizenVerifyPage() {
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_300px]">
               {/* Left (Main): Tabbed Visual Results */}
               <div className="flex min-w-0 flex-col gap-4">
-                <div className="flex flex-wrap items-center gap-1 border-b border-line">
+                <div className="flex flex-wrap items-center gap-1 border-b border-[#bfcfde]">
                   {tabs.map((tab) => {
                     const active = activeTab === tab.id;
                     return (
@@ -632,15 +679,15 @@ export default function CitizenVerifyPage() {
                         key={tab.id}
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
-                        className={`relative inline-flex min-h-[38px] items-center gap-1.5 px-3.5 text-xs font-medium transition-colors ${
+                        className={`relative inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs font-medium transition-colors ${
                           active
-                            ? "text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent"
-                            : "text-ink-muted hover:text-ink"
+                            ? "text-[#0b0b0b] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#2d120d]"
+                            : "text-[#536575] hover:text-[#081825]"
                         }`}
                       >
                         <span>{tab.label}</span>
                         {typeof tab.count === "number" && (
-                          <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] text-ink-secondary tabular-nums">
+                          <span className="rounded-md bg-[#eef3f7] px-1.5 py-0.5 font-mono text-[10.5px] text-[#2c3e4e] tabular-nums">
                             {tab.count}
                           </span>
                         )}
@@ -695,8 +742,8 @@ export default function CitizenVerifyPage() {
                             onClick={() => setDetailFilter(chip.id)}
                             className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                               detailFilter === chip.id
-                                ? "border-accent bg-accent-soft text-accent"
-                                : "border-line bg-surface text-ink-secondary hover:bg-subtle"
+                                ? "border-[#2d120d] bg-[#f2e8e5] text-[#2d120d]"
+                                : "border-[#bfcfde] bg-[#fffdf7] text-[#2c3e4e] hover:bg-[#eef3f7]"
                             }`}
                           >
                             {chip.label}
@@ -710,7 +757,7 @@ export default function CitizenVerifyPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedDomain(null)}
-                              className="inline-flex items-center gap-1 rounded border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2 py-0.5 text-[11px] font-medium text-[#081825]"
                             >
                               {selectedDomain}
                               <X className="h-3 w-3" />
@@ -720,7 +767,7 @@ export default function CitizenVerifyPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedFileId(null)}
-                              className="inline-flex items-center gap-1 rounded border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#8fa9c2] bg-[#fffdf7] px-2 py-0.5 text-[11px] font-medium text-[#081825]"
                             >
                               {selectedFileName}
                               <X className="h-3 w-3" />
@@ -731,11 +778,11 @@ export default function CitizenVerifyPage() {
                     </div>
 
                     {filteredDetails.length === 0 ? (
-                      <div className="rounded-lg border border-line bg-surface px-4 py-8 text-center text-xs text-ink-muted">
+                      <div className="rounded-lg border border-[#bfcfde] bg-[#fffdf7] px-4 py-8 text-center text-xs text-[#536575]">
                         No findings match this filter.
                       </div>
                     ) : (
-                      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line-strong bg-surface">
+                      <div className="divide-y divide-[#bfcfde] overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7]">
                         {filteredDetails.map((f) => {
                           const plain = citizenPlainCopy(f);
                           const other = getOtherSideForFinding(f);
@@ -743,29 +790,29 @@ export default function CitizenVerifyPage() {
                           const primaryPtr = f.evidence_pointers[0];
                           const badgeCls =
                             plain.tone === "alert"
-                              ? "border-red-200 bg-red-50 text-red-900"
+                              ? "border-[#940400]/35 bg-[#f9e6e5] text-[#940400]"
                               : plain.tone === "review"
-                                ? "border-amber-200 bg-amber-50 text-amber-900"
-                                : "border-teal-200 bg-teal-50 text-teal-900";
+                                ? "border-[#2d120d]/30 bg-[#f2e8e5] text-[#2d120d]"
+                                : "border-[#bfcfde] bg-[#eef3f7] text-[#081825]";
                           return (
                             <div key={f.finding_id}>
                               <button
                                 type="button"
                                 onClick={() => setExpandedId(isOpen ? null : f.finding_id)}
                                 aria-expanded={isOpen}
-                                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-subtle"
+                                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#eef3f7]/60"
                               >
                                 <div className="flex min-w-0 items-center gap-2.5">
                                   {f.is_alert ? (
-                                    <AlertTriangle className="h-4 w-4 shrink-0 text-red-700" />
+                                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#940400]" />
                                   ) : (
-                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
+                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#081825]" />
                                   )}
                                   <div className="min-w-0">
-                                    <div className="text-xs font-semibold leading-snug text-ink sm:text-[13px]">
+                                    <div className="text-xs font-semibold leading-snug text-[#081825] sm:text-[13px]">
                                       {plain.headline}
                                     </div>
-                                    <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">
+                                    <div className="mt-0.5 truncate font-mono text-[10.5px] text-[#536575]">
                                       {primaryPtr?.original_name}
                                     </div>
                                   </div>
@@ -773,12 +820,12 @@ export default function CitizenVerifyPage() {
 
                                 <div className="flex shrink-0 items-center gap-2">
                                   <span
-                                    className={`hidden rounded border px-2 py-0.5 text-[10.5px] font-medium sm:inline-flex ${badgeCls}`}
+                                    className={`hidden rounded-md border px-2 py-0.5 text-[10.5px] font-medium sm:inline-flex ${badgeCls}`}
                                   >
                                     {plain.badge}
                                   </span>
                                   <ChevronDown
-                                    className={`h-4 w-4 text-ink-muted transition-transform ${
+                                    className={`h-4 w-4 text-[#536575] transition-transform ${
                                       isOpen ? "rotate-180" : ""
                                     }`}
                                   />
@@ -786,33 +833,33 @@ export default function CitizenVerifyPage() {
                               </button>
 
                               {isOpen && (
-                                <div className="space-y-3 border-t border-line bg-subtle/60 px-4 py-3.5 text-xs">
-                                  <p className="leading-relaxed text-ink-secondary">
+                                <div className="space-y-3 border-t border-[#bfcfde] bg-[#eef3f7]/40 px-4 py-3.5 text-xs">
+                                  <p className="leading-relaxed text-[#2c3e4e]">
                                     {plain.explanation}
                                   </p>
 
                                   {f.is_alert && (
-                                    <div className="rounded-md border border-line bg-surface px-3 py-2.5">
-                                      <div className="text-[11px] font-semibold text-ink">
+                                    <div className="rounded-md border border-[#bfcfde] bg-[#fffdf7] px-3 py-2.5">
+                                      <div className="text-[11px] font-semibold text-[#081825]">
                                         Could be harmless if
                                       </div>
-                                      <p className="mt-0.5 text-ink-secondary">
+                                      <p className="mt-0.5 text-[#2c3e4e]">
                                         {other.alternative_explanations[0]}
                                       </p>
                                     </div>
                                   )}
 
                                   {primaryPtr && (
-                                    <div className="rounded-md border border-line bg-surface p-2.5">
+                                    <div className="rounded-md border border-[#bfcfde] bg-[#fffdf7] p-2.5">
                                       <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                                        <span className="font-medium text-ink-muted">
+                                        <span className="font-medium text-[#536575]">
                                           Technical proof
                                         </span>
-                                        <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-ink-secondary">
+                                        <code className="rounded bg-[#eef3f7] px-1.5 py-0.5 font-mono text-[#2c3e4e]">
                                           {primaryPtr.locator}
                                         </code>
                                       </div>
-                                      <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[10.5px] text-ink-secondary">
+                                      <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[10.5px] text-[#2c3e4e]">
                                         {primaryPtr.raw_excerpt}
                                       </pre>
                                     </div>
@@ -835,18 +882,18 @@ export default function CitizenVerifyPage() {
                         {imageFiles.map((img) => (
                           <div
                             key={img.file_id}
-                            className="overflow-hidden rounded-lg border border-line bg-surface"
+                            className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7]"
                           >
                             <img
                               src={img.vault_copy_path}
                               alt={img.original_name}
-                              className="h-48 w-full bg-subtle object-contain"
+                              className="h-48 w-full bg-[#eef3f7] object-contain"
                             />
-                            <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2 text-xs">
-                              <span className="truncate font-medium text-ink">
+                            <div className="flex items-center justify-between gap-2 border-t border-[#bfcfde] px-3 py-2 text-xs">
+                              <span className="truncate font-medium text-[#081825]">
                                 {img.original_name}
                               </span>
-                              <span className="shrink-0 font-mono text-[10.5px] text-ink-muted">
+                              <span className="shrink-0 font-mono text-[10.5px] text-[#536575]">
                                 {img.sha256_hash.slice(0, 8)}
                               </span>
                             </div>
@@ -877,44 +924,46 @@ export default function CitizenVerifyPage() {
 
                 {/* Tab 4: Hashes */}
                 {activeTab === "HASHES" && (
-                  <div className="overflow-hidden rounded-lg border border-line-strong bg-surface">
-                    <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                      <span className="text-xs font-semibold text-ink">
+                  <div className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7]">
+                    <div className="flex items-center justify-between border-b border-[#bfcfde] px-4 py-3">
+                      <span className="text-xs font-semibold text-[#081825]">
                         SHA-256 Fingerprints ({result.files.length})
                       </span>
                       <button
                         type="button"
                         onClick={downloadBundleJson}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#2d120d] hover:underline"
                       >
                         <Download className="h-3.5 w-3.5" />
                         Save JSON
                       </button>
                     </div>
-                    <div className="divide-y divide-line">
+                    <div className="divide-y divide-[#bfcfde]">
                       {result.files.map((ef) => (
                         <div
                           key={ef.file_id}
                           className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="truncate font-medium text-ink">{ef.original_name}</div>
-                            <div className="text-[11px] text-ink-muted">
+                            <div className="truncate font-medium text-[#081825]">
+                              {ef.original_name}
+                            </div>
+                            <div className="text-[11px] text-[#536575]">
                               {humanizeFileType(ef.source_type)}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <code className="break-all font-mono text-[11px] text-accent">
+                            <code className="break-all font-mono text-[11px] text-[#2d120d]">
                               {ef.sha256_hash}
                             </code>
                             <button
                               type="button"
                               onClick={() => copyHash(ef.file_id, ef.sha256_hash)}
                               aria-label={`Copy SHA-256 for ${ef.original_name}`}
-                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-surface text-ink-muted hover:bg-subtle hover:text-ink"
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#bfcfde] bg-[#fffdf7] text-[#536575] hover:bg-[#eef3f7] hover:text-[#081825]"
                             >
                               {copiedId === ef.file_id ? (
-                                <Check className="h-3.5 w-3.5 text-emerald-700" />
+                                <Check className="h-3.5 w-3.5 text-[#081825]" />
                               ) : (
                                 <Copy className="h-3.5 w-3.5" />
                               )}
@@ -927,65 +976,65 @@ export default function CitizenVerifyPage() {
                 )}
               </div>
 
-              {/* Right (Sticky 300px): Calm 3-Step Citizen Action Card */}
-              <aside className="flex flex-col gap-3 rounded-lg border border-line-strong bg-surface p-4 lg:sticky lg:top-4">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              {/* Right (Sticky 300px): 3-Step Citizen Action Card */}
+              <aside className="flex flex-col gap-3 rounded-lg border border-[#bfcfde] bg-[#fffdf7] p-4 lg:sticky lg:top-4">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#536575]">
                   Next Steps
                 </h2>
 
                 <ol className="space-y-3 text-xs">
                   <li className="flex items-start gap-2.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[10.5px] font-semibold text-white">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#2d120d] font-mono text-[10.5px] font-semibold text-[#fffdf7]">
                       1
                     </span>
                     <div>
-                      <div className="font-semibold text-ink">Keep the original file</div>
-                      <p className="mt-0.5 leading-relaxed text-ink-secondary">
+                      <div className="font-semibold text-[#081825]">Keep the original file</div>
+                      <p className="mt-0.5 leading-relaxed text-[#2c3e4e]">
                         Avoid forwarding as a normal WhatsApp photo. Use Send as Document or email
                         to preserve original details.
                       </p>
                     </div>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[10.5px] font-semibold text-accent">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#bfcfde] bg-[#f2e8e5] font-mono text-[10.5px] font-semibold text-[#2d120d]">
                       2
                     </span>
                     <div>
-                      <div className="font-semibold text-ink">Match with your bank app</div>
-                      <p className="mt-0.5 leading-relaxed text-ink-secondary">
+                      <div className="font-semibold text-[#081825]">Match with your bank app</div>
+                      <p className="mt-0.5 leading-relaxed text-[#2c3e4e]">
                         Confirm the real UTR reference and settled amount in your official bank
                         statement before acting.
                       </p>
                     </div>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-[10.5px] font-semibold text-accent">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#bfcfde] bg-[#f2e8e5] font-mono text-[10.5px] font-semibold text-[#2d120d]">
                       3
                     </span>
                     <div>
-                      <div className="font-semibold text-ink">Report quickly if scammed</div>
-                      <p className="mt-0.5 leading-relaxed text-ink-secondary">
-                        Call Helpline 1930 immediately and keep the Part-A worksheet ready for
-                        official reporting.
+                      <div className="font-semibold text-[#081825]">Report quickly if scammed</div>
+                      <p className="mt-0.5 leading-relaxed text-[#2c3e4e]">
+                        Call Helpline 1930 and keep the Part-A worksheet ready for official
+                        reporting.
                       </p>
                     </div>
                   </li>
                 </ol>
 
-                <div className="mt-1 flex flex-col gap-2 border-t border-line pt-3">
+                <div className="mt-1 flex flex-col gap-2 border-t border-[#bfcfde] pt-3">
                   <button
                     type="button"
                     onClick={() => setCertOpen(true)}
-                    className="pressable inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-white hover:bg-accent-hover"
+                    className="pressable inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md bg-[#2d120d] px-3 text-xs font-semibold text-[#fffdf7] hover:bg-[#1f0c09]"
                   >
                     <FileCheck2 className="h-3.5 w-3.5" />
                     1930 &amp; BSA Part-A Worksheet
                   </button>
                   <a
                     href="tel:1930"
-                    className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-900 hover:bg-red-100"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-[#940400]/40 bg-[#f9e6e5] px-3 text-xs font-semibold text-[#940400] transition-colors hover:bg-[#940400] hover:text-[#fffdf7]"
                   >
-                    <PhoneCall className="h-3.5 w-3.5 text-red-700" />
+                    <PhoneCall className="h-3.5 w-3.5" />
                     Call Helpline 1930
                   </a>
                 </div>
@@ -993,33 +1042,37 @@ export default function CitizenVerifyPage() {
             </div>
 
             {/* Collapsed Technical & Legal Limits Footer */}
-            <div className="overflow-hidden rounded-lg border border-line bg-surface">
+            <div className="overflow-hidden rounded-lg border border-[#bfcfde] bg-[#fffdf7]">
               <button
                 type="button"
                 aria-expanded={showLimits}
                 onClick={() => setShowLimits((v) => !v)}
-                className="flex min-h-[40px] w-full items-center justify-between px-4 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                className="flex min-h-[44px] w-full items-center justify-between px-4 py-2 text-left text-xs font-medium text-[#2c3e4e] hover:bg-[#eef3f7]/60 hover:text-[#081825]"
               >
-                <span>Privacy guarantee &amp; forensic limits</span>
+                <span>Scan scope &amp; forensic limits</span>
                 <ChevronDown
-                  className={`h-4 w-4 text-ink-muted transition-transform ${
+                  className={`h-4 w-4 text-[#536575] transition-transform ${
                     showLimits ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {showLimits && (
-                <div className="space-y-2 border-t border-line px-4 py-3 text-xs leading-relaxed text-ink-secondary">
+                <div className="space-y-2 border-t border-[#bfcfde] px-4 py-3 text-xs leading-relaxed text-[#2c3e4e]">
                   <p>
-                    <strong className="text-ink">Zero-upload scan:</strong> Runs locally under{" "}
-                    <code className="font-mono">connect-src &apos;self&apos;; form-action &apos;none&apos;</code>.
+                    <strong className="text-[#081825]">Local execution:</strong> Runs in browser
+                    under{" "}
+                    <code className="font-mono">
+                      connect-src &apos;self&apos;; form-action &apos;none&apos;
+                    </code>
+                    .
                   </p>
                   <p>
-                    <strong className="text-ink">Scope of checks:</strong> Alerts are indicators for
-                    verification — never standalone proof of tampering or innocence. SHA-256 locks
-                    post-intake integrity only.
+                    <strong className="text-[#081825]">Scope of checks:</strong> Alerts are
+                    indicators for verification — never standalone proof of tampering or innocence.
+                    SHA-256 locks post-intake integrity only.
                   </p>
                   <p>
-                    <strong className="text-ink">BSA Sec. 63(4) draft:</strong> The downloaded
+                    <strong className="text-[#081825]">BSA Sec. 63(4) draft:</strong> The downloaded
                     Part-A worksheet is unsigned and must be completed and signed before court use.
                   </p>
                 </div>

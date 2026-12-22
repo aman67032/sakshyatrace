@@ -1,5 +1,5 @@
-import { SakshyaParallaxStory } from "@/components/SakshyaParallaxStory";
+import { TwoDoorHome } from "@/components/TwoDoorHome";
 
 export default function HomePage() {
-  return <SakshyaParallaxStory />;
+  return <TwoDoorHome />;
 }
