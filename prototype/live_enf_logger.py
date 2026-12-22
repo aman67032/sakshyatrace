@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 import platform
 import re
 import signal
 import subprocess
 import sys
+import urllib.request
 import wave
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -220,7 +222,31 @@ def run_wav_smoke_test(wav_path: Path, max_seconds: int) -> None:
         print(f"[test t={i + 4:2d}s] {f_hz:.5f} Hz | SNR {snr:5.2f} dB | Dom {dom} Hz")
 
 
-def run_live_loop(mode: str, device: Optional[str], out_dir: Path, max_seconds: int = 0) -> None:
+def _push_reading(push_url: Optional[str], device_label: str, row: dict) -> None:
+    if not push_url:
+        return
+    try:
+        payload = json.dumps({**row, "device": device_label}).encode("utf-8")
+        req = urllib.request.Request(
+            push_url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=2.0):
+            pass
+    except Exception:
+        pass  # Never block local CSV logging if Wi-Fi momentarily drops
+
+
+def run_live_loop(
+    mode: str,
+    device: Optional[str],
+    out_dir: Path,
+    max_seconds: int = 0,
+    push_url: Optional[str] = None,
+    device_label: str = "laptop",
+) -> None:
     cmd = build_ffmpeg_capture_cmd(mode, device)
     est = RollingEnfEstimator()
     buf = np.zeros(WIN_SAMPLES, dtype=np.float64)
@@ -261,16 +287,15 @@ def run_live_loop(mode: str, device: Optional[str], out_dir: Path, max_seconds: 
             now_ist = now_utc.astimezone(IST)
             f_hz, snr, dom = est.estimate(buf)
             csv_path = _csv_for_now(out_dir, now_ist)
-            _append_row(
-                csv_path,
-                {
-                    "timestamp_utc": now_utc.isoformat(),
-                    "timestamp_ist": now_ist.isoformat(),
-                    "grid_freq_hz": f_hz,
-                    "snr_db": snr,
-                    "dominant_harmonic_hz": dom,
-                },
-            )
+            row = {
+                "timestamp_utc": now_utc.isoformat(),
+                "timestamp_ist": now_ist.isoformat(),
+                "grid_freq_hz": f_hz,
+                "snr_db": snr,
+                "dominant_harmonic_hz": dom,
+            }
+            _append_row(csv_path, row)
+            _push_reading(push_url, device_label, row)
             rows_written += 1
             status = "LOCKED" if snr >= 6.5 else "WEAK"
             print(
@@ -288,7 +313,12 @@ def run_live_loop(mode: str, device: Optional[str], out_dir: Path, max_seconds: 
         print(f"Stopped cleanly. Total ENF readings logged: {rows_written}")
 
 
-def run_termux_api_loop(out_dir: Path, max_seconds: int = 0) -> None:
+def run_termux_api_loop(
+    out_dir: Path,
+    max_seconds: int = 0,
+    push_url: Optional[str] = None,
+    device_label: str = "phone_termux",
+) -> None:
     """Android Termux fallback using termux-microphone-record (works on Android 14–16)."""
     import tempfile
     import time
@@ -358,16 +388,15 @@ def run_termux_api_loop(out_dir: Path, max_seconds: int = 0) -> None:
             f_hz, snr, dom = est.estimate(chunk)
             ts_utc = t_start_utc + timedelta(seconds=4 + i)
             ts_ist = ts_utc.astimezone(IST)
-            _append_row(
-                _csv_for_now(out_dir, ts_ist),
-                {
-                    "timestamp_utc": ts_utc.isoformat(),
-                    "timestamp_ist": ts_ist.isoformat(),
-                    "grid_freq_hz": f_hz,
-                    "snr_db": snr,
-                    "dominant_harmonic_hz": dom,
-                },
-            )
+            row = {
+                "timestamp_utc": ts_utc.isoformat(),
+                "timestamp_ist": ts_ist.isoformat(),
+                "grid_freq_hz": f_hz,
+                "snr_db": snr,
+                "dominant_harmonic_hz": dom,
+            }
+            _append_row(_csv_for_now(out_dir, ts_ist), row)
+            _push_reading(push_url, device_label, row)
             rows_written += 1
             status = "LOCKED" if snr >= 6.5 else "WEAK"
             print(
@@ -531,6 +560,8 @@ def main() -> None:
     parser.add_argument("--max-seconds", type=int, default=0, help="Stop after N readings (0 = run forever)")
     parser.add_argument("--test-wav", type=Path, default=None, help="Run offline smoke test on an 800 Hz WAV")
     parser.add_argument("--test-video", type=Path, default=None, help="Run optical ENF smoke test on a video file")
+    parser.add_argument("--push-url", type=str, default=None, help="Optional local Wi-Fi hub URL (e.g. http://10.107.0.55:8765/ingest)")
+    parser.add_argument("--device-label", type=str, default=None, help="Short device label for hub CSVs (e.g. phone1, laptop)")
     args = parser.parse_args()
 
     if args.list_devices:
@@ -548,10 +579,22 @@ def main() -> None:
         return
 
     if args.mode == "termux-api":
-        run_termux_api_loop(args.out_dir, max_seconds=args.max_seconds)
+        run_termux_api_loop(
+            args.out_dir,
+            max_seconds=args.max_seconds,
+            push_url=args.push_url,
+            device_label=args.device_label or "phone_termux",
+        )
         return
 
-    run_live_loop(args.mode, args.device, args.out_dir, max_seconds=args.max_seconds)
+    run_live_loop(
+        args.mode,
+        args.device,
+        args.out_dir,
+        max_seconds=args.max_seconds,
+        push_url=args.push_url,
+        device_label=args.device_label or "laptop",
+    )
 
 
 if __name__ == "__main__":
