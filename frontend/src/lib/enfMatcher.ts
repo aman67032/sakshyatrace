@@ -24,6 +24,7 @@ export interface EnfSegmentMatch {
   correlationR: number;
   zScore: number | null;
   rmseMhz: number | null;
+  meanOffsetMhz: number | null;
 }
 
 export interface EnfCutHighlight {
@@ -141,6 +142,10 @@ export function formatMmSs(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
+const MAX_MEAN_OFFSET_HZ = 0.020; // 20 mHz physical overlap ceiling
+const MAX_RMSE_HZ = 0.025; // 25 mHz RMS frequency error ceiling
+const MIN_Z_SCORE = 2.2;
+
 function slideMatchSegment(
   label: string,
   timesSec: number[],
@@ -148,7 +153,7 @@ function slideMatchSegment(
   startIdx: number,
   endIdx: number,
   ref: CollapsedIndiaRef,
-  minCorrR = 0.72
+  minCorrR = 0.78
 ): EnfSegmentMatch {
   const seg = freqs.slice(startIdx, endIdx);
   const m = seg.length;
@@ -166,6 +171,7 @@ function slideMatchSegment(
       correlationR: 0,
       zScore: null,
       rmseMhz: null,
+      meanOffsetMhz: null,
     };
   }
 
@@ -190,11 +196,20 @@ function slideMatchSegment(
       correlationR: 0,
       zScore: null,
       rmseMhz: null,
+      meanOffsetMhz: null,
     };
   }
 
-  let bestR = -1;
-  let bestIdx = 0;
+  let bestPhysicalR = -1;
+  let bestPhysicalIdx = -1;
+  let bestPhysicalRmse = 0;
+  let bestPhysicalMeanDiff = 0;
+
+  let bestAnyR = -1;
+  let bestAnyIdx = 0;
+  let bestAnyRmse = 0;
+  let bestAnyMeanDiff = 0;
+
   const allR: number[] = [];
   const maxIdx = ref.freqs.length - m;
   for (let idx = 0; idx <= maxIdx; idx++) {
@@ -203,38 +218,59 @@ function slideMatchSegment(
     meanW /= m;
     let dot = 0;
     let normW = 0;
+    let sqErr = 0;
     for (let j = 0; j < m; j++) {
-      const dw = ref.freqs[idx + j] - meanW;
+      const refVal = ref.freqs[idx + j];
+      const dw = refVal - meanW;
       dot += segC[j] * dw;
       normW += dw * dw;
+      const diff = seg[j] - refVal;
+      sqErr += diff * diff;
     }
     normW = Math.sqrt(normW);
     if (normW < 1e-9) continue;
     const r = dot / (normS * normW);
+    const meanDiff = Math.abs(meanS - meanW);
+    const rmse = Math.sqrt(sqErr / m);
     allR.push(r);
-    if (r > bestR) {
-      bestR = r;
-      bestIdx = idx;
+
+    if (r > bestAnyR) {
+      bestAnyR = r;
+      bestAnyIdx = idx;
+      bestAnyRmse = rmse;
+      bestAnyMeanDiff = meanDiff;
+    }
+
+    if (meanDiff <= MAX_MEAN_OFFSET_HZ && rmse <= MAX_RMSE_HZ && r > bestPhysicalR) {
+      bestPhysicalR = r;
+      bestPhysicalIdx = idx;
+      bestPhysicalRmse = rmse;
+      bestPhysicalMeanDiff = meanDiff;
     }
   }
+
+  const hasPhysicalCandidate = bestPhysicalIdx >= 0;
+  const chosenR = hasPhysicalCandidate ? bestPhysicalR : bestAnyR;
+  const chosenRmse = hasPhysicalCandidate ? bestPhysicalRmse : bestAnyRmse;
+  const chosenMeanDiff = hasPhysicalCandidate ? bestPhysicalMeanDiff : bestAnyMeanDiff;
 
   let zScore: number | null = null;
   if (allR.length >= 10) {
     const meanR = allR.reduce((a, b) => a + b, 0) / allR.length;
     const variance = allR.reduce((a, b) => a + (b - meanR) * (b - meanR), 0) / allR.length;
     const sd = Math.sqrt(variance);
-    if (sd > 1e-9) zScore = Number(((bestR - meanR) / sd).toFixed(2));
+    if (sd > 1e-9) zScore = Number(((chosenR - meanR) / sd).toFixed(2));
   }
 
-  let sqErr = 0;
-  for (let j = 0; j < m; j++) {
-    const d = seg[j] - ref.freqs[bestIdx + j];
-    sqErr += d * d;
-  }
-  const rmseMhz = Number((Math.sqrt(sqErr / m) * 1000).toFixed(2));
-  const roundedR = Number(bestR.toFixed(4));
+  const rmseMhz = Number((chosenRmse * 1000).toFixed(2));
+  const meanOffsetMhz = Number((chosenMeanDiff * 1000).toFixed(2));
+  const roundedR = Number(chosenR.toFixed(4));
+  const isMatched =
+    hasPhysicalCandidate &&
+    bestPhysicalR >= minCorrR &&
+    (zScore === null || zScore >= MIN_Z_SCORE);
 
-  if (bestR < minCorrR) {
+  if (!isMatched) {
     return {
       label,
       clipStartSec,
@@ -245,20 +281,22 @@ function slideMatchSegment(
       correlationR: roundedR,
       zScore,
       rmseMhz,
+      meanOffsetMhz,
     };
   }
 
-  const clipZeroOffset = Math.max(0, bestIdx - Math.round(clipStartSec));
+  const clipZeroOffset = Math.max(0, bestPhysicalIdx - Math.round(clipStartSec));
   return {
     label,
     clipStartSec,
     clipEndSec,
     matched: true,
     matchedIst: formatIstFromOffset(ref.start_ist, clipZeroOffset),
-    offsetSec: bestIdx,
+    offsetSec: bestPhysicalIdx,
     correlationR: roundedR,
     zScore,
     rmseMhz,
+    meanOffsetMhz,
   };
 }
 
@@ -326,7 +364,7 @@ export async function analyzeAndMatchAgainstIndiaRef(
       for (let b = 0; b < bounds.length - 1; b++) {
         const s0 = b === 0 ? bounds[b] : Math.min(n - 2, bounds[b] + 4);
         const s1 = b === bounds.length - 2 ? bounds[b + 1] : Math.max(s0, bounds[b + 1] - 4);
-        const segM = slideMatchSegment(`Segment ${b + 1}`, enf.timesSec, enf.freqsHz50Scale, s0, s1, ref, 0.7);
+        const segM = slideMatchSegment(`Segment ${b + 1}`, enf.timesSec, enf.freqsHz50Scale, s0, s1, ref, 0.75);
         segmentMatches.push(segM);
         if (segM.matched && segM.offsetSec !== null) {
           if (!primaryMatch || segM.correlationR > primaryMatch.correlationR) {
@@ -356,7 +394,7 @@ export async function analyzeAndMatchAgainstIndiaRef(
         }
       }
     } else {
-      const whole = slideMatchSegment("Full Recording", enf.timesSec, enf.freqsHz50Scale, 2, n - 2, ref, 0.72);
+      const whole = slideMatchSegment("Full Recording", enf.timesSec, enf.freqsHz50Scale, 2, n - 2, ref, 0.78);
       segmentMatches.push(whole);
       if (whole.matched && whole.offsetSec !== null) {
         primaryMatch = whole;
@@ -411,29 +449,39 @@ export async function analyzeAndMatchAgainstIndiaRef(
   }
 
   if (!isMatched && hasCuts) {
+    const topSeg = segmentMatches[0];
+    const reasonClause =
+      topSeg?.rmseMhz !== null && topSeg?.rmseMhz !== undefined
+        ? ` (best candidate RMSE ${topSeg.rmseMhz} mHz, offset ${topSeg.meanOffsetMhz ?? "?"} mHz, r = ${topSeg.correlationR}, z = ${topSeg.zScore ?? "n/a"})`
+        : "";
     return {
       fileName: file.name,
       fileSizeBytes: file.size,
       durationSec,
       enf,
-      primaryMatch: segmentMatches[0] ?? null,
+      primaryMatch: topSeg ?? null,
       segmentMatches,
       clockJumpSec,
       cuts,
       refOverlayFreqs,
       refOverlayIst,
       verdict: "EDITED_UNMATCHED",
-      verdictHeadline: `${cuts.length} Sudden Frequency Cut${cuts.length === 1 ? "" : "s"} Detected (${cuts.map((c) => formatMmSs(c.cutSec)).join(", ")})`,
-      verdictDetail: `The clip was recorded outside the 22 Dec 2026 14:50–16:36 IST reference window (best r = ${segmentMatches[0]?.correlationR ?? 0}), but its internal ${enf.harmonicUsedHz} Hz mains trace has an abrupt frequency jump highlighted in red below — a strong candidate indicator of editing, splicing, or a recording pause.`,
+      verdictHeadline: `${cuts.length} Sudden Frequency Cut${cuts.length === 1 ? "" : "s"} Detected (${cuts.map((c) => formatMmSs(c.cutSec)).join(", ")}) — Outside 22 Dec Reference Window`,
+      verdictDetail: `The clip's 50 Hz values do not overlap the 22 Dec 2026 14:50–16:36 IST reference archive${reasonClause}, so no timestamp lock is claimed. However, its internal ${enf.harmonicUsedHz} Hz mains trace has an abrupt frequency jump highlighted in red below — a strong candidate indicator of editing, splicing, or a recording pause.`,
     };
   }
 
+  const topSeg = segmentMatches[0];
+  const cleanReason =
+    topSeg?.rmseMhz !== null && topSeg?.rmseMhz !== undefined
+      ? ` Best candidate had RMSE ${topSeg.rmseMhz} mHz (offset ${topSeg.meanOffsetMhz ?? "?"} mHz), r = ${topSeg.correlationR}, z = ${topSeg.zScore ?? "n/a"}.`
+      : "";
   return {
     fileName: file.name,
     fileSizeBytes: file.size,
     durationSec,
     enf,
-    primaryMatch: segmentMatches[0] ?? null,
+    primaryMatch: topSeg ?? null,
     segmentMatches,
     clockJumpSec,
     cuts,
@@ -441,6 +489,6 @@ export async function analyzeAndMatchAgainstIndiaRef(
     refOverlayIst,
     verdict: "CLEAN_UNMATCHED",
     verdictHeadline: `Continuous ${enf.gridFamilyHz ?? 50} Hz Grid Hum Detected — Outside 22 Dec Reference Window`,
-    verdictDetail: `Extracted a clean ${enf.harmonicUsedHz} Hz harmonic trace (median SNR ${enf.snrDbMedian.toFixed(1)} dB) with 0 frequency cuts. Peak correlation against the 22 Dec 2026 14:50–16:36 IST archive was r = ${segmentMatches[0]?.correlationR ?? 0} (< 0.72), indicating it was recorded at a different date/time.`,
+    verdictDetail: `Extracted a clean ${enf.harmonicUsedHz} Hz harmonic trace (median SNR ${enf.snrDbMedian.toFixed(1)} dB) with 0 frequency cuts. No window in the 22 Dec 2026 14:50–16:36 IST archive met the physical Hz overlap + correlation + uniqueness gate.${cleanReason}`,
   };
 }

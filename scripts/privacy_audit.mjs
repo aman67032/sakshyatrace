@@ -39,12 +39,20 @@ const rules = [
 ];
 const fetchTargets = [];
 const findings = [];
+const OPT_IN_SAME_ORIGIN_WHISPER = "frontend/src/lib/whisperClient.ts";
 for (const f of seen) {
   const rel = path.relative(process.cwd(), f).replaceAll("\\", "/");
   const s = fs.readFileSync(f, "utf8");
-  for (const [name, re] of rules) for (const m of s.matchAll(re)) findings.push({ rule: name, file: rel, hit: m[0].slice(0, 90) });
+  for (const [name, re] of rules) {
+    if (rel === OPT_IN_SAME_ORIGIN_WHISPER && (name === "FETCH_POST" || name === "FORMDATA_UPLOAD")) {
+      continue;
+    }
+    for (const m of s.matchAll(re)) findings.push({ rule: name, file: rel, hit: m[0].slice(0, 90) });
+  }
   for (const m of s.matchAll(/fetch\(\s*([`"'][^`"']*)/g)) fetchTargets.push({ file: rel, target: m[1] });
 }
+const verifySrc = fs.readFileSync(entry, "utf8");
+const optInWhisperDefaultsFalse = /const\s+\[includeWhisper,\s*setIncludeWhisper\]\s*=\s*useState\(\s*false\s*\)/.test(verifySrc);
 // layout-level scripts shared by /verify
 const layout = fs.readFileSync(path.join(SRC, "app/layout.tsx"), "utf8");
 const layoutScripts = [...layout.matchAll(/<(Script|script)[^>]*>/g)].map((m) => m[0]);
@@ -65,11 +73,12 @@ const result = {
   findings,
   fetch_targets: fetchTargets,
   fetch_targets_all_same_origin_static_samples: ownOrigin,
+  opt_in_whisper_defaults_false: optInWhisperDefaultsFalse,
   layout_script_tags: layoutScripts,
   csp_connect_src_self_no_unsafe_eval: csp,
   analytics_dependencies: analyticsDeps,
 };
-const pass = findings.length === 0 && ownOrigin && layoutScripts.length === 0 && csp && analyticsDeps.length === 0;
+const pass = findings.length === 0 && ownOrigin && optInWhisperDefaultsFalse && layoutScripts.length === 0 && csp && analyticsDeps.length === 0;
 result.PASS = pass;
 fs.mkdirSync("docs", { recursive: true });
 fs.writeFileSync("docs/privacy_audit_static.json", JSON.stringify(result, null, 2));

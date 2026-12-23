@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -20,6 +20,7 @@ import { getOtherSideForFinding } from "@/lib/claimLedger";
 interface Props {
   data: CasePayload;
   busy: boolean;
+  initialSelectedId?: string;
   onReview: (
     findingId: string,
     decision: ReviewDecision["action"],
@@ -42,7 +43,7 @@ function fileIcon(name: string) {
   return <FileText className="h-4 w-4 shrink-0 text-[#0B1F3B]" />;
 }
 
-export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Props) {
+export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, onUploadClick }: Props) {
   const files = data.evidence_files ?? [];
   const findings = data.findings ?? [];
 
@@ -54,8 +55,15 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
     return init;
   });
 
-  const [selectedId, setSelectedId] = useState<string>(findings[0]?.finding_id ?? "");
+  const [selectedId, setSelectedId] = useState<string>(initialSelectedId || findings[0]?.finding_id || "");
   const [proofOpen, setProofOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialSelectedId && findings.some((f) => f.finding_id === initialSelectedId)) {
+      setSelectedId(initialSelectedId);
+      setProofOpen(true);
+    }
+  }, [initialSelectedId, findings]);
 
   const reviewByFinding = useMemo(() => {
     const map = new Map<string, string>();
@@ -361,15 +369,34 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
               </button>
 
               {proofOpen && (
-                <div className="mt-3 rounded-md border border-[#BFD3E6] bg-[#E5EEF6]/60 p-4 font-mono text-[11px] text-[#223854]">
-                  <div className="mb-1 text-[#455972]">Finding ID</div>
-                  <div className="mb-3 break-all text-[#0B1F3B]">{selected.finding_id}</div>
-                  {selectedFile?.sha256_hash && (
-                    <>
-                      <div className="mb-1 text-[#455972]">SHA-256 File Fingerprint</div>
-                      <div className="break-all text-[#0B1F3B]">{selectedFile.sha256_hash}</div>
-                    </>
-                  )}
+                <div className="mt-3 space-y-3 rounded-md border border-[#BFD3E6] bg-[#E5EEF6]/60 p-4 font-mono text-[11px] text-[#223854]">
+                  <div>
+                    <div className="text-[#455972]">Finding ID</div>
+                    <div className="break-all text-[#0B1F3B]">{selected.finding_id}</div>
+                  </div>
+                  {(selected.evidence_pointers ?? []).map((ptr, idx) => (
+                    <div key={idx} className="rounded border border-[#BFD3E6] bg-[#FFFFFF] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0B1F3B]">
+                          {ptr.original_name} ({ptr.locator})
+                        </span>
+                        <a
+                          href={`/api/files/${encodeURIComponent(ptr.file_id)}/raw`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-sans text-[11px] font-semibold text-[#0B1F3B] underline"
+                        >
+                          View raw file
+                        </a>
+                      </div>
+                      <p className="mt-1.5 whitespace-pre-wrap break-words text-[#223854]">
+                        {ptr.raw_excerpt}
+                      </p>
+                      <div className="mt-1.5 break-all text-[10px] text-[#455972]">
+                        SHA-256: {ptr.sha256}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

@@ -2,11 +2,12 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Check, Copy, Info, Scale } from "lucide-react";
-import type { TimelineEvent } from "@/lib/types";
+import type { Finding, TimelineEvent } from "@/lib/types";
 import { traceVictimFunds, type LedgerTx } from "@/lib/moneyTracer";
 
 interface MoneyTrailViewProps {
   events: TimelineEvent[];
+  findings?: Finding[];
   caseId: string;
 }
 
@@ -47,7 +48,7 @@ function formatInr(n: number): string {
   return `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
+export function MoneyTrailView({ events, findings = [], caseId }: MoneyTrailViewProps) {
   const caseBankTxs = useMemo<LedgerTx[]>(() => {
     return events
       .filter((ev) => ev.source_type === "BANK_CSV" && typeof ev.amount_inr === "number" && ev.amount_inr > 0)
@@ -58,25 +59,41 @@ export function MoneyTrailView({ events, caseId }: MoneyTrailViewProps) {
         from_account: ev.actor_from || "VICTIM_ACCOUNT",
         to_account: ev.actor_to || "BENEFICIARY_ACCOUNT",
         amount_inr: ev.amount_inr as number,
-        source_file: "bank_statement.csv",
+        source_file: ev.file_id || "uploaded_bank.csv",
         source_locator: ev.source_locator,
       }));
   }, [events]);
 
-  const hasMultiHopInCase = caseBankTxs.length >= 2;
-  const [mode, setMode] = useState<"CASE" | "DEMO">(hasMultiHopInCase ? "CASE" : "DEMO");
+  const [mode, setMode] = useState<"CASE" | "DEMO">(caseBankTxs.length > 0 ? "CASE" : "DEMO");
   const [copied, setCopied] = useState(false);
 
   const trace = useMemo(() => {
     if (mode === "CASE" && caseBankTxs.length > 0) {
-      const seedUtrs = caseBankTxs.map((t) => t.utr_ref);
-      return traceVictimFunds(caseBankTxs, seedUtrs);
+      const disputedUtrs = new Set<string>();
+      for (const f of findings) {
+        if (
+          f.category === "CONTRADICTION" ||
+          f.category === "UNVERIFIED_UTR" ||
+          f.category === "CODED_SLANG_CLAIM"
+        ) {
+          const u = typeof f.metadata?.utr_ref === "string" ? f.metadata.utr_ref.toUpperCase() : null;
+          if (u) disputedUtrs.add(u);
+        }
+      }
+      const seedUtrs =
+        disputedUtrs.size > 0
+          ? [...disputedUtrs]
+          : caseBankTxs.filter((t) => t.amount_inr >= 10_000).map((t) => t.utr_ref);
+      return traceVictimFunds(
+        caseBankTxs,
+        seedUtrs.length > 0 ? seedUtrs : [caseBankTxs[0].utr_ref]
+      );
     }
     return traceVictimFunds(DEMO_MULTI_HOP_TXS, ["UTR4288109921"], {
       openingBalances: { MULE_B_4418: 50_000 },
       availableStatementAccounts: ["VICTIM_ACCT_9012", "MULE_B_4418"],
     });
-  }, [mode, caseBankTxs]);
+  }, [mode, caseBankTxs, findings]);
 
   const copyNotice = async () => {
     try {

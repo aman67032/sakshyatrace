@@ -291,7 +291,11 @@ export default function EnfLabPage() {
                         r = {result.primaryMatch?.correlationR?.toFixed(4) ?? "—"}
                       </div>
                       <div className="text-[10.5px] text-[#455972]">
-                        {result.primaryMatch?.zScore ? `z = ${result.primaryMatch.zScore}` : "Pearson r"}
+                        {result.primaryMatch?.matched && result.primaryMatch.rmseMhz !== null
+                          ? `z = ${result.primaryMatch.zScore ?? "n/a"} · RMSE ${result.primaryMatch.rmseMhz} mHz`
+                          : result.primaryMatch?.zScore
+                            ? `z = ${result.primaryMatch.zScore}`
+                            : "Pearson r"}
                       </div>
                     </div>
                     <div className="rounded-md border border-[#BFD3E6] bg-[#FFFFFF] px-3 py-2 text-center">

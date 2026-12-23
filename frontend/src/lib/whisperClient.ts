@@ -33,26 +33,6 @@ export function isSpeechMediaFile(name: string): boolean {
   return /\.(wav|mp3|m4a|ogg|flac|mp4|mov|webm)$/i.test(name);
 }
 
-export async function probeWhisperCapability(): Promise<{
-  asrAvailable: boolean;
-  apiBase: string;
-}> {
-  try {
-    const res = await fetch("/api/health", { cache: "no-store" });
-    if (!res.ok) return { asrAvailable: false, apiBase: "" };
-    const json = (await res.json()) as {
-      asr_available?: boolean;
-      python_api_url?: string | null;
-    };
-    return {
-      asrAvailable: json.asr_available === true,
-      apiBase: json.python_api_url ?? "",
-    };
-  } catch {
-    return { asrAvailable: false, apiBase: "" };
-  }
-}
-
 export const MAX_WHISPER_BYTES = 24 * 1024 * 1024; // 24 MB safe ceiling below Vercel container body limit
 
 export async function scanMediaWithWhisper(

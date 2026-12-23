@@ -6,7 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CheckCircle2, ChevronDown, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
 import type { CasePayload, ReviewDecision } from "@/lib/types";
 import { EASE_OUT } from "@/lib/motion";
-import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry } from "@/lib/forensicScanner";
+import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry, type RawArtifactInput } from "@/lib/forensicScanner";
+import { EvidenceBoardView } from "@/components/EvidenceBoardView";
 import { CalmWorkbenchTriage } from "@/components/CalmWorkbenchTriage";
 import { MoneyTrailView } from "@/components/MoneyTrailView";
 import { FullTimelineView } from "@/components/FullTimelineView";
@@ -16,7 +17,7 @@ import { AiIntelligenceGraphView } from "@/components/AiIntelligenceGraphView";
 import { WorkbenchQuickGuide } from "@/components/WorkbenchQuickGuide";
 import { PageStageShowDemo } from "@/components/PageStageShowDemo";
 
-type TopTab = "ISSUES" | "MONEY_TRAIL" | "GRAPH" | "TIMELINE" | "FILES" | "AUDIT";
+type TopTab = "BOARD" | "ISSUES" | "MONEY_TRAIL" | "GRAPH" | "TIMELINE" | "FILES" | "AUDIT";
 
 export default function WorkbenchPage() {
   const prefersReducedMotion = useReducedMotion();
@@ -25,13 +26,17 @@ export default function WorkbenchPage() {
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TopTab>("FILES");
+  const [activeTab, setActiveTab] = useState<TopTab>("BOARD");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [reviewerId, setReviewerId] = useState("IO_ANALYST_01");
   const [editingBadge, setEditingBadge] = useState(false);
   const [localPrivacyMode, setLocalPrivacyMode] = useState(false);
   const [localFindingIds, setLocalFindingIds] = useState<Set<string>>(new Set());
   const localObjectUrlsRef = useRef<string[]>([]);
+  const localRawInputsRef = useRef<RawArtifactInput[]>([]);
+  const [newlyUnlockedIds, setNewlyUnlockedIds] = useState<Set<string>>(new Set());
+  const [lastUploadedName, setLastUploadedName] = useState<string | null>(null);
+  const [inspectFindingId, setInspectFindingId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     return () => {
@@ -42,7 +47,9 @@ export default function WorkbenchPage() {
   const [authRequired, setAuthRequired] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [caseInput, setCaseInput] = useState("CASE-SYN-001");
+  const [authMode, setAuthMode] = useState<"create_case" | "unlock_case">("create_case");
+  const [caseInput, setCaseInput] = useState("FIR-2026-01");
+  const [caseTitleInput, setCaseTitleInput] = useState("");
   const [tokenInput, setTokenInput] = useState("");
 
   const rerunDialogRef = useRef<HTMLDialogElement>(null);
@@ -50,6 +57,7 @@ export default function WorkbenchPage() {
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const tabBtnRefs = useRef<Record<TopTab, HTMLButtonElement | null>>({
+    BOARD: null,
     ISSUES: null,
     MONEY_TRAIL: null,
     GRAPH: null,
@@ -80,7 +88,8 @@ export default function WorkbenchPage() {
   const syncTabIndicator = useCallback(() => {
     const nav = navRef.current;
     const pill = indicatorRef.current;
-    const isStepTab = activeTab === "FILES" || activeTab === "ISSUES" || activeTab === "AUDIT";
+    const isStepTab =
+      activeTab === "BOARD" || activeTab === "FILES" || activeTab === "ISSUES" || activeTab === "AUDIT";
     const btn = isStepTab ? tabBtnRefs.current[activeTab] : null;
     if (!nav || !pill || !btn) {
       if (pill) pill.style.opacity = "0";
@@ -124,23 +133,40 @@ export default function WorkbenchPage() {
     }
   }, []);
 
-  const startSession = async (mode: "investigator" | "sandbox") => {
+  const startSession = async (
+    mode: "create_case" | "unlock_case" | "story_sandbox" | "sandbox"
+  ) => {
     setAuthBusy(true);
     setAuthError(null);
+    setNewlyUnlockedIds(new Set());
+    setLastUploadedName(null);
+    localRawInputsRef.current = [];
     try {
+      const payload =
+        mode === "create_case"
+          ? {
+              mode: "create_case",
+              caseId: caseInput,
+              title: caseTitleInput,
+              passcode: tokenInput,
+              reviewerId,
+            }
+          : mode === "unlock_case"
+            ? { mode: "unlock_case", caseId: caseInput, passcode: tokenInput }
+            : mode === "story_sandbox"
+              ? { mode: "story_sandbox", caseId: caseInput || "CASE-STORY-001" }
+              : { mode: "sandbox" };
+
       const res = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          mode === "investigator"
-            ? { mode: "investigator", caseId: caseInput, token: tokenInput }
-            : { mode: "sandbox" }
-        ),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.detail || `HTTP ${res.status}`);
       }
+      setActiveTab("BOARD");
       await loadCase();
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Authentication failed.");
@@ -152,6 +178,9 @@ export default function WorkbenchPage() {
   const lockSession = async () => {
     await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
     setData(null);
+    setNewlyUnlockedIds(new Set());
+    setLastUploadedName(null);
+    localRawInputsRef.current = [];
     setAuthRequired(true);
   };
 
@@ -197,26 +226,9 @@ export default function WorkbenchPage() {
         ? "Scanning locally in browser RAM (0 bytes uploaded)…"
         : "Vaulting and analyzing file(s)…"
     );
+    const prevFindingIds = new Set((data?.findings ?? []).map((f) => f.finding_id));
     try {
       if (localPrivacyMode && data) {
-        const existingBank = new Map<string, BankLedgerEntry>();
-        const fileMap = new Map(data.evidence_files.map((f) => [f.file_id, f]));
-        for (const ev of data.events) {
-          if (ev.source_type === "BANK_CSV" && ev.utr_ref && typeof ev.amount_inr === "number") {
-            const bf = fileMap.get(ev.file_id);
-            if (!bf) continue;
-            existingBank.set(ev.utr_ref.toUpperCase(), {
-              utr: ev.utr_ref.toUpperCase(),
-              amountInr: ev.amount_inr,
-              fileId: bf.file_id,
-              fileName: bf.original_name,
-              sha256: bf.sha256_hash,
-              locator: ev.source_locator,
-              rawExcerpt: ev.raw_excerpt,
-            });
-          }
-        }
-
         const rawInputs = await Promise.all(
           filesToUpload.map(async (f) => {
             const objectUrl = URL.createObjectURL(f);
@@ -228,15 +240,48 @@ export default function WorkbenchPage() {
             };
           })
         );
-        const batch = await scanArtifactBatch(rawInputs, existingBank);
+        localRawInputsRef.current = [...localRawInputsRef.current, ...rawInputs];
+
+        const serverBank = new Map<string, BankLedgerEntry>();
+        const serverFiles = data.evidence_files.filter((f) => !localFindingIds.has(`FILE:${f.file_id}`));
+        const fileMap = new Map(serverFiles.map((f) => [f.file_id, f]));
+        for (const ev of data.events) {
+          if (ev.source_type === "BANK_CSV" && ev.utr_ref && typeof ev.amount_inr === "number") {
+            const bf = fileMap.get(ev.file_id);
+            if (!bf) continue;
+            serverBank.set(ev.utr_ref.toUpperCase(), {
+              utr: ev.utr_ref.toUpperCase(),
+              amountInr: ev.amount_inr,
+              fileId: bf.file_id,
+              fileName: bf.original_name,
+              sha256: bf.sha256_hash,
+              locator: ev.source_locator,
+              rawExcerpt: ev.raw_excerpt,
+            });
+          }
+        }
+
+        const batch = await scanArtifactBatch(localRawInputsRef.current, serverBank);
         const newIds = new Set(localFindingIds);
         batch.findings.forEach((f) => newIds.add(f.finding_id));
+        batch.files.forEach((f) => newIds.add(`FILE:${f.file_id}`));
         setLocalFindingIds(newIds);
 
-        const nextFiles = [...data.evidence_files, ...batch.files];
-        const nextEvents = [...data.events, ...batch.events];
-        const nextFindings = [...batch.findings, ...data.findings];
+        const baseFiles = data.evidence_files.filter((f) => !localFindingIds.has(`FILE:${f.file_id}`));
+        const baseEvents = data.events.filter((e) => !localFindingIds.has(`FILE:${e.file_id}`));
+        const baseFindings = data.findings.filter((f) => !localFindingIds.has(f.finding_id));
+
+        const nextFiles = [...baseFiles, ...batch.files];
+        const nextEvents = [...baseEvents, ...batch.events];
+        const nextFindings = [...batch.findings, ...baseFindings];
         const alertsCount = nextFindings.filter((f) => f.is_alert).length;
+        const unlocked = new Set(
+          nextFindings
+            .map((f) => f.finding_id)
+            .filter((id) => !prevFindingIds.has(id))
+        );
+        setNewlyUnlockedIds(unlocked);
+        setLastUploadedName(filesToUpload[filesToUpload.length - 1]?.name ?? null);
 
         setData({
           ...data,
@@ -253,7 +298,6 @@ export default function WorkbenchPage() {
           },
         });
         setStatusMessage(`Scanned ${batch.files.length} file(s) locally (0 cloud bytes).`);
-        if (batch.findings.length > 0) setActiveTab("ISSUES");
         return;
       }
 
@@ -268,8 +312,17 @@ export default function WorkbenchPage() {
         }
         latestJson = await res.json();
       }
-      if (latestJson) setData(latestJson);
-      setStatusMessage("File(s) added and analyzed.");
+      if (latestJson) {
+        setData(latestJson);
+        const unlocked = new Set(
+          latestJson.findings
+            .map((f) => f.finding_id)
+            .filter((id) => !prevFindingIds.has(id))
+        );
+        setNewlyUnlockedIds(unlocked);
+        setLastUploadedName(filesToUpload[filesToUpload.length - 1]?.name ?? null);
+      }
+      setStatusMessage("File(s) added and correlated across case.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
       setStatusMessage("");
@@ -415,9 +468,10 @@ export default function WorkbenchPage() {
               />
               {(
                 [
-                  ["FILES", `1. Files${data ? ` (${data.metrics.files_count})` : ""}`],
-                  ["ISSUES", `2. Problems${data ? ` (${data.metrics.findings_count})` : ""}`],
-                  ["AUDIT", `3. Report${data ? ` (${data.reviews.length})` : ""}`],
+                  ["BOARD", "1. Board"],
+                  ["FILES", `2. Files${data ? ` (${data.metrics.files_count})` : ""}`],
+                  ["ISSUES", `3. Problems${data ? ` (${data.metrics.findings_count})` : ""}`],
+                  ["AUDIT", `4. Report${data ? ` (${data.reviews.length})` : ""}`],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -592,11 +646,50 @@ export default function WorkbenchPage() {
             <div className="flex flex-col justify-between">
               <div className="border-b border-[#BFD3E6] p-6">
                 <h1 className="text-lg font-bold tracking-tight text-[#0B1F3B]">
-                  Workbench Session Required
+                  Case Evidence Vault
                 </h1>
                 <p className="mt-1 text-xs leading-relaxed text-[#223854]">
-                  Sign in with a Case ID and access key, or open the isolated demo sandbox.
+                  Create a new case with your own Case ID &amp; passcode to build an investigation step by step, or unlock an existing vault.
                 </p>
+
+                <div
+                  role="tablist"
+                  aria-label="Case access mode"
+                  className="mt-4 inline-flex rounded-md border border-[#BFD3E6] bg-[#ECE8DF] p-0.5 text-xs font-semibold"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "create_case"}
+                    onClick={() => {
+                      setAuthMode("create_case");
+                      setAuthError(null);
+                    }}
+                    className={`rounded px-3 py-1.5 transition-colors ${
+                      authMode === "create_case"
+                        ? "bg-[#0B1F3B] text-[#F4F1EA]"
+                        : "text-[#223854] hover:text-[#0B1F3B]"
+                    }`}
+                  >
+                    Create New Case
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "unlock_case"}
+                    onClick={() => {
+                      setAuthMode("unlock_case");
+                      setAuthError(null);
+                    }}
+                    className={`rounded px-3 py-1.5 transition-colors ${
+                      authMode === "unlock_case"
+                        ? "bg-[#0B1F3B] text-[#F4F1EA]"
+                        : "text-[#223854] hover:text-[#0B1F3B]"
+                    }`}
+                  >
+                    Unlock Existing Case
+                  </button>
+                </div>
 
                 {authError && (
                   <div
@@ -610,13 +703,10 @@ export default function WorkbenchPage() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void startSession("investigator");
+                    void startSession(authMode);
                   }}
-                  className="mt-5 flex flex-col gap-3"
+                  className="mt-4 flex flex-col gap-3"
                 >
-                  <div className="text-xs font-semibold text-[#0B1F3B]">
-                    Investigator Case Vault
-                  </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label
@@ -630,7 +720,7 @@ export default function WorkbenchPage() {
                         type="text"
                         value={caseInput}
                         onChange={(e) => setCaseInput(e.target.value)}
-                        placeholder="CASE-2026-01"
+                        placeholder="FIR-2026-01"
                         className="mt-1 w-full rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2 font-mono text-xs text-[#0B1F3B] focus:border-[#0B1F3B] focus:outline-none"
                       />
                     </div>
@@ -639,24 +729,46 @@ export default function WorkbenchPage() {
                         htmlFor="auth-token"
                         className="block text-[11px] font-medium text-[#455972]"
                       >
-                        Access Key
+                        {authMode === "create_case" ? "Set Case Passcode (min 4 chars)" : "Case Passcode / Access Key"}
                       </label>
                       <input
                         id="auth-token"
                         type="password"
                         value={tokenInput}
                         onChange={(e) => setTokenInput(e.target.value)}
-                        placeholder="Enter access key"
+                        placeholder={authMode === "create_case" ? "Create a passcode" : "Enter passcode"}
                         className="mt-1 w-full rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2 text-xs text-[#0B1F3B] focus:border-[#0B1F3B] focus:outline-none"
                       />
                     </div>
                   </div>
+                  {authMode === "create_case" && (
+                    <div>
+                      <label
+                        htmlFor="auth-case-title"
+                        className="block text-[11px] font-medium text-[#455972]"
+                      >
+                        Case Title / Summary (optional)
+                      </label>
+                      <input
+                        id="auth-case-title"
+                        type="text"
+                        value={caseTitleInput}
+                        onChange={(e) => setCaseTitleInput(e.target.value)}
+                        placeholder="e.g., 1930 Digital Arrest & Forged Receipt Complaint"
+                        className="mt-1 w-full rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2 text-xs text-[#0B1F3B] focus:border-[#0B1F3B] focus:outline-none"
+                      />
+                    </div>
+                  )}
                   <button
                     type="submit"
                     disabled={authBusy}
                     className="pressable mt-1 inline-flex min-h-[44px] w-fit items-center rounded-md bg-[#0B1F3B] px-4 text-xs font-semibold text-[#F4F1EA] hover:bg-[#14325B] disabled:opacity-50"
                   >
-                    {authBusy ? "Verifying…" : "Unlock Case Vault"}
+                    {authBusy
+                      ? "Verifying…"
+                      : authMode === "create_case"
+                        ? "Create Case & Open Empty Board"
+                        : "Unlock Case Vault"}
                   </button>
                 </form>
               </div>
@@ -664,20 +776,30 @@ export default function WorkbenchPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 bg-[#ECE8DF] px-6 py-4">
                 <div>
                   <div className="text-xs font-semibold text-[#0B1F3B]">
-                    Demo Sandbox (CASE-SYN-001)
+                    Quick Sandbox Modes
                   </div>
                   <p className="mt-0.5 text-[11px] text-[#455972]">
-                    Isolated workspace for testing uploads and reviews.
+                    Walk through a 1-by-1 empty story board or inspect the pre-loaded 8-file case.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => startSession("sandbox")}
-                  className="pressable min-h-[44px] rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-4 text-xs font-semibold text-[#0B1F3B] hover:bg-[#E5EEF6] disabled:opacity-50"
-                >
-                  Launch Sandbox
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void startSession("story_sandbox")}
+                    className="pressable min-h-[40px] rounded-md bg-[#0B1F3B] px-3.5 text-xs font-semibold text-[#F4F1EA] hover:bg-[#14325B] disabled:opacity-50"
+                  >
+                    Start Empty Story Board (1-by-1)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void startSession("sandbox")}
+                    className="pressable min-h-[40px] rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3.5 text-xs font-semibold text-[#0B1F3B] hover:bg-[#E5EEF6] disabled:opacity-50"
+                  >
+                    Open Pre-Loaded Demo
+                  </button>
+                </div>
               </div>
             </div>
             <PageStageShowDemo mode="WORKBENCH" />
@@ -714,11 +836,28 @@ export default function WorkbenchPage() {
               exit={{ opacity: 0 }}
               transition={{ duration: prefersReducedMotion ? 0.01 : 0.12, ease: EASE_OUT }}
             >
+              {activeTab === "BOARD" && (
+                <EvidenceBoardView
+                  data={data}
+                  busy={busy}
+                  newlyUnlockedIds={newlyUnlockedIds}
+                  lastUploadedName={lastUploadedName}
+                  onUploadFiles={handleUploadFiles}
+                  onReview={async (findingId, decision, reason) => {
+                    await handleSubmitReview(findingId, decision, reason ?? "");
+                  }}
+                  onInspectFinding={(fid) => {
+                    setInspectFindingId(fid);
+                    setActiveTab("ISSUES");
+                  }}
+                />
+              )}
               {activeTab === "ISSUES" && (
                 <div className="flex flex-col gap-3">
                   <CalmWorkbenchTriage
                     data={data}
                     busy={busy}
+                    initialSelectedId={inspectFindingId}
                     onReview={async (findingId, decision, reason) => {
                       await handleSubmitReview(findingId, decision, reason ?? "");
                     }}
@@ -727,7 +866,7 @@ export default function WorkbenchPage() {
                 </div>
               )}
               {activeTab === "MONEY_TRAIL" && (
-                <MoneyTrailView events={data.events} caseId={data.case_id} />
+                <MoneyTrailView events={data.events} findings={data.findings} caseId={data.case_id} />
               )}
               {activeTab === "GRAPH" && (
                 <AiIntelligenceGraphView

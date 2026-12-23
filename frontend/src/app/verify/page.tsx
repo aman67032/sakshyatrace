@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  AudioLines,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -15,11 +16,13 @@ import {
   PhoneCall,
   Plus,
   RotateCcw,
+  ShieldAlert,
   Upload,
   X,
 } from "lucide-react";
 import {
   scanArtifactBatch,
+  sha256Bytes,
   type BatchScanResult,
   type RawArtifactInput,
 } from "@/lib/forensicScanner";
@@ -30,6 +33,11 @@ import { VideoForensicInspector } from "@/components/VideoForensicInspector";
 import { BsaCertificateModal } from "@/components/BsaCertificateModal";
 import { PageStageShowDemo } from "@/components/PageStageShowDemo";
 import { PlainEnglishSummary } from "@/components/PlainEnglishSummary";
+import {
+  isSpeechMediaFile,
+  scanMediaWithWhisper,
+  type WhisperScanReport,
+} from "@/lib/whisperClient";
 import {
   CitizenCategoryBars,
   CitizenEnfTrace,
@@ -48,6 +56,10 @@ const ALLOWED_EXTS = [
   ".jpeg",
   ".png",
   ".wav",
+  ".mp3",
+  ".m4a",
+  ".ogg",
+  ".flac",
   ".mp4",
   ".mov",
   ".webm",
@@ -71,6 +83,10 @@ export default function CitizenVerifyPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showLimits, setShowLimits] = useState(false);
+  const [includeWhisper, setIncludeWhisper] = useState(false);
+  const [whisperBusy, setWhisperBusy] = useState(false);
+  const [whisperError, setWhisperError] = useState<string | null>(null);
+  const [whisperReports, setWhisperReports] = useState<WhisperScanReport[]>([]);
   const objectUrlsRef = useRef<string[]>([]);
 
   const revokeObjectUrls = () => {
@@ -170,22 +186,30 @@ export default function CitizenVerifyPage() {
       (f) => !ALLOWED_EXTS.some((ext) => f.name.toLowerCase().endsWith(ext))
     );
     if (unsupported) {
-      const isCompressedAudio = /\.(mp3|m4a|ogg|flac)$/i.test(unsupported.name);
       setError(
-        isCompressedAudio
-          ? `"${unsupported.name}" is compressed audio. For zero-upload browser ENF checks use .wav/.mp4, or use Opt-In Speech Scan (/audio-scan) for MP3/M4A/OGG/FLAC.`
-          : `Unsupported file "${unsupported.name}". Please pick CSV, TXT, PDF, JPG, PNG, WAV, or MP4/MOV/WebM.`
+        `Unsupported file "${unsupported.name}". Please pick CSV, TXT, PDF, JPG, PNG, WAV, MP3, M4A, OGG, FLAC, or MP4/MOV/WebM.`
       );
       return;
     }
+    const hasCompressedAudioOnly = list.some((f) => /\.(mp3|m4a|ogg|flac)$/i.test(f.name));
+    if (hasCompressedAudioOnly && !includeWhisper) {
+      setError(
+        "MP3/M4A/OGG/FLAC requires opt-in Whisper speech scan. Tick the Whisper checkbox below or use .wav/.mp4 for 100% on-device checks."
+      );
+      return;
+    }
+
     revokeObjectUrls();
     setScanning(true);
     setError(null);
     setResult(null);
     setFirewallAlerts([]);
+    setWhisperReports([]);
+    setWhisperError(null);
     setNetworkAudit(null);
     resetFilters();
 
+    const speechFiles = list.filter((f) => isSpeechMediaFile(f.name));
     const inputs: RawArtifactInput[] = await Promise.all(
       list.map(async (f) => {
         const objectUrl = URL.createObjectURL(f);
@@ -198,7 +222,116 @@ export default function CitizenVerifyPage() {
       })
     );
 
+    const reports: WhisperScanReport[] = [];
+    if (includeWhisper && speechFiles.length > 0) {
+      setWhisperBusy(true);
+      try {
+        for (const sf of speechFiles) {
+          const rep = await scanMediaWithWhisper(sf, "");
+          reports.push(rep);
+        }
+        setWhisperReports(reports);
+      } catch (err) {
+        setWhisperError(err instanceof Error ? err.message : "Speech-to-text scan failed.");
+      } finally {
+        setWhisperBusy(false);
+      }
+    }
+
     await runLocalScan(inputs);
+
+    if (reports.length > 0) {
+      const speechHashes = await Promise.all(
+        inputs
+          .filter((inp) => isSpeechMediaFile(inp.name))
+          .map(async (inp) => ({
+            name: inp.name,
+            sha256: await sha256Bytes(inp.bytes),
+            objectUrl: inp.objectUrl ?? "",
+          }))
+      );
+      setResult((prev) => {
+        const fallbackFiles = speechHashes.map((sh, idx) => ({
+          file_id: `UPL-${sh.sha256.slice(0, 8).toUpperCase() || idx + 1}`,
+          original_name: sh.name,
+          vault_copy_path: sh.objectUrl,
+          sha256_hash: sh.sha256,
+          source_type: (/\.(mp4|mov|webm)$/i.test(sh.name) ? "VIDEO_MP4" : "AUDIO_WAV") as
+            | "VIDEO_MP4"
+            | "AUDIO_WAV",
+        }));
+        const base: BatchScanResult = prev ?? {
+          files: fallbackFiles,
+          events: [],
+          findings: [],
+          enfTracesByFileId: {},
+          videoReportsByFileId: {},
+        };
+
+        const addedFindings = [...base.findings];
+        let nextIdx = addedFindings.length + 1;
+        for (const rep of reports) {
+          const matchedFile =
+            base.files.find((bf) => bf.original_name === rep.file_name) ?? base.files[0];
+          const matchedHash =
+            matchedFile?.sha256_hash ??
+            speechHashes.find((sh) => sh.name === rep.file_name)?.sha256 ??
+            "";
+          for (const d of rep.disclosures) {
+            addedFindings.push({
+              finding_id: `FND-ASR-${String(nextIdx++).padStart(3, "0")}`,
+              category: "EVIDENCE_FIREWALL_ALERT",
+              is_alert: true,
+              confidence: "MEDIUM",
+              uncertainty_reason:
+                "DECISION_SUPPORT_ONLY — verify redacted timestamps against original recording.",
+              summary: `Spoken ${d.label} disclosed in ${rep.file_name ?? "media"} (${d.digit_count} digits, masked): ${d.redacted_excerpt}`,
+              evidence_pointers: [
+                {
+                  file_id: matchedFile?.file_id ?? "F-ASR",
+                  original_name: rep.file_name ?? matchedFile?.original_name ?? "audio",
+                  sha256: matchedHash,
+                  locator: d.locator,
+                  raw_excerpt: d.redacted_excerpt,
+                },
+              ],
+              metadata: {
+                disclosure_type: d.disclosure_type,
+                digit_count: d.digit_count,
+                model_size: rep.model_size,
+              },
+            });
+          }
+          for (const lead of rep.intent_leads) {
+            addedFindings.push({
+              finding_id: `FND-ASR-${String(nextIdx++).padStart(3, "0")}`,
+              category: "AI_SEMANTIC_LEAD",
+              is_alert: true,
+              confidence: "UNCERTAIN",
+              uncertainty_reason:
+                "DECISION_SUPPORT_ONLY — Hinglish/Hindi speech intent model flagged possible scam pressure.",
+              summary: `Spoken scam cue: ${lead.predicted_class.replace(/_/g, " ")} (${Math.round(lead.probability * 100)}%) — ${lead.text}`,
+              evidence_pointers: [
+                {
+                  file_id: matchedFile?.file_id ?? "F-ASR",
+                  original_name: rep.file_name ?? matchedFile?.original_name ?? "audio",
+                  sha256: matchedHash,
+                  locator: lead.locator,
+                  raw_excerpt: lead.text,
+                },
+              ],
+              metadata: {
+                predicted_class: lead.predicted_class,
+                probability: lead.probability,
+                model_size: rep.model_size,
+              },
+            });
+          }
+        }
+        setError(null);
+        return { ...base, findings: addedFindings };
+      });
+    }
   };
 
   const loadSampleUpiScam = async () => {
@@ -375,7 +508,7 @@ export default function CitizenVerifyPage() {
         ref={inputRef}
         type="file"
         multiple
-        accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
+        accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp3,.m4a,.ogg,.flac,.mp4,.mov,.webm"
         onChange={async (e) => {
           if (e.target.files?.length) await handleFilesSelected(e.target.files);
           e.target.value = "";
@@ -480,7 +613,24 @@ export default function CitizenVerifyPage() {
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#BFD3E6] pt-2.5 text-[11.5px] text-[#223854]">
+                <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-3 py-2.5 text-[11.5px] text-[#0B1F3B]">
+                  <input
+                    type="checkbox"
+                    checked={includeWhisper}
+                    onChange={(e) => setIncludeWhisper(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0B1F3B]"
+                  />
+                  <AudioLines className="mt-0.5 h-4 w-4 shrink-0 text-[#0B1F3B]" />
+                  <span>
+                    <strong className="font-semibold">
+                      Include spoken PIN / OTP / CVV speech scan (opt-in Whisper)
+                    </strong>{" "}
+                    — unchecked by default. When ticked, audio/video is sent to same-origin{" "}
+                    <code className="font-mono text-[10.5px]">/api/audio/scan</code> for transcription
+                    alongside full local verification and deleted immediately.
+                  </span>
+                </label>
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#223854]">
                   <PhoneCall className="h-3.5 w-3.5 shrink-0 text-[#991b1b]" />
                   <span>Have a scam call recording?</span>
                   <Link
@@ -606,7 +756,7 @@ export default function CitizenVerifyPage() {
                 <Lock className="h-3.5 w-3.5 text-[#0B1F3B]" />
                 <span className="font-medium text-[#0B1F3B]">
                   {result.files.length} {result.files.length === 1 ? "file" : "files"} scanned on
-                  device
+                  device{whisperReports.length > 0 ? " + opt-in Whisper" : ""}
                 </span>
                 {networkAudit && (
                   <span className="font-mono text-[11px] text-[#455972] tabular-nums">
@@ -631,6 +781,8 @@ export default function CitizenVerifyPage() {
                     revokeObjectUrls();
                     setResult(null);
                     setFirewallAlerts([]);
+                    setWhisperReports([]);
+                    setWhisperError(null);
                     setNetworkAudit(null);
                     resetFilters();
                   }}
@@ -666,6 +818,84 @@ export default function CitizenVerifyPage() {
               >
                 {error}
               </div>
+            )}
+
+            {(whisperBusy || whisperError || whisperReports.length > 0) && (
+              <section className="rounded-lg border border-line-strong bg-surface p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-semibold text-ink">
+                    <AudioLines className="h-4 w-4 text-teal-800" />
+                    Opt-In Speech-to-Text PIN / OTP / CVV Scan (faster-whisper)
+                  </span>
+                  {whisperBusy && (
+                    <span className="font-mono text-[11px] text-teal-800">
+                      Transcribing audio/video track…
+                    </span>
+                  )}
+                </div>
+
+                {whisperError && (
+                  <div className="mt-2.5 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-900">
+                    {whisperError}
+                  </div>
+                )}
+
+                {whisperReports.map((rep, rIdx) => (
+                  <div key={rIdx} className="mt-3 space-y-2 border-t border-line pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-ink-muted tabular-nums">
+                      <span>
+                        {rep.file_name} · lang: {rep.detected_language ?? "?"} · {rep.duration_sec ?? 0}s
+                      </span>
+                      <span>model: faster-whisper {rep.model_size}</span>
+                    </div>
+
+                    {rep.disclosures.length === 0 && rep.intent_leads.length === 0 ? (
+                      <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
+                        No spoken PIN / OTP / CVV disclosures or scam coercion cues detected in speech.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {rep.disclosures.map((d, dIdx) => (
+                          <div
+                            key={dIdx}
+                            className="rounded-md border border-red-200 bg-red-50/80 px-3 py-2 text-red-950"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 font-semibold">
+                                <ShieldAlert className="h-4 w-4 text-red-700" />
+                                Spoken {d.label} disclosed ({d.digit_count} digits, masked)
+                              </span>
+                              <code className="rounded bg-[#F4F1EA] px-1.5 py-0.5 font-mono text-[10.5px]">
+                                {d.locator}
+                              </code>
+                            </div>
+                            <p className="mt-1 font-mono text-[11px]">{d.redacted_excerpt}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {rep.segments.length > 0 && (
+                      <details className="rounded-md border border-line bg-subtle/60">
+                        <summary className="cursor-pointer px-3 py-1.5 text-[11px] font-medium text-ink-secondary">
+                          Redacted Speech Transcript ({rep.segments.length} segments)
+                        </summary>
+                        <div className="divide-y divide-line border-t border-line px-3 py-1 font-mono text-[10.5px] text-ink-secondary">
+                          {rep.segments.map((s, sIdx) => (
+                            <div key={sIdx} className="py-1.5">
+                              <span className="mr-2 text-ink-muted tabular-nums">
+                                [{s.start_sec.toFixed(1)}s–{s.end_sec.toFixed(1)}s]
+                              </span>
+                              {s.text}
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                ))}
+              </section>
             )}
 
             {/* Clear Verdict Banner + 3-Number Strip */}
@@ -713,6 +943,7 @@ export default function CitizenVerifyPage() {
               flaggedCount={counts.flagged}
               reviewCount={counts.review}
               findings={result.findings}
+              whisperReports={whisperReports}
             />
 
             {/* Firewall Alert Banner (Only If Triggered) */}

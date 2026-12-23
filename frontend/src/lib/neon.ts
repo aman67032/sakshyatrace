@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import caseSeedRaw from "@/data/case_seed.json";
-import { scanArtifactBatch, type BankLedgerEntry } from "@/lib/forensicScanner";
+import { scanArtifactBatch, type BankLedgerEntry, type RawArtifactInput } from "@/lib/forensicScanner";
 import type {
   CasePayload,
   EnfPlotData,
@@ -107,6 +107,18 @@ export async function ensureSchema(): Promise<void> {
       await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS raw_bytes BYTEA`;
       await sql`ALTER TABLE uploaded_artifacts DROP CONSTRAINT IF EXISTS uploaded_artifacts_file_id_key`;
       await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_uploaded_workspace_file ON uploaded_artifacts (workspace_id, file_id)`;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS cases (
+          case_id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL UNIQUE,
+          title TEXT NOT NULL DEFAULT '',
+          created_by TEXT NOT NULL DEFAULT 'IO_ANALYST_01',
+          passcode_salt TEXT NOT NULL,
+          passcode_hash TEXT NOT NULL,
+          created_at_utc TEXT NOT NULL
+        )
+      `;
     })().catch((err) => {
       schemaPromise = null;
       throw err;
@@ -117,6 +129,60 @@ export async function ensureSchema(): Promise<void> {
 
 function sha256Hex(input: string | Buffer): string {
   return createHash("sha256").update(input).digest("hex");
+}
+
+function hashPasscode(passcode: string, saltHex: string): string {
+  return scryptSync(passcode, saltHex, 32).toString("hex");
+}
+
+export async function createCaseVault(
+  caseId: string,
+  passcode: string,
+  title = "",
+  createdBy = "IO_ANALYST_01"
+): Promise<{ case_id: string; workspace_id: string; title: string; created_by: string }> {
+  await ensureSchema();
+  const sql = getSql();
+  const existing = await sql`SELECT case_id FROM cases WHERE case_id = ${caseId} LIMIT 1`;
+  if (existing.length > 0) {
+    throw new Error(`Case ID "${caseId}" already exists. Switch to "Unlock Existing Case" or choose a new Case ID.`);
+  }
+  const salt = randomBytes(16).toString("hex");
+  const digest = hashPasscode(passcode, salt);
+  const workspaceId = `case:${caseId}`;
+  const createdAt = new Date().toISOString();
+  await sql`
+    INSERT INTO cases (case_id, workspace_id, title, created_by, passcode_salt, passcode_hash, created_at_utc)
+    VALUES (${caseId}, ${workspaceId}, ${title.slice(0, 120)}, ${createdBy.slice(0, 64)}, ${salt}, ${digest}, ${createdAt})
+  `;
+  return { case_id: caseId, workspace_id: workspaceId, title: title.slice(0, 120), created_by: createdBy.slice(0, 64) };
+}
+
+export async function verifyCaseVault(
+  caseId: string,
+  passcode: string
+): Promise<{ case_id: string; workspace_id: string; title: string; created_by: string } | null> {
+  await ensureSchema();
+  const sql = getSql();
+  const rows = await sql`
+    SELECT case_id, workspace_id, title, created_by, passcode_salt, passcode_hash
+    FROM cases
+    WHERE case_id = ${caseId}
+    LIMIT 1
+  `;
+  if (rows.length === 0) return null;
+  const row = rows[0];
+  const expectedHex = String(row.passcode_hash);
+  const candidateHex = hashPasscode(passcode, String(row.passcode_salt));
+  const a = Buffer.from(expectedHex, "hex");
+  const b = Buffer.from(candidateHex, "hex");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return {
+    case_id: String(row.case_id),
+    workspace_id: String(row.workspace_id),
+    title: String(row.title ?? ""),
+    created_by: String(row.created_by ?? "IO_ANALYST_01"),
+  };
 }
 
 export function verifyAuditChain(reviews: ReviewDecision[]): boolean {
@@ -388,58 +454,115 @@ export async function saveUploadedArtifact(
 
   await ensureSchema();
   const sql = getSql();
-  const existingUploaded = await fetchUploadedArtifacts(workspaceId);
-  const batch = await scanArtifactBatch(
-    [{ name: safeName, bytes: new Uint8Array(bytes) }],
-    buildWorkspaceBankLedger(caseId, existingUploaded)
-  );
-  const ef = batch.files[0];
-  if (!ef) {
+
+  // Fetch all existing uploaded artifacts (including raw_bytes) so every new file triggers
+  // whole-case cross-file re-correlation (Chat <-> PDF <-> Bank CSV <-> CDR <-> Audio ENF)
+  const existingRows = await sql`
+    SELECT file_id, original_name, raw_bytes
+    FROM uploaded_artifacts
+    WHERE workspace_id = ${workspaceId}
+    ORDER BY seq ASC
+  `;
+
+  const rawInputs: RawArtifactInput[] = [];
+  const rawBytesByFileId = new Map<string, Buffer>();
+
+  for (const r of existingRows) {
+    const raw = r.raw_bytes;
+    let buf: Buffer | null = null;
+    if (Buffer.isBuffer(raw)) buf = raw;
+    else if (raw instanceof Uint8Array) buf = Buffer.from(raw);
+    else if (typeof raw === "string" && raw.startsWith("\\x")) buf = Buffer.from(raw.slice(2), "hex");
+    if (buf) {
+      rawInputs.push({ name: String(r.original_name), bytes: new Uint8Array(buf) });
+      rawBytesByFileId.set(String(r.file_id), buf);
+    }
+  }
+
+  const newSha = sha256Hex(bytes);
+  const newFileId = `UPL-${newSha.slice(0, 8).toUpperCase()}`;
+  if (!rawBytesByFileId.has(newFileId)) {
+    rawInputs.push({ name: safeName, bytes: new Uint8Array(bytes) });
+    rawBytesByFileId.set(newFileId, bytes);
+  }
+
+  const seedBank =
+    caseId === CASE_SEED.case_id ? buildWorkspaceBankLedger(caseId, []) : new Map<string, BankLedgerEntry>();
+  const batch = await scanArtifactBatch(rawInputs, seedBank);
+
+  const newEf = batch.files.find((f) => f.file_id === newFileId);
+  if (!newEf) {
     throw new Error(`Could not classify evidence file: ${safeName}`);
   }
-  const uploadedAt = new Date().toISOString();
-  const findingsList: Finding[] =
-    batch.findings.length > 0
-      ? batch.findings
-      : [
-          {
-            finding_id: `FND-UPL-${ef.sha256_hash.slice(0, 6).toUpperCase()}`,
-            category: "BENIGN_REENCODE_WARNING",
-            is_alert: false,
-            confidence: "INCONCLUSIVE",
-            uncertainty_reason: "Artifact hashed into read-only vault with zero anomalies detected.",
-            summary: `Vaulted ${safeName} (${bytes.length} bytes, ${ef.source_type}) with verified SHA-256 fingerprint.`,
-            evidence_pointers: [
-              {
-                file_id: ef.file_id,
-                original_name: safeName,
-                sha256: ef.sha256_hash,
-                locator: `${safeName}@vault:${bytes.length}B`,
-                raw_excerpt: `${safeName} (${ef.source_type}, ${bytes.length} bytes)`,
-              },
-            ],
-            metadata: { size_bytes: bytes.length, source_type: ef.source_type },
-          },
-        ];
-  const primaryFinding = findingsList[0] ?? null;
 
-  await sql`
-    INSERT INTO uploaded_artifacts (
-      workspace_id, case_id, file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json, findings_json, events_json, raw_bytes
-    )
-    VALUES (
-      ${workspaceId}, ${caseId}, ${ef.file_id}, ${safeName}, ${ef.source_type}, ${ef.sha256_hash}, ${bytes.length}, ${uploadedAt},
-      ${primaryFinding ? JSON.stringify(primaryFinding) : null}::jsonb,
-      ${JSON.stringify(findingsList)}::jsonb,
-      ${JSON.stringify(batch.events)}::jsonb,
-      ${bytes}
-    )
-    ON CONFLICT (workspace_id, file_id) DO UPDATE SET
-      finding_json = EXCLUDED.finding_json,
-      findings_json = EXCLUDED.findings_json,
-      events_json = EXCLUDED.events_json,
-      raw_bytes = EXCLUDED.raw_bytes
-  `;
+  const uploadedAt = new Date().toISOString();
+
+  // Group re-correlated findings & events by their primary evidence file
+  const findingsByFile = new Map<string, Finding[]>();
+  const eventsByFile = new Map<string, TimelineEvent[]>();
+  for (const ef of batch.files) {
+    findingsByFile.set(ef.file_id, []);
+    eventsByFile.set(ef.file_id, []);
+  }
+  for (const ev of batch.events) {
+    const list = eventsByFile.get(ev.file_id);
+    if (list) list.push(ev);
+  }
+  for (const fnd of batch.findings) {
+    const ownerId = fnd.evidence_pointers?.[0]?.file_id ?? newEf.file_id;
+    const list = findingsByFile.get(ownerId) ?? findingsByFile.get(newEf.file_id)!;
+    list.push(fnd);
+  }
+
+  // Persist every artifact in the re-correlated batch so cross-file links stay up to date
+  for (const ef of batch.files) {
+    const fileBuf = rawBytesByFileId.get(ef.file_id);
+    if (!fileBuf) continue;
+    const fList = findingsByFile.get(ef.file_id) ?? [];
+    const eList = eventsByFile.get(ef.file_id) ?? [];
+    const finalFindings: Finding[] =
+      fList.length > 0
+        ? fList
+        : [
+            {
+              finding_id: `FND-UPL-${ef.sha256_hash.slice(0, 6).toUpperCase()}`,
+              category: "BENIGN_REENCODE_WARNING",
+              is_alert: false,
+              confidence: "INCONCLUSIVE",
+              uncertainty_reason: "Artifact hashed into read-only vault with zero anomalies detected.",
+              summary: `Vaulted ${ef.original_name} (${fileBuf.length} bytes, ${ef.source_type}) with verified SHA-256 fingerprint.`,
+              evidence_pointers: [
+                {
+                  file_id: ef.file_id,
+                  original_name: ef.original_name,
+                  sha256: ef.sha256_hash,
+                  locator: `${ef.original_name}@vault:${fileBuf.length}B`,
+                  raw_excerpt: `${ef.original_name} (${ef.source_type}, ${fileBuf.length} bytes)`,
+                },
+              ],
+              metadata: { size_bytes: fileBuf.length, source_type: ef.source_type },
+            },
+          ];
+    const primaryFinding = finalFindings[0] ?? null;
+
+    await sql`
+      INSERT INTO uploaded_artifacts (
+        workspace_id, case_id, file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json, findings_json, events_json, raw_bytes
+      )
+      VALUES (
+        ${workspaceId}, ${caseId}, ${ef.file_id}, ${ef.original_name}, ${ef.source_type}, ${ef.sha256_hash}, ${fileBuf.length}, ${uploadedAt},
+        ${primaryFinding ? JSON.stringify(primaryFinding) : null}::jsonb,
+        ${JSON.stringify(finalFindings)}::jsonb,
+        ${JSON.stringify(eList)}::jsonb,
+        ${fileBuf}
+      )
+      ON CONFLICT (workspace_id, file_id) DO UPDATE SET
+        finding_json = EXCLUDED.finding_json,
+        findings_json = EXCLUDED.findings_json,
+        events_json = EXCLUDED.events_json,
+        raw_bytes = EXCLUDED.raw_bytes
+    `;
+  }
 
   return composeCasePayload(workspaceId, caseId);
 }

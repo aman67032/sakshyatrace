@@ -6,7 +6,7 @@ import {
   SESSION_COOKIE_NAME,
   signWorkspaceSession,
 } from "@/lib/auth";
-import { purgeExpiredSandboxes } from "@/lib/neon";
+import { createCaseVault, purgeExpiredSandboxes, verifyCaseVault } from "@/lib/neon";
 
 export const dynamic = "force-dynamic";
 
@@ -50,41 +50,53 @@ export async function POST(req: Request) {
   try {
     const clientKey = getClientKey(req);
     const body = (await req.json()) as {
-      mode?: "investigator" | "sandbox";
+      mode?: "investigator" | "create_case" | "unlock_case" | "story_sandbox" | "sandbox";
       token?: string;
+      passcode?: string;
       caseId?: string;
+      title?: string;
+      reviewerId?: string;
     };
 
-    if (body.mode === "investigator") {
-      if (isRateLimited(clientKey)) {
+    if (body.mode === "create_case") {
+      const rawCaseId = (body.caseId ?? "").trim();
+      if (rawCaseId.length < 3) {
         return NextResponse.json(
-          { detail: "Too many invalid investigator key attempts. Try again in 15 minutes." },
-          { status: 429 }
+          { detail: "Case ID must be at least 3 characters (e.g., FIR-2026-01)." },
+          { status: 400 }
         );
       }
-      const configured = process.env.SAKSHYA_INVESTIGATOR_TOKEN?.trim();
-      if (!configured) {
+      const passcode = (body.passcode ?? body.token ?? "").trim();
+      if (passcode.length < 4) {
         return NextResponse.json(
-          {
-            detail:
-              "SAKSHYA_INVESTIGATOR_TOKEN is not configured on this deployment. Use Isolated Demo Sandbox or configure the token in Vercel env.",
-          },
-          { status: 503 }
+          { detail: "Case passcode must be at least 4 characters." },
+          { status: 400 }
         );
       }
-      const presented = (body.token ?? "").trim();
-      if (!presented || !safeEqual(presented, configured)) {
-        recordAuthFailure(clientKey);
-        return NextResponse.json({ detail: "Invalid investigator access key." }, { status: 401 });
+      const caseId = sanitizeCaseId(rawCaseId);
+      if (caseId === "CASE-SYN-001") {
+        return NextResponse.json(
+          { detail: "CASE-SYN-001 is reserved for the pre-loaded demo. Choose a custom Case ID." },
+          { status: 400 }
+        );
       }
-      FAILED_AUTH_ATTEMPTS.delete(clientKey);
-      const caseId = sanitizeCaseId(body.caseId ?? "CASE-SYN-001");
-      const token = signWorkspaceSession({
-        workspaceId: `case:${caseId}`,
+      const created = await createCaseVault(
         caseId,
+        passcode,
+        (body.title ?? "").trim(),
+        (body.reviewerId ?? "IO_ANALYST_01").trim()
+      );
+      const token = signWorkspaceSession({
+        workspaceId: created.workspace_id,
+        caseId: created.case_id,
         role: "INVESTIGATOR",
       });
-      const res = NextResponse.json({ status: "ok", case_id: caseId, role: "INVESTIGATOR" });
+      const res = NextResponse.json({
+        status: "ok",
+        case_id: created.case_id,
+        title: created.title,
+        role: "INVESTIGATOR",
+      });
       res.cookies.set(SESSION_COOKIE_NAME, token, {
         httpOnly: true,
         sameSite: "lax",
@@ -95,6 +107,69 @@ export async function POST(req: Request) {
       return res;
     }
 
+    if (body.mode === "investigator" || body.mode === "unlock_case") {
+      if (isRateLimited(clientKey)) {
+        return NextResponse.json(
+          { detail: "Too many invalid passcode attempts. Try again in 15 minutes." },
+          { status: 429 }
+        );
+      }
+      const caseId = sanitizeCaseId(body.caseId ?? "CASE-SYN-001");
+      const presented = (body.passcode ?? body.token ?? "").trim();
+      if (!presented) {
+        return NextResponse.json({ detail: "Enter the case passcode or investigator access key." }, { status: 400 });
+      }
+
+      const matchedCase = await verifyCaseVault(caseId, presented);
+      if (matchedCase) {
+        FAILED_AUTH_ATTEMPTS.delete(clientKey);
+        const token = signWorkspaceSession({
+          workspaceId: matchedCase.workspace_id,
+          caseId: matchedCase.case_id,
+          role: "INVESTIGATOR",
+        });
+        const res = NextResponse.json({
+          status: "ok",
+          case_id: matchedCase.case_id,
+          title: matchedCase.title,
+          role: "INVESTIGATOR",
+        });
+        res.cookies.set(SESSION_COOKIE_NAME, token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 8 * 3600,
+        });
+        return res;
+      }
+
+      const configured = process.env.SAKSHYA_INVESTIGATOR_TOKEN?.trim();
+      if (configured && safeEqual(presented, configured)) {
+        FAILED_AUTH_ATTEMPTS.delete(clientKey);
+        const token = signWorkspaceSession({
+          workspaceId: `case:${caseId}`,
+          caseId,
+          role: "INVESTIGATOR",
+        });
+        const res = NextResponse.json({ status: "ok", case_id: caseId, role: "INVESTIGATOR" });
+        res.cookies.set(SESSION_COOKIE_NAME, token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 8 * 3600,
+        });
+        return res;
+      }
+
+      recordAuthFailure(clientKey);
+      return NextResponse.json(
+        { detail: `Invalid passcode for Case ID "${caseId}". Create a new case vault if it does not exist yet.` },
+        { status: 401 }
+      );
+    }
+
     if (process.env.SAKSHYA_ALLOW_DEMO_SANDBOX === "false") {
       return NextResponse.json(
         { detail: "Demo sandbox is disabled on this deployment." },
@@ -103,7 +178,10 @@ export async function POST(req: Request) {
     }
 
     await purgeExpiredSandboxes(24);
-    const caseId = "CASE-SYN-001";
+    const caseId =
+      body.mode === "story_sandbox"
+        ? sanitizeCaseId(body.caseId?.trim() || "CASE-STORY-001")
+        : "CASE-SYN-001";
     const token = signWorkspaceSession({
       workspaceId: newSandboxWorkspaceId(),
       caseId,
