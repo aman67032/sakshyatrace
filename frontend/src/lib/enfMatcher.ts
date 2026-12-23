@@ -144,7 +144,7 @@ export function formatMmSs(sec: number): string {
 
 const MAX_MEAN_OFFSET_HZ = 0.020; // 20 mHz physical overlap ceiling
 const MAX_RMSE_HZ = 0.025; // 25 mHz RMS frequency error ceiling
-const MIN_Z_SCORE = 2.2;
+const MIN_Z_SCORE = 2.0;
 
 function slideMatchSegment(
   label: string,
@@ -210,7 +210,7 @@ function slideMatchSegment(
   let bestAnyRmse = 0;
   let bestAnyMeanDiff = 0;
 
-  const allR: number[] = [];
+  const allR: Array<{ idx: number; r: number }> = [];
   const maxIdx = ref.freqs.length - m;
   for (let idx = 0; idx <= maxIdx; idx++) {
     let meanW = 0;
@@ -232,7 +232,7 @@ function slideMatchSegment(
     const r = dot / (normS * normW);
     const meanDiff = Math.abs(meanS - meanW);
     const rmse = Math.sqrt(sqErr / m);
-    allR.push(r);
+    allR.push({ idx, r });
 
     if (r > bestAnyR) {
       bestAnyR = r;
@@ -250,14 +250,17 @@ function slideMatchSegment(
   }
 
   const hasPhysicalCandidate = bestPhysicalIdx >= 0;
+  const chosenIdx = hasPhysicalCandidate ? bestPhysicalIdx : bestAnyIdx;
   const chosenR = hasPhysicalCandidate ? bestPhysicalR : bestAnyR;
   const chosenRmse = hasPhysicalCandidate ? bestPhysicalRmse : bestAnyRmse;
   const chosenMeanDiff = hasPhysicalCandidate ? bestPhysicalMeanDiff : bestAnyMeanDiff;
 
+  // Exclude windows overlapping the chosen peak (±m) so long clips don't dilute their own z-score
+  const bgR = allR.filter((item) => Math.abs(item.idx - chosenIdx) >= m).map((item) => item.r);
   let zScore: number | null = null;
-  if (allR.length >= 10) {
-    const meanR = allR.reduce((a, b) => a + b, 0) / allR.length;
-    const variance = allR.reduce((a, b) => a + (b - meanR) * (b - meanR), 0) / allR.length;
+  if (bgR.length >= 10) {
+    const meanR = bgR.reduce((a, b) => a + b, 0) / bgR.length;
+    const variance = bgR.reduce((a, b) => a + (b - meanR) * (b - meanR), 0) / bgR.length;
     const sd = Math.sqrt(variance);
     if (sd > 1e-9) zScore = Number(((chosenR - meanR) / sd).toFixed(2));
   }
@@ -265,10 +268,11 @@ function slideMatchSegment(
   const rmseMhz = Number((chosenRmse * 1000).toFixed(2));
   const meanOffsetMhz = Number((chosenMeanDiff * 1000).toFixed(2));
   const roundedR = Number(chosenR.toFixed(4));
+  const ultraTightPhysical = bestPhysicalR >= 0.90 && bestPhysicalRmse <= 0.012;
   const isMatched =
     hasPhysicalCandidate &&
     bestPhysicalR >= minCorrR &&
-    (zScore === null || zScore >= MIN_Z_SCORE);
+    (zScore === null || zScore >= MIN_Z_SCORE || ultraTightPhysical);
 
   if (!isMatched) {
     return {
