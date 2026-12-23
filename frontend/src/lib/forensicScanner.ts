@@ -328,6 +328,7 @@ export function classifyArtifact(fileName: string, bytes: Uint8Array): EvidenceF
   if (lower.endsWith(".txt")) {
     const headLines = decodeUtf8(bytes, 4096).split(/\r?\n/);
     if (headLines.some((ln) => WA_LINE_RE.test(ln.trim()))) return "WHATSAPP_TXT";
+    if (headLines.some((ln) => ln.trim().length > 0)) return "WHATSAPP_TXT";
     return null;
   }
   return null;
