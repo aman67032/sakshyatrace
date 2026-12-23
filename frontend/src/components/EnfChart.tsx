@@ -168,15 +168,15 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
   };
 
   return (
-    <div className="rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-3">
+    <div className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-3">
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h4 className="text-xs font-semibold text-[#0f172a]">
+          <h4 className="text-xs font-semibold text-[#0B1F3B]">
             50 Hz ENF frequency match and splice trace ({data.harmonic_used_hz ?? 100} Hz harmonic)
           </h4>
-          <p className="text-[11px] text-[#334155] tabular-nums">
+          <p className="text-[11px] text-[#223854] tabular-nums">
             {data.source_dataset} · Pearson r ={" "}
-            <span className="font-mono font-semibold text-[#1a3e6f]">
+            <span className="font-mono font-semibold text-[#0B1F3B]">
               {data.correlation_r?.toFixed(4) ?? "n/a"}
             </span>{" "}
             · SNR {data.call_snr_db?.toFixed(1) ?? "n/a"} dB
@@ -185,7 +185,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
         <div
           ref={badgeRef}
           data-splice="false"
-          className="rounded border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-0.5 font-mono text-[11px] text-[#334155] tabular-nums data-[splice=true]:border-[#991b1b]/40 data-[splice=true]:bg-[#fef2f2] data-[splice=true]:font-semibold data-[splice=true]:text-[#991b1b]"
+          className="rounded border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-0.5 font-mono text-[11px] text-[#223854] tabular-nums data-[splice=true]:border-[#991b1b]/40 data-[splice=true]:bg-[#fef2f2] data-[splice=true]:font-semibold data-[splice=true]:text-[#991b1b]"
         >
           Drag or click trace to scrub audio
         </div>
@@ -346,7 +346,7 @@ export function EnfChart({ data, onSeekAudio, chartRef }: EnfChartProps) {
         </g>
       </svg>
 
-      <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-[#334155]">
+      <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-[#223854]">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#94a3b8]" />
           Mains reference (003_ref.wav)

@@ -110,16 +110,16 @@ export function PlainEnglishSummary({
   };
 
   return (
-    <section className="rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4 sm:p-5">
+    <section className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1a3e6f]">
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0B1F3B]">
           <MessageSquareText className="h-4 w-4" />
           <span>In Simple Words</span>
         </div>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2.5 text-xs font-medium text-[#0f172a] hover:bg-[#e8eff7]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2.5 text-xs font-medium text-[#0B1F3B] hover:bg-[#BFD3E6]"
         >
           {copied ? (
             <>
@@ -135,20 +135,20 @@ export function PlainEnglishSummary({
         </button>
       </div>
 
-      <p className="mt-2.5 text-sm font-semibold text-[#0b0b0b]">{summary.headline}</p>
+      <p className="mt-2.5 text-sm font-semibold text-[#0B1F3B]">{summary.headline}</p>
 
       {summary.bullets.length > 0 && (
-        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#334155]">
+        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#223854]">
           {summary.bullets.map((b, i) => (
             <li key={i} className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1a3e6f]" />
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0B1F3B]" />
               <span>{b}</span>
             </li>
           ))}
         </ul>
       )}
 
-      <p className="mt-3 rounded-md border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs text-[#334155]">
+      <p className="mt-3 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-3 py-2 text-xs text-[#223854]">
         {summary.nextStep}
       </p>
     </section>

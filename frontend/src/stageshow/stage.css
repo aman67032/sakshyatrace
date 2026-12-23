@@ -18,8 +18,8 @@
   .ss-stage {
     /* Surfaces */
     --ss-canvas: #f6f5f4;
-    --ss-surface: #fff;
-    --ss-chrome: #fff;
+    --ss-surface: #F4F1EA;
+    --ss-chrome: #F4F1EA;
 
     /* Placeholder ink, lightest to darkest. Faux UI lives in these five. */
     --ss-ink-1: rgba(0, 0, 0, 0.04);
@@ -79,7 +79,7 @@
     /* Something picked up and carried (a dragged card) */
     --ss-shadow-lift: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 12px 28px -6px rgba(50, 50, 93, 0.28), 0 6px 12px -6px rgba(0, 0, 0, 0.16);
     /* Tight on purpose: a wide blur over a white window reads as a gray smear */
-    --ss-raised: #fff;
+    --ss-raised: #F4F1EA;
     --ss-shadow-satellite: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 14px 32px -8px rgba(50, 50, 93, 0.24), 0 4px 10px -4px rgba(0, 0, 0, 0.1);
     /* A small window resting on the stage's ground, not over another window:
        a hairline and a long, faint fall. The satellite's tight, dark contact

@@ -83,25 +83,25 @@ export function EvidenceVisualProof({
     const p0 = finding.evidence_pointers[0];
     const p1 = finding.evidence_pointers[1];
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#f1f5f9] p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#E5EEF6] p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-md border border-[#991b1b]/30 bg-[#ffffff] p-3.5">
+          <div className="rounded-md border border-[#991b1b]/30 bg-[#F4F1EA] p-3.5">
             <div className="text-xs font-semibold text-[#991b1b]">What the claim source says</div>
-            <div className="mt-1 font-mono text-2xl font-bold text-[#0f172a] tabular-nums">
+            <div className="mt-1 font-mono text-2xl font-bold text-[#0B1F3B] tabular-nums">
               ₹{claimed.toLocaleString("en-IN")}
             </div>
-            <p className="mt-1.5 text-xs text-[#334155]">
+            <p className="mt-1.5 text-xs text-[#223854]">
               In <span className="font-mono">{p0?.original_name ?? "claim file"}</span> (
               {p0?.locator ?? "source"})
             </p>
           </div>
 
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3.5">
-            <div className="text-xs font-semibold text-[#0f172a]">What the bank ledger shows</div>
-            <div className="mt-1 font-mono text-2xl font-bold text-[#0f172a] tabular-nums">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3.5">
+            <div className="text-xs font-semibold text-[#0B1F3B]">What the bank ledger shows</div>
+            <div className="mt-1 font-mono text-2xl font-bold text-[#0B1F3B] tabular-nums">
               ₹{ledger.toLocaleString("en-IN")}
             </div>
-            <p className="mt-1.5 text-xs text-[#334155]">
+            <p className="mt-1.5 text-xs text-[#223854]">
               Entry in <span className="font-mono">{p1?.original_name ?? "bank CSV"}</span> (
               {p1?.locator ?? "row"})
             </p>
@@ -143,27 +143,27 @@ export function EvidenceVisualProof({
         : "Not recorded";
 
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#f1f5f9] p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#E5EEF6] p-4">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
-            <div className="text-[11px] font-medium text-[#475569]">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
+            <div className="text-[11px] font-medium text-[#455972]">
               {isImage ? "Encoder / Signature" : "Editing software"}
             </div>
             <div className="mt-1 text-xs font-semibold text-[#991b1b]">{producer}</div>
           </div>
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
-            <div className="text-[11px] font-medium text-[#475569]">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
+            <div className="text-[11px] font-medium text-[#455972]">
               {isImage ? "Chroma & DQT Quality" : "Modified after creation"}
             </div>
             <div className="mt-1 font-mono text-xs font-semibold text-[#991b1b] tabular-nums">
               {deltaHrs}
             </div>
           </div>
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
-            <div className="text-[11px] font-medium text-[#475569]">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
+            <div className="text-[11px] font-medium text-[#455972]">
               {isImage ? "Frame Marker (SOF)" : "Overlaid text fonts"}
             </div>
-            <div className="mt-1 font-mono text-xs font-semibold text-[#0f172a]">{fonts}</div>
+            <div className="mt-1 font-mono text-xs font-semibold text-[#0B1F3B]">{fonts}</div>
           </div>
         </div>
         {spoofReasons.length > 0 && (
@@ -174,8 +174,8 @@ export function EvidenceVisualProof({
         )}
 
         {rawUrl && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3.5 py-2.5">
-            <div className="flex items-center gap-2 text-xs text-[#334155]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-xs text-[#223854]">
               <FileWarning className="h-4 w-4 text-[#991b1b]" strokeWidth={1.75} />
               <span>
                 {isImage
@@ -187,7 +187,7 @@ export function EvidenceVisualProof({
               href={rawUrl}
               target="_blank"
               rel="noreferrer"
-              className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#94a3b8] bg-[#f1f5f9] px-3 py-1.5 text-xs font-semibold text-[#1a3e6f] hover:bg-[#e9edf2]"
+              className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#94a3b8] bg-[#E5EEF6] px-3 py-1.5 text-xs font-semibold text-[#0B1F3B] hover:bg-[#e9edf2]"
             >
               {isImage ? "Open image" : "Open PDF receipt"}
               <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -205,19 +205,19 @@ export function EvidenceVisualProof({
     const cutSec = enfPlot?.splice_sec ?? 91.0;
     const seekStartSec = Math.max(0, cutSec - 3);
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#f1f5f9] p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#E5EEF6] p-4">
         {rawUrl && (
-          <div className="flex flex-col gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
+          <div className="flex flex-col gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f172a]">
-                <Volume2 className="h-4 w-4 text-[#1a3e6f]" strokeWidth={1.75} />
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3B]">
+                <Volume2 className="h-4 w-4 text-[#0B1F3B]" strokeWidth={1.75} />
                 Listen to vaulted audio clip ({finding.evidence_pointers[0]?.original_name})
               </span>
               {finding.category === "ENF_SPLICE_DETECTED" && (
                 <button
                   type="button"
                   onClick={() => seekAndPlayAudio(seekStartSec)}
-                  className="pressable inline-flex min-h-[30px] items-center gap-1 rounded border border-[#991b1b]/30 bg-[#fef2f2] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#991b1b] hover:bg-[#e8eff7]"
+                  className="pressable inline-flex min-h-[30px] items-center gap-1 rounded border border-[#991b1b]/30 bg-[#fef2f2] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#991b1b] hover:bg-[#BFD3E6]"
                 >
                   <Play className="h-3 w-3" />
                   Jump to splice ({Math.floor(seekStartSec / 60)}:
@@ -264,15 +264,15 @@ export function EvidenceVisualProof({
     const q1Meta =
       typeof finding.metadata?.estimated_pre_wa_q1 === "number" ? finding.metadata.estimated_pre_wa_q1 : null;
     return (
-      <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#cbd5e1] bg-[#f1f5f9] p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#BFD3E6] bg-[#E5EEF6] p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
         {rawUrl && (
-          <div className="flex flex-col items-center justify-center rounded-md border border-[#cbd5e1] bg-[#ffffff] p-2">
+          <div className="flex flex-col items-center justify-center rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-2">
             {isPdf ? (
               <a
                 href={rawUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#94a3b8] bg-[#f1f5f9] px-3 py-1.5 text-xs font-semibold text-[#1a3e6f] hover:bg-[#e9edf2]"
+                className="pressable inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#94a3b8] bg-[#E5EEF6] px-3 py-1.5 text-xs font-semibold text-[#0B1F3B] hover:bg-[#e9edf2]"
               >
                 Open PDF
                 <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -290,7 +290,7 @@ export function EvidenceVisualProof({
                   alt={imgFile?.original_name ?? "Image preview"}
                   className="max-h-56 w-auto rounded object-contain"
                 />
-                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-[#334155] group-hover:text-[#1a3e6f]">
+                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-[#223854] group-hover:text-[#0B1F3B]">
                   <Maximize2 className="h-3 w-3" />
                   Quick Look · {imgFile?.original_name}
                 </span>
@@ -304,17 +304,17 @@ export function EvidenceVisualProof({
                 onClick={(e) => {
                   if (e.target === e.currentTarget) quickLookRef.current?.close();
                 }}
-                className="m-auto max-w-2xl rounded-lg border border-[#94a3b8] bg-[#ffffff] p-4 text-[#0f172a]"
+                className="m-auto max-w-2xl rounded-lg border border-[#94a3b8] bg-[#F4F1EA] p-4 text-[#0B1F3B]"
               >
-                <div className="mb-3 flex items-center justify-between gap-4 border-b border-[#cbd5e1] pb-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f172a]">
-                    <ImageIcon className="h-4 w-4 text-[#1a3e6f]" />
+                <div className="mb-3 flex items-center justify-between gap-4 border-b border-[#BFD3E6] pb-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3B]">
+                    <ImageIcon className="h-4 w-4 text-[#0B1F3B]" />
                     {imgFile?.original_name ?? "Image preview"}
                   </span>
                   <button
                     type="button"
                     onClick={() => quickLookRef.current?.close()}
-                    className="pressable inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a] hover:bg-[#e9edf2]"
+                    className="pressable inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B] hover:bg-[#e9edf2]"
                     aria-label="Close Quick Look"
                   >
                     <X className="h-4 w-4" />
@@ -335,22 +335,22 @@ export function EvidenceVisualProof({
           {!isPdf && (sofMeta || chromaMeta || q2Meta) && (
             <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
               {sofMeta && (
-                <span className="rounded border border-[#cbd5e1] bg-[#ffffff] px-2 py-0.5 text-[#334155]">
+                <span className="rounded border border-[#BFD3E6] bg-[#F4F1EA] px-2 py-0.5 text-[#223854]">
                   {sofMeta}
                 </span>
               )}
               {chromaMeta && chromaMeta !== "N/A" && (
-                <span className="rounded border border-[#cbd5e1] bg-[#ffffff] px-2 py-0.5 text-[#334155]">
+                <span className="rounded border border-[#BFD3E6] bg-[#F4F1EA] px-2 py-0.5 text-[#223854]">
                   Chroma {chromaMeta}
                 </span>
               )}
               {q2Meta !== null && (
-                <span className="rounded border border-[#cbd5e1] bg-[#ffffff] px-2 py-0.5 text-[#334155]">
+                <span className="rounded border border-[#BFD3E6] bg-[#F4F1EA] px-2 py-0.5 text-[#223854]">
                   DQT Q2≈{q2Meta}
                 </span>
               )}
               {q1Meta !== null && (
-                <span className="rounded border border-[#1a3e6f]/30 bg-[#e8eff7] px-2 py-0.5 font-semibold text-[#1a3e6f]">
+                <span className="rounded border border-[#1a3e6f]/30 bg-[#BFD3E6] px-2 py-0.5 font-semibold text-[#0B1F3B]">
                   Pre-WA Q1≈{q1Meta} recovered
                 </span>
               )}
@@ -360,7 +360,7 @@ export function EvidenceVisualProof({
             className={`rounded-md border p-3 text-xs leading-relaxed ${
               isPixelAlert
                 ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                : "border-[#cbd5e1] bg-[#ffffff] text-[#0f172a]"
+                : "border-[#BFD3E6] bg-[#F4F1EA] text-[#0B1F3B]"
             }`}
           >
             <p className="font-semibold">
@@ -378,24 +378,24 @@ export function EvidenceVisualProof({
                   : "WhatsApp permanently strips EXIF/XMP tags and re-encodes into JFIF. Missing EXIF neither proves tampering nor guarantees authenticity — SakshyaTrace audits JFIF DQT/subsampling headers and 8×8 DCT Double-Quantization combs directly."}
             </p>
           </div>
-          <div className="flex items-center gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3 text-xs text-[#0f172a]">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0f172a]" strokeWidth={2} />
+          <div className="flex items-center gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3 text-xs text-[#0B1F3B]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0B1F3B]" strokeWidth={2} />
             <span>
               Cross-check any referenced UTR or amount directly against the official bank statement
               before confirming or dismissing.
             </span>
           </div>
           {!isPdf && rawUrl && (
-            <div className="flex flex-col gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3 text-xs">
+            <div className="flex flex-col gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[#0f172a]">
+                <span className="font-semibold text-[#0B1F3B]">
                   Pixel &amp; 8×8 DCT forensics (ELA + DJPEG Q1 recovery + Copy-Move)
                 </span>
                 <button
                   type="button"
                   onClick={() => runElaToggle(rawUrl)}
                   disabled={pixelBusy}
-                  className="pressable rounded border border-[#94a3b8] bg-[#f1f5f9] px-2.5 py-1 text-[11px] font-semibold text-[#1a3e6f] hover:bg-[#e9edf2] disabled:opacity-50"
+                  className="pressable rounded border border-[#94a3b8] bg-[#E5EEF6] px-2.5 py-1 text-[11px] font-semibold text-[#0B1F3B] hover:bg-[#e9edf2] disabled:opacity-50"
                 >
                   {pixelBusy ? "Analyzing…" : showEla ? "Hide forensic maps" : "Run ELA & DCT maps"}
                 </button>
@@ -404,19 +404,19 @@ export function EvidenceVisualProof({
                 <div className="flex flex-col gap-2">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="flex flex-col gap-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#475569]">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#455972]">
                         Edge-Normalized ELA (Q=0.90)
                       </span>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={pixelReport.elaHeatmapDataUrl}
                         alt="Edge-normalized ELA heatmap"
-                        className="max-h-52 w-auto rounded border border-[#cbd5e1] object-contain"
+                        className="max-h-52 w-auto rounded border border-[#BFD3E6] object-contain"
                       />
                     </div>
                     {pixelReport.djpegHeatmapDataUrl && (
                       <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#1a3e6f]">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#0B1F3B]">
                           8×8 DCT Double-Quantization Map (Q1≈{pixelReport.estimatedPreWaQ1})
                         </span>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -428,7 +428,7 @@ export function EvidenceVisualProof({
                       </div>
                     )}
                   </div>
-                  <p className="text-[11px] text-[#334155]">{pixelReport.summary}</p>
+                  <p className="text-[11px] text-[#223854]">{pixelReport.summary}</p>
                 </div>
               )}
             </div>
@@ -442,31 +442,31 @@ export function EvidenceVisualProof({
     const snr = Number(finding.metadata?.snr_db_median ?? 4.2);
     const scale = Math.max(0.08, Math.min(1, snr / 15.0));
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#f1f5f9] p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#E5EEF6] p-4">
         {rawUrl && (
-          <div className="flex flex-col gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f172a]">
-              <Volume2 className="h-4 w-4 text-[#334155]" strokeWidth={1.75} />
+          <div className="flex flex-col gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3B]">
+              <Volume2 className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />
               Outdoor / noisy audio sample ({finding.evidence_pointers[0]?.original_name})
             </span>
             <audio key={firstFileId} controls preload="metadata" src={rawUrl} className="w-full" />
           </div>
         )}
 
-        <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3.5">
+        <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#0f172a]">50 Hz power-grid signal clarity</span>
-            <span className="font-mono font-semibold text-[#1a3e6f] tabular-nums">
+            <span className="font-semibold text-[#0B1F3B]">50 Hz power-grid signal clarity</span>
+            <span className="font-mono font-semibold text-[#0B1F3B] tabular-nums">
               {snr.toFixed(1)} dB (needs ≥ 6.5 dB)
             </span>
           </div>
-          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#f1f5f9]">
+          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E5EEF6]">
             <div
-              className="h-full w-full origin-left rounded-full bg-[#1a3e6f] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+              className="h-full w-full origin-left rounded-full bg-[#0B1F3B] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
               style={{ transform: `scaleX(${scale.toFixed(3)})` }}
             />
           </div>
-          <p className="mt-2 text-xs text-[#334155]">
+          <p className="mt-2 text-xs text-[#223854]">
             Outdoor wind and street noise drowned out mains hum. SakshyaTrace marked this
             inconclusive instead of guessing an unreliable timestamp.
           </p>
@@ -495,29 +495,29 @@ export function EvidenceVisualProof({
       if (!Number.isNaN(asIst)) optB = fmt(asIst);
     }
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#f1f5f9] p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#E5EEF6] p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-md border border-[#1a3e6f]/30 bg-[#ffffff] p-3.5">
-            <div className="text-xs font-semibold text-[#1a3e6f]">Option A: Raw time was UTC</div>
-            <div className="mt-1 font-mono text-lg font-bold text-[#0f172a] tabular-nums">
+          <div className="rounded-md border border-[#1a3e6f]/30 bg-[#F4F1EA] p-3.5">
+            <div className="text-xs font-semibold text-[#0B1F3B]">Option A: Raw time was UTC</div>
+            <div className="mt-1 font-mono text-lg font-bold text-[#0B1F3B] tabular-nums">
               {optA}
             </div>
-            <p className="mt-1 text-xs text-[#334155]">
+            <p className="mt-1 text-xs text-[#223854]">
               Adds +5h 30m to align with IST records.
             </p>
           </div>
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3.5">
-            <div className="text-xs font-semibold text-[#334155]">Option B: Raw time was IST</div>
-            <div className="mt-1 font-mono text-lg font-bold text-[#0f172a] tabular-nums">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3.5">
+            <div className="text-xs font-semibold text-[#223854]">Option B: Raw time was IST</div>
+            <div className="mt-1 font-mono text-lg font-bold text-[#0B1F3B] tabular-nums">
               {optB}
             </div>
-            <p className="mt-1 text-xs text-[#334155]">
+            <p className="mt-1 text-xs text-[#223854]">
               Uses the raw CDR timestamp without offset shift.
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs text-[#1a3e6f]">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#1a3e6f]" strokeWidth={1.75} />
+        <div className="flex items-center gap-2 text-xs text-[#0B1F3B]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#0B1F3B]" strokeWidth={1.75} />
           <span>Confirm the telecom operator&apos;s export timezone before relying on this row.</span>
         </div>
       </div>
@@ -528,21 +528,21 @@ export function EvidenceVisualProof({
     const slang = String(finding.metadata?.slang_term ?? "2 peti");
     const cand = Number(finding.metadata?.candidate_inr ?? 200000);
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#e8eff7] p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#BFD3E6] p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-md border border-[#1a3e6f]/25 bg-[#ffffff] p-3.5">
-            <div className="text-xs font-semibold text-[#1a3e6f]">Raw Hinglish chat phrase</div>
-            <div className="mt-1 font-mono text-lg font-bold text-[#0f172a]">&ldquo;{slang}&rdquo;</div>
-            <p className="mt-1 text-xs text-[#334155]">
+          <div className="rounded-md border border-[#1a3e6f]/25 bg-[#F4F1EA] p-3.5">
+            <div className="text-xs font-semibold text-[#0B1F3B]">Raw Hinglish chat phrase</div>
+            <div className="mt-1 font-mono text-lg font-bold text-[#0B1F3B]">&ldquo;{slang}&rdquo;</div>
+            <p className="mt-1 text-xs text-[#223854]">
               Kept out of automated ledger totals until human dialect confirmation.
             </p>
           </div>
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3.5">
-            <div className="text-xs font-semibold text-[#334155]">Candidate dialect value</div>
-            <div className="mt-1 font-mono text-lg font-bold text-[#1a3e6f] tabular-nums">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3.5">
+            <div className="text-xs font-semibold text-[#223854]">Candidate dialect value</div>
+            <div className="mt-1 font-mono text-lg font-bold text-[#0B1F3B] tabular-nums">
               ~₹{cand.toLocaleString("en-IN")}
             </div>
-            <p className="mt-1 text-xs text-[#334155]">
+            <p className="mt-1 text-xs text-[#223854]">
               Common colloquial scale: 1 peti = ₹1,00,000 · 1 khoka = ₹1,00,00,000.
             </p>
           </div>
@@ -585,28 +585,28 @@ export function EvidenceVisualProof({
       : "";
   const gapLabel = finding.evidence_pointers[0]?.locator ?? "chat gap";
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#f1f5f9] p-4">
+    <div className="flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#E5EEF6] p-4">
       <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1.3fr_auto_1fr]">
-        <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3 text-center">
-          <div className="font-mono text-xs font-bold text-[#0f172a]">{gapLabel}</div>
-          <div className="mt-1 text-[11px] text-[#334155]">Gap start</div>
+        <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3 text-center">
+          <div className="font-mono text-xs font-bold text-[#0B1F3B]">{gapLabel}</div>
+          <div className="mt-1 text-[11px] text-[#223854]">Gap start</div>
         </div>
         <ArrowRight className="mx-auto hidden h-4 w-4 text-[#94a3b8] sm:block" />
-        <div className="rounded-md border border-[#1a3e6f]/30 bg-[#e8eff7] p-3 text-center">
-          <div className="inline-flex items-center gap-1 font-mono text-xs font-bold text-[#1a3e6f]">
-            <Clock className="h-3.5 w-3.5 text-[#1a3e6f]" />
+        <div className="rounded-md border border-[#1a3e6f]/30 bg-[#BFD3E6] p-3 text-center">
+          <div className="inline-flex items-center gap-1 font-mono text-xs font-bold text-[#0B1F3B]">
+            <Clock className="h-3.5 w-3.5 text-[#0B1F3B]" />
             {gapHours.toFixed(1)} hrs chat silence
           </div>
-          <div className="mt-1 text-[11px] font-medium text-[#334155]">
+          <div className="mt-1 text-[11px] font-medium text-[#223854]">
             {calls} voice calls{gapAmt} during this window
           </div>
         </div>
         <ArrowRight className="mx-auto hidden h-4 w-4 text-[#94a3b8] sm:block" />
-        <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3 text-center">
-          <div className="font-mono text-xs font-bold text-[#0f172a]">
+        <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3 text-center">
+          <div className="font-mono text-xs font-bold text-[#0B1F3B]">
             {finding.evidence_pointers[0]?.original_name ?? "Chat export"}
           </div>
-          <div className="mt-1 text-[11px] text-[#334155]">Chat resumed</div>
+          <div className="mt-1 text-[11px] text-[#223854]">Chat resumed</div>
         </div>
       </div>
     </div>

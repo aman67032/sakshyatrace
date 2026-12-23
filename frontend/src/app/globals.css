@@ -16,6 +16,8 @@
   --color-accent: var(--accent-primary);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-cool: var(--accent-cool);
+  --color-ink-outline: var(--ink-outline);
   --color-important: var(--important-primary);
   --color-important-hover: var(--important-hover);
   --color-important-soft: var(--important-soft);
@@ -26,40 +28,44 @@
 }
 
 :root {
-  /* Layer 1: Primitive palette — SakshyaTrace */
-  --cosmic-latte: #e9edf2;
-  --surface-warm: #ffffff;
-  --whispy-soft: #f1f5f9;
-  --whispy-blue: #cbd5e1;
-  --whispy-strong: #94a3b8;
-  --deep-blue: #0f172a;
-  --ink-black: #0b0b0b;
-  --slate-secondary: #334155;
-  --slate-muted: #475569;
-  --sangria: #991b1b;
-  --sangria-hover: #7f1d1d;
-  --sangria-soft: #fef2f2;
-  --coffee-bean: #1a3e6f;
-  --coffee-hover: #122d52;
-  --coffee-soft: #e8eff7;
+  /* Requested 3-color core palette — The Blue Edit */
+  --bg-surface: #F4F1EA;      /* Card surface */
+  --accent-cool: #BFD3E6;     /* Chips & secondary button */
+  --ink-outline: #0B1F3B;     /* Borders, text & primary CTA */
+
+  /* Layer 1: Derived supporting ramp */
+  --cosmic-latte: #ECE8DF;    /* Soft canvas behind #F4F1EA cards */
+  --surface-warm: var(--bg-surface);
+  --whispy-soft: #E5EEF6;     /* Light tint of #BFD3E6 */
+  --whispy-blue: var(--accent-cool);
+  --whispy-strong: var(--ink-outline);
+  --deep-blue: var(--ink-outline);
+  --ink-black: var(--ink-outline);
+  --slate-secondary: #223854;
+  --slate-muted: #455972;
+  --sangria: #940400;
+  --sangria-hover: #730300;
+  --sangria-soft: #F9E6E5;
+  --coffee-bean: var(--ink-outline);
+  --coffee-hover: #14325B;
+  --coffee-soft: var(--accent-cool);
 
   /* Layer 2: Semantic tokens */
   --bg-canvas: var(--cosmic-latte);
-  --bg-surface: var(--surface-warm);
   --bg-subtle: var(--whispy-soft);
-  --border-hairline: var(--whispy-blue);
-  --border-strong: var(--whispy-strong);
-  --text-primary: var(--deep-blue);
-  --text-strong: var(--ink-black);
+  --border-hairline: var(--accent-cool);
+  --border-strong: var(--ink-outline);
+  --text-primary: var(--ink-outline);
+  --text-strong: var(--ink-outline);
   --text-secondary: var(--slate-secondary);
   --text-muted: var(--slate-muted);
-  --accent-primary: var(--coffee-bean);
+  --accent-primary: var(--ink-outline);
   --accent-hover: var(--coffee-hover);
-  --accent-soft: var(--coffee-soft);
+  --accent-soft: var(--accent-cool);
   --important-primary: var(--sangria);
   --important-hover: var(--sangria-hover);
   --important-soft: var(--sangria-soft);
-  --focus-ring: var(--coffee-bean);
+  --focus-ring: var(--ink-outline);
 
   /* Layer 3: Component radii & motion physics */
   --radius-outer: 0.5rem;

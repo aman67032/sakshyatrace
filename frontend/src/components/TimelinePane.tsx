@@ -30,13 +30,13 @@ const CATEGORY_STYLE: Record<
   },
   AI_PROVENANCE_INDICATOR: {
     label: "AI provenance",
-    dotClass: "bg-[#1a3e6f]",
-    badgeClass: "bg-[#e8eff7] text-[#1a3e6f] border-[#1a3e6f]/25",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
   },
   ENF_TIMESTAMP_RECOVERED: {
     label: "ENF timestamp",
     dotClass: "bg-[#0f172a]",
-    badgeClass: "bg-[#f1f5f9] text-[#0f172a] border-[#cbd5e1]",
+    badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
   },
   ENF_SPLICE_DETECTED: {
     label: "ENF splice",
@@ -45,28 +45,28 @@ const CATEGORY_STYLE: Record<
   },
   TIMELINE_GAP: {
     label: "Timeline gap",
-    dotClass: "bg-[#1a3e6f]",
-    badgeClass: "bg-[#e8eff7] text-[#1a3e6f] border-[#1a3e6f]/25",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
   },
   AMBIGUOUS_TZ: {
     label: "Ambiguous timezone",
-    dotClass: "bg-[#1a3e6f]",
-    badgeClass: "bg-[#e8eff7] text-[#1a3e6f] border-[#1a3e6f]/25",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
   },
   BENIGN_REENCODE_WARNING: {
     label: "Benign re-encode",
     dotClass: "bg-[#0f172a]",
-    badgeClass: "bg-[#f1f5f9] text-[#0f172a] border-[#cbd5e1]",
+    badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
   },
   ENF_LOW_SNR_INCONCLUSIVE: {
     label: "Low-SNR inconclusive",
     dotClass: "bg-[#475569]",
-    badgeClass: "bg-[#f1f5f9] text-[#334155] border-[#cbd5e1]",
+    badgeClass: "bg-[#E5EEF6] text-[#223854] border-[#BFD3E6]",
   },
   CODED_SLANG_CLAIM: {
     label: "Coded slang (uncertain)",
-    dotClass: "bg-[#1a3e6f]",
-    badgeClass: "bg-[#e8eff7] text-[#1a3e6f] border-[#1a3e6f]/25",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
   },
   UNVERIFIED_UTR: {
     label: "Missing UTR",
@@ -80,18 +80,18 @@ const CATEGORY_STYLE: Record<
   },
   PIXEL_FORENSIC_ANOMALY: {
     label: "Pixel indicator",
-    dotClass: "bg-[#1a3e6f]",
-    badgeClass: "bg-[#e8eff7] text-[#1a3e6f] border-[#1a3e6f]/25",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
   },
   AI_SEMANTIC_LEAD: {
     label: "AI semantic lead",
-    dotClass: "bg-[#1a3e6f]",
-    badgeClass: "bg-[#e8eff7] text-[#1a3e6f] border-[#1a3e6f]/25",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
   },
   VIDEO_GRID_PRIVACY_AUDIT: {
     label: "Video 50 Hz / GPS audit",
     dotClass: "bg-[#0f172a]",
-    badgeClass: "bg-[#f1f5f9] text-[#0f172a] border-[#cbd5e1]",
+    badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
   },
   EVIDENCE_FIREWALL_ALERT: {
     label: "Firewall alert",
@@ -101,17 +101,17 @@ const CATEGORY_STYLE: Record<
   MONEY_TRAIL_HOLD: {
     label: "Money trail hold",
     dotClass: "bg-[#0f172a]",
-    badgeClass: "bg-[#f1f5f9] text-[#0f172a] border-[#cbd5e1]",
+    badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
   },
   MISSING_EXPECTED_EVIDENCE: {
     label: "Missing evidence",
-    dotClass: "bg-[#1a3e6f]",
-    badgeClass: "bg-[#e8eff7] text-[#1a3e6f] border-[#1a3e6f]/25",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
   },
   PLAYBOOK_STAGE_SIGNAL: {
     label: "Playbook stage",
     dotClass: "bg-[#0f172a]",
-    badgeClass: "bg-[#f1f5f9] text-[#0f172a] border-[#cbd5e1]",
+    badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
   },
 };
 
@@ -179,7 +179,7 @@ export function TimelinePane({
   return (
     <section
       aria-label="Findings and timeline"
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-3.5"
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-3.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Triage views">
@@ -199,8 +199,8 @@ export function TimelinePane({
               onClick={() => setTab(key)}
               className={`min-h-[36px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 tab === key
-                  ? "bg-[#1a3e6f] text-[#ffffff]"
-                  : "border border-[#cbd5e1] bg-[#e9edf2] text-[#334155] hover:bg-[#f1f5f9]"
+                  ? "bg-[#0B1F3B] text-[#ffffff]"
+                  : "border border-[#BFD3E6] bg-[#e9edf2] text-[#223854] hover:bg-[#E5EEF6]"
               }`}
             >
               {label}
@@ -212,7 +212,7 @@ export function TimelinePane({
       {tab !== "TIMELINE" ? (
         <div className="flex flex-col gap-2">
           {visibleFindings.length === 0 && (
-            <div className="rounded-md border border-dashed border-[#94a3b8] p-6 text-center text-xs text-[#334155]">
+            <div className="rounded-md border border-dashed border-[#94a3b8] p-6 text-center text-xs text-[#223854]">
               No findings match the active file filter.
             </div>
           )}
@@ -228,8 +228,8 @@ export function TimelinePane({
                 onKeyDown={(e) => handleListKeyDown(e, idx)}
                 className={`w-full min-w-0 rounded-md border p-3 text-left transition-colors ${
                   isSelected
-                    ? "border-[#1a3e6f] bg-[#e8eff7]"
-                    : "border-[#cbd5e1] bg-[#ffffff] hover:bg-[#f1f5f9]"
+                    ? "border-[#1a3e6f] bg-[#BFD3E6]"
+                    : "border-[#BFD3E6] bg-[#F4F1EA] hover:bg-[#E5EEF6]"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -240,22 +240,22 @@ export function TimelinePane({
                       <span className={`h-1.5 w-1.5 rounded-full ${style.dotClass}`} />
                       {style.label}
                     </span>
-                    <span className="text-[11px] font-medium text-[#475569]">
+                    <span className="text-[11px] font-medium text-[#455972]">
                       {f.confidence.toLowerCase()} confidence
                     </span>
                   </div>
 
                   {f.review_decision ? (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-semibold text-[#0f172a]">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#0f172a]" strokeWidth={2} />
+                    <span className="inline-flex items-center gap-1 rounded border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-0.5 text-[11px] font-semibold text-[#0B1F3B]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#0B1F3B]" strokeWidth={2} />
                       {f.review_decision.action.replaceAll("_", " ").toLowerCase()}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-[#475569]">Needs review</span>
+                    <span className="text-[11px] text-[#455972]">Needs review</span>
                   )}
                 </div>
 
-                <p className="mt-2 break-words text-xs leading-relaxed text-[#0f172a]">
+                <p className="mt-2 break-words text-xs leading-relaxed text-[#0B1F3B]">
                   {f.summary}
                 </p>
 
@@ -263,7 +263,7 @@ export function TimelinePane({
                   {f.evidence_pointers.map((ptr, i) => (
                     <span
                       key={i}
-                      className="max-w-full break-all rounded bg-[#f1f5f9] px-1.5 py-0.5 font-mono text-[10.5px] text-[#334155]"
+                      className="max-w-full break-all rounded bg-[#E5EEF6] px-1.5 py-0.5 font-mono text-[10.5px] text-[#223854]"
                     >
                       {ptr.original_name}@{ptr.locator}
                     </span>
@@ -283,7 +283,7 @@ export function TimelinePane({
             <button
               type="button"
               onClick={() => setTzAssumeUtc((v) => !v)}
-              className="min-h-[32px] rounded border border-[#991b1b]/40 bg-[#ffffff] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#991b1b] hover:bg-[#e8eff7]"
+              className="min-h-[32px] rounded border border-[#991b1b]/40 bg-[#F4F1EA] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#991b1b] hover:bg-[#BFD3E6]"
             >
               {tzAssumeUtc ? "Previewing as UTC (+05:30 IST)" : "Previewing as local IST"}
             </button>
@@ -292,7 +292,7 @@ export function TimelinePane({
           <div className="contain-scroll max-h-[580px] overflow-x-auto overflow-y-auto pr-1">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#cbd5e1] text-[11px] font-semibold text-[#475569]">
+                <tr className="border-b border-[#BFD3E6] text-[11px] font-semibold text-[#455972]">
                   <th className="py-2 pr-3">Aligned IST time</th>
                   <th className="py-2 pr-3">Source</th>
                   <th className="py-2">Excerpt</th>
@@ -314,22 +314,22 @@ export function TimelinePane({
                       })()
                     : formatIst(ev.ts_utc);
                   return (
-                    <tr key={ev.event_id} className={isAmb ? "bg-[#fef2f2]/60" : "hover:bg-[#f1f5f9]/60"}>
-                      <td className="py-2 pr-3 align-top font-mono text-[11px] whitespace-nowrap text-[#0f172a] tabular-nums">
+                    <tr key={ev.event_id} className={isAmb ? "bg-[#fef2f2]/60" : "hover:bg-[#E5EEF6]/60"}>
+                      <td className="py-2 pr-3 align-top font-mono text-[11px] whitespace-nowrap text-[#0B1F3B] tabular-nums">
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3 w-3 text-[#475569]" strokeWidth={1.75} />
+                          <Clock className="h-3 w-3 text-[#455972]" strokeWidth={1.75} />
                           {displayTime}
                         </span>
                       </td>
                       <td className="py-2 pr-3 align-top">
-                        <span className="inline-block rounded bg-[#f1f5f9] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0f172a]">
+                        <span className="inline-block rounded bg-[#E5EEF6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0B1F3B]">
                           {ev.source_type}
                         </span>
-                        <div className="mt-0.5 font-mono text-[10px] text-[#475569]">
+                        <div className="mt-0.5 font-mono text-[10px] text-[#455972]">
                           {ev.source_locator}
                         </div>
                       </td>
-                      <td className="py-2 align-top text-[11.5px] leading-snug text-[#334155]">
+                      <td className="py-2 align-top text-[11.5px] leading-snug text-[#223854]">
                         {ev.raw_excerpt}
                       </td>
                     </tr>

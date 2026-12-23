@@ -15,12 +15,12 @@ export const DATA_CATEGORY_META: Record<
   FINANCIAL: {
     label: "Financial",
     order: 0,
-    badgeClass: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]",
+    badgeClass: "border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]",
   },
   COMMS: {
     label: "Comms & CDR",
     order: 1,
-    badgeClass: "border-[#cbd5e1] bg-[#e8eff7] text-[#1a3e6f]",
+    badgeClass: "border-[#BFD3E6] bg-[#BFD3E6] text-[#0B1F3B]",
   },
   DOCUMENTS: {
     label: "Documents",
@@ -30,17 +30,17 @@ export const DATA_CATEGORY_META: Record<
   IMAGES: {
     label: "Images",
     order: 3,
-    badgeClass: "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]",
+    badgeClass: "border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]",
   },
   MEDIA: {
     label: "Audio & Video",
     order: 4,
-    badgeClass: "border-[#94a3b8] bg-[#e8eff7] text-[#1a3e6f]",
+    badgeClass: "border-[#94a3b8] bg-[#BFD3E6] text-[#0B1F3B]",
   },
   GRID_REF: {
     label: "Grid Logs",
     order: 5,
-    badgeClass: "border-[#cbd5e1] bg-[#ffffff] text-[#334155]",
+    badgeClass: "border-[#BFD3E6] bg-[#F4F1EA] text-[#223854]",
   },
 };
 

@@ -549,12 +549,12 @@ export function VideoForensicInspector({
   );
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4 sm:p-5">
+    <div className="flex flex-col gap-4 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
       {/* Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#cbd5e1] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#BFD3E6] pb-3">
         <div className="flex items-center gap-2">
-          <Radio className="h-4 w-4 text-[#1a3e6f]" />
-          <span className="text-xs font-semibold text-[#0f172a]">
+          <Radio className="h-4 w-4 text-[#0B1F3B]" />
+          <span className="text-xs font-semibold text-[#0B1F3B]">
             50/100 Hz Video Forensic &amp; Redaction HUD — {fileName}
           </span>
         </div>
@@ -563,7 +563,7 @@ export function VideoForensicInspector({
             type="button"
             disabled={scanningPrivacy}
             onClick={handleAutoScan}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#94a3b8] bg-[#ffffff] px-3 text-xs font-medium text-[#1a3e6f] hover:bg-[#f1f5f9] disabled:opacity-50"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#94a3b8] bg-[#F4F1EA] px-3 text-xs font-medium text-[#0B1F3B] hover:bg-[#E5EEF6] disabled:opacity-50"
           >
             <ScanSearch className="h-3.5 w-3.5" />
             {scanningPrivacy ? scanStatus || "Scanning…" : "Auto-Scan Blur & Audio"}
@@ -573,8 +573,8 @@ export function VideoForensicInspector({
             onClick={() => setSlowMo((s) => !s)}
             className={`pressable inline-flex min-h-[34px] items-center gap-1 rounded-md border px-2.5 text-xs font-medium ${
               slowMo
-                ? "border-[#1a3e6f] bg-[#e8eff7] text-[#1a3e6f]"
-                : "border-[#94a3b8] bg-[#ffffff] text-[#334155]"
+                ? "border-[#1a3e6f] bg-[#BFD3E6] text-[#0B1F3B]"
+                : "border-[#94a3b8] bg-[#F4F1EA] text-[#223854]"
             }`}
           >
             <Gauge className="h-3.5 w-3.5" />
@@ -583,7 +583,7 @@ export function VideoForensicInspector({
           <button
             type="button"
             onClick={togglePlay}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1a3e6f] px-3 text-xs font-medium text-[#ffffff] hover:bg-[#122d52]"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#0B1F3B] px-3 text-xs font-medium text-[#ffffff] hover:bg-[#14325B]"
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {playing ? "Pause" : "Play & scan"}
@@ -592,7 +592,7 @@ export function VideoForensicInspector({
       </div>
 
       {scanSummary && (
-        <div className="rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-3 py-2 text-xs text-[#334155]">
+        <div className="rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-3 py-2 text-xs text-[#223854]">
           {scanSummary}
         </div>
       )}
@@ -640,8 +640,8 @@ export function VideoForensicInspector({
                   }}
                   className={`pointer-events-none absolute rounded-xs border-2 ${
                     box.enabled
-                      ? "border-[#991b1b] bg-[#1a3e6f]/70"
-                      : "border-dashed border-[#cbd5e1]/60 bg-transparent"
+                      ? "border-[#991b1b] bg-[#0B1F3B]/70"
+                      : "border-dashed border-[#BFD3E6]/60 bg-transparent"
                   }`}
                 >
                   <span className="inline-block bg-[#0f172a]/90 px-1 py-0.5 font-mono text-[9.5px] leading-none text-[#e9edf2]">
@@ -659,7 +659,7 @@ export function VideoForensicInspector({
                     width: `${(draftBox.w * 100).toFixed(1)}%`,
                     height: `${(draftBox.h * 100).toFixed(1)}%`,
                   }}
-                  className="pointer-events-none absolute rounded-xs border-2 border-[#cbd5e1] bg-[#cbd5e1]/25"
+                  className="pointer-events-none absolute rounded-xs border-2 border-[#BFD3E6] bg-[#cbd5e1]/25"
                 />
               )}
             </div>
@@ -682,14 +682,14 @@ export function VideoForensicInspector({
               onClick={() => setDrawMode((v) => !v)}
               className={`pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border px-3 text-xs font-medium ${
                 drawMode
-                  ? "border-[#1a3e6f] bg-[#e8eff7] text-[#1a3e6f]"
-                  : "border-[#94a3b8] bg-[#ffffff] text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                  ? "border-[#1a3e6f] bg-[#BFD3E6] text-[#0B1F3B]"
+                  : "border-[#94a3b8] bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
               }`}
             >
               <Scissors className="h-3.5 w-3.5" />
               {drawMode ? "Drag on video to draw blur box…" : "Draw custom blur box"}
             </button>
-            <span className="font-mono text-[11px] text-[#475569]">
+            <span className="font-mono text-[11px] text-[#455972]">
               {activeBlurCount} blur box{activeBlurCount === 1 ? "" : "es"} · {activeMuteCount} muted window{activeMuteCount === 1 ? "" : "s"}
             </span>
           </div>
@@ -702,15 +702,15 @@ export function VideoForensicInspector({
             className={`rounded-md border p-3 text-xs ${
               gps
                 ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                : "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]"
+                : "border-[#BFD3E6] bg-[#E5EEF6] text-[#223854]"
             }`}
           >
-            <div className="flex items-center gap-1.5 font-semibold text-[#0f172a]">
-              <MapPin className={`h-3.5 w-3.5 ${gps ? "text-[#991b1b]" : "text-[#1a3e6f]"}`} />
+            <div className="flex items-center gap-1.5 font-semibold text-[#0B1F3B]">
+              <MapPin className={`h-3.5 w-3.5 ${gps ? "text-[#991b1b]" : "text-[#0B1F3B]"}`} />
               {gps ? `Embedded GPS Exposed: ${gps}` : "Container GPS Atom: Stripped / Absent"}
             </div>
             <p className="mt-1 text-[11.5px] leading-snug">
-              Encoder trail: <span className="font-mono font-medium text-[#0f172a]">{encoders}</span>.{" "}
+              Encoder trail: <span className="font-mono font-medium text-[#0B1F3B]">{encoders}</span>.{" "}
               {gps
                 ? mode === "CITIZEN_PRIVACY"
                   ? "Raw GPS coordinates are inside this file. Export a safe copy below to strip all metadata."
@@ -720,11 +720,11 @@ export function VideoForensicInspector({
           </div>
 
           {/* 2. Fused Audio + Optical Rolling-Shutter ENF Physics */}
-          <div className="rounded-md border border-[#cbd5e1] bg-[#f1f5f9] p-3 text-xs">
-            <div className="font-semibold text-[#0f172a]">Audio + Optical Room-Light Grid Signature</div>
-            <p className="mt-1 text-[11.5px] leading-snug text-[#334155]">{gridLabel}</p>
+          <div className="rounded-md border border-[#BFD3E6] bg-[#E5EEF6] p-3 text-xs">
+            <div className="font-semibold text-[#0B1F3B]">Audio + Optical Room-Light Grid Signature</div>
+            <p className="mt-1 text-[11.5px] leading-snug text-[#223854]">{gridLabel}</p>
             {opticalResult && (
-              <p className="mt-1.5 font-mono text-[10.5px] text-[#475569] tabular-nums">
+              <p className="mt-1.5 font-mono text-[10.5px] text-[#455972] tabular-nums">
                 Optical ({opticalResult.analyzedFrames} frames @ ~{opticalResult.estimatedFps} fps): 100 Hz beat{" "}
                 {opticalResult.beatHz100} Hz ({opticalResult.power100Ratio}×) · 120 Hz beat{" "}
                 {opticalResult.beatHz120} Hz ({opticalResult.power120Ratio}×)
@@ -738,8 +738,8 @@ export function VideoForensicInspector({
                     ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
                     : avCrossCheck.verdict === "CONSISTENT" ||
                         avCrossCheck.verdict === "GRID_FAMILY_CONSISTENT"
-                      ? "border-[#cbd5e1] bg-[#ffffff] text-[#0f172a]"
-                      : "border-[#cbd5e1] bg-[#ffffff] text-[#475569]"
+                      ? "border-[#BFD3E6] bg-[#F4F1EA] text-[#0B1F3B]"
+                      : "border-[#BFD3E6] bg-[#F4F1EA] text-[#455972]"
                 }`}
               >
                 <span className="font-mono font-semibold">
@@ -748,21 +748,21 @@ export function VideoForensicInspector({
                 — {avCrossCheck.explanation}
               </div>
             )}
-            <p className="mt-1 text-[10.5px] leading-snug text-[#475569]">
+            <p className="mt-1 text-[10.5px] leading-snug text-[#455972]">
               Honest boundary: India runs one synchronous 50 Hz grid — frequency proves indoor mains
               zone (50 vs 60 Hz) &amp; splice timing, not street-level GPS without a regional PMU/grid CSV.
             </p>
           </div>
 
           {/* 3. Safe Local Video Redactor Export */}
-          <div className="rounded-md border border-[#94a3b8] bg-[#ffffff] p-3 text-xs">
-            <div className="flex items-center gap-1.5 font-semibold text-[#0f172a]">
-              <ShieldAlert className="h-3.5 w-3.5 text-[#1a3e6f]" />
+          <div className="rounded-md border border-[#94a3b8] bg-[#F4F1EA] p-3 text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-[#0B1F3B]">
+              <ShieldAlert className="h-3.5 w-3.5 text-[#0B1F3B]" />
               {mode === "CITIZEN_PRIVACY"
                 ? "Export Safe Redacted Video (Local Browser)"
                 : "Sanitized Export Preview (0 uploads)"}
             </div>
-            <label className="mt-2 flex items-center gap-2 text-[11.5px] text-[#334155]">
+            <label className="mt-2 flex items-center gap-2 text-[11.5px] text-[#223854]">
               <input
                 type="checkbox"
                 checked={notchEnfAudio}
@@ -771,7 +771,7 @@ export function VideoForensicInspector({
               />
               <span>
                 Notch-filter{" "}
-                <strong className="font-mono text-[#0f172a]">
+                <strong className="font-mono text-[#0B1F3B]">
                   {fusedGridHz === 60 ? "60/120/180 Hz" : "50/100/150 Hz"}
                 </strong>{" "}
                 hum (keeps speech audible)
@@ -781,7 +781,7 @@ export function VideoForensicInspector({
               type="button"
               disabled={exporting || !duration}
               onClick={handleExportSafeVideo}
-              className="pressable mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md bg-[#1a3e6f] px-3 text-xs font-medium text-[#ffffff] hover:bg-[#122d52] disabled:opacity-50"
+              className="pressable mt-2.5 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md bg-[#0B1F3B] px-3 text-xs font-medium text-[#ffffff] hover:bg-[#14325B] disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
               {exporting
@@ -796,10 +796,10 @@ export function VideoForensicInspector({
       </div>
 
       {/* 3-Track Clickable Forensic Timeline */}
-      <div className="flex flex-col gap-2 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#334155]">
+      <div className="flex flex-col gap-2 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#223854]">
           <span>3-Track Forensic Timeline (Visual Blur · Audio Privacy · 50/60 Hz Grid)</span>
-          <span className="font-mono text-[#475569]">Click any track to seek</span>
+          <span className="font-mono text-[#455972]">Click any track to seek</span>
         </div>
 
         {/* Track 1: Visual Blur Boxes */}
@@ -809,10 +809,10 @@ export function VideoForensicInspector({
             const rect = e.currentTarget.getBoundingClientRect();
             seekTo(((e.clientX - rect.left) / Math.max(1, rect.width)) * duration);
           }}
-          className="relative h-6 w-full cursor-pointer overflow-hidden rounded border border-[#cbd5e1] bg-[#ffffff]"
+          className="relative h-6 w-full cursor-pointer overflow-hidden rounded border border-[#BFD3E6] bg-[#F4F1EA]"
           title="Visual Blur Track"
         >
-          <span className="pointer-events-none absolute top-1 left-2 z-10 font-mono text-[9.5px] text-[#475569]">
+          <span className="pointer-events-none absolute top-1 left-2 z-10 font-mono text-[9.5px] text-[#455972]">
             BLUR
           </span>
           {duration > 0 &&
@@ -824,7 +824,7 @@ export function VideoForensicInspector({
                   width: `${Math.max(1.5, ((b.endSec - b.startSec) / duration) * 100)}%`,
                 }}
                 className={`absolute top-0 bottom-0 ${
-                  b.enabled ? "bg-[#1a3e6f]/45" : "bg-[#cbd5e1]/70"
+                  b.enabled ? "bg-[#0B1F3B]/45" : "bg-[#cbd5e1]/70"
                 }`}
               />
             ))}
@@ -841,10 +841,10 @@ export function VideoForensicInspector({
             const rect = e.currentTarget.getBoundingClientRect();
             seekTo(((e.clientX - rect.left) / Math.max(1, rect.width)) * duration);
           }}
-          className="relative h-6 w-full cursor-pointer overflow-hidden rounded border border-[#cbd5e1] bg-[#ffffff]"
+          className="relative h-6 w-full cursor-pointer overflow-hidden rounded border border-[#BFD3E6] bg-[#F4F1EA]"
           title="Audio Speech & Click Track"
         >
-          <span className="pointer-events-none absolute top-1 left-2 z-10 font-mono text-[9.5px] text-[#475569]">
+          <span className="pointer-events-none absolute top-1 left-2 z-10 font-mono text-[9.5px] text-[#455972]">
             AUDIO
           </span>
           {duration > 0 &&
@@ -860,7 +860,7 @@ export function VideoForensicInspector({
                     ? "bg-[#991b1b]/65"
                     : w.kind === "SPEECH"
                       ? "bg-[#0f172a]/35"
-                      : "bg-[#1a3e6f]/40"
+                      : "bg-[#0B1F3B]/40"
                 }`}
               />
             ))}
@@ -871,18 +871,18 @@ export function VideoForensicInspector({
         </div>
 
         {/* Track 3: Live Calibrated Audio ENF Frequency Curve */}
-        <div className="rounded border border-[#cbd5e1] bg-[#ffffff] p-2">
+        <div className="rounded border border-[#BFD3E6] bg-[#F4F1EA] p-2">
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0f172a]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3B]">
               {decodingAudio && (
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#1a3e6f]" />
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#0B1F3B]" />
               )}
               Live ENF Frequency Trace ({enfResult?.harmonicUsedHz ?? 50} Hz harmonic → 50 Hz scale)
             </span>
             {times.length >= 2 ? (
-              <span className="font-mono text-[#334155] tabular-nums">
+              <span className="font-mono text-[#223854] tabular-nums">
                 Now:{" "}
-                <strong className="text-[#1a3e6f]">
+                <strong className="text-[#0B1F3B]">
                   {currentHz !== null ? `${currentHz.toFixed(4)} Hz` : "—"}
                 </strong>{" "}
                 · Range {Math.min(...freqs).toFixed(3)}–{Math.max(...freqs).toFixed(3)} Hz · SNR{" "}
@@ -892,7 +892,7 @@ export function VideoForensicInspector({
                   : ""}
               </span>
             ) : (
-              <span className="font-mono text-[#475569]">
+              <span className="font-mono text-[#455972]">
                 {decodingAudio ? "Decoding PCM & running Goertzel ENF…" : "Waiting for reliable hum"}
               </span>
             )}
@@ -1004,12 +1004,12 @@ export function VideoForensicInspector({
       {/* Detected Blur Boxes & Audio Mute Windows Lists */}
       {(blurRegions.length > 0 || audioWindows.length > 0) && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
-            <div className="mb-2 text-xs font-semibold text-[#0f172a]">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
+            <div className="mb-2 text-xs font-semibold text-[#0B1F3B]">
               Visual Blur Regions ({blurRegions.length})
             </div>
             {blurRegions.length === 0 ? (
-              <p className="text-[11px] text-[#475569]">
+              <p className="text-[11px] text-[#455972]">
                 No blur boxes yet. Run Auto-Scan or drag on the video to add one.
               </p>
             ) : (
@@ -1031,18 +1031,18 @@ export function VideoForensicInspector({
                         <button
                           type="button"
                           onClick={() => seekTo(b.startSec)}
-                          className="font-semibold text-[#0f172a] hover:text-[#1a3e6f] hover:underline"
+                          className="font-semibold text-[#0B1F3B] hover:text-[#0B1F3B] hover:underline"
                         >
                           {b.label} ({b.startSec}s – {b.endSec}s)
                         </button>
-                        <p className="text-[#475569]">{b.reason}</p>
+                        <p className="text-[#455972]">{b.reason}</p>
                       </div>
                     </label>
                     <button
                       type="button"
                       aria-label={`Remove ${b.label}`}
                       onClick={() => setBlurRegions((prev) => prev.filter((x) => x.id !== b.id))}
-                      className="text-[#475569] hover:text-[#991b1b]"
+                      className="text-[#455972] hover:text-[#991b1b]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1052,12 +1052,12 @@ export function VideoForensicInspector({
             )}
           </div>
 
-          <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
-            <div className="mb-2 text-xs font-semibold text-[#0f172a]">
+          <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
+            <div className="mb-2 text-xs font-semibold text-[#0B1F3B]">
               Detected Audio Windows ({audioWindows.length})
             </div>
             {audioWindows.length === 0 ? (
-              <p className="text-[11px] text-[#475569]">
+              <p className="text-[11px] text-[#455972]">
                 No speech or click-transient windows detected in the audio track.
               </p>
             ) : (
@@ -1068,11 +1068,11 @@ export function VideoForensicInspector({
                       <button
                         type="button"
                         onClick={() => seekTo(w.startSec)}
-                        className="font-semibold text-[#0f172a] hover:text-[#1a3e6f] hover:underline"
+                        className="font-semibold text-[#0B1F3B] hover:text-[#0B1F3B] hover:underline"
                       >
                         {w.label} ({w.startSec}s – {w.endSec}s)
                       </button>
-                      <p className="text-[#475569]">{w.reason}</p>
+                      <p className="text-[#455972]">{w.reason}</p>
                     </div>
                     <button
                       type="button"
@@ -1086,7 +1086,7 @@ export function VideoForensicInspector({
                       className={`pressable inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded border px-2 font-medium ${
                         w.muteEnabled
                           ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                          : "border-[#94a3b8] bg-[#f1f5f9] text-[#334155] hover:bg-[#e9edf2]"
+                          : "border-[#94a3b8] bg-[#E5EEF6] text-[#223854] hover:bg-[#e9edf2]"
                       }`}
                     >
                       {w.muteEnabled ? <MicOff className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
@@ -1101,34 +1101,34 @@ export function VideoForensicInspector({
       )}
 
       {/* Manual Examiner Side-Channel Checklist */}
-      <div className="rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
+      <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0f172a]">
-            <Eye className="h-4 w-4 text-[#1a3e6f]" />
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3B]">
+            <Eye className="h-4 w-4 text-[#0B1F3B]" />
             {mode === "CITIZEN_PRIVACY"
               ? "Manual Side-Channel Checklist (Mark Extra Windows)"
               : "Side-Channel Exposure Checklist (Lead-Generation Review Only)"}
           </div>
-          <span className="font-mono text-[10.5px] text-[#475569]">0 bytes sent to cloud AI</span>
+          <span className="font-mono text-[10.5px] text-[#455972]">0 bytes sent to cloud AI</span>
         </div>
 
         <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {VISUAL_LEAK_VECTORS.map((v) => (
             <div
               key={v.id}
-              className="flex flex-col justify-between gap-1.5 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] p-2.5 text-[11px]"
+              className="flex flex-col justify-between gap-1.5 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] p-2.5 text-[11px]"
             >
               <div>
-                <div className="font-semibold text-[#0f172a]">{v.label}</div>
-                <p className="mt-0.5 leading-snug text-[#334155]">{v.risk}</p>
+                <div className="font-semibold text-[#0B1F3B]">{v.label}</div>
+                <p className="mt-0.5 leading-snug text-[#223854]">{v.risk}</p>
                 {mode === "CITIZEN_PRIVACY" && (
-                  <p className="mt-1 text-[10.5px] font-medium text-[#1a3e6f]">Fix: {v.fix}</p>
+                  <p className="mt-1 text-[10.5px] font-medium text-[#0B1F3B]">Fix: {v.fix}</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => addMarker(v.id, v.label)}
-                className="inline-flex min-h-[30px] w-fit items-center gap-1 rounded border border-[#94a3b8] bg-[#ffffff] px-2 font-medium text-[#334155] hover:bg-[#e9edf2] hover:text-[#0f172a]"
+                className="inline-flex min-h-[30px] w-fit items-center gap-1 rounded border border-[#94a3b8] bg-[#F4F1EA] px-2 font-medium text-[#223854] hover:bg-[#e9edf2] hover:text-[#0B1F3B]"
               >
                 Mark @ {currentTime.toFixed(1)}s
               </button>
@@ -1137,12 +1137,12 @@ export function VideoForensicInspector({
         </div>
 
         {markers.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#cbd5e1] pt-2">
-            <span className="text-[11px] font-semibold text-[#0f172a]">Marked windows:</span>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#BFD3E6] pt-2">
+            <span className="text-[11px] font-semibold text-[#0B1F3B]">Marked windows:</span>
             {markers.map((m) => (
               <span
                 key={m.id}
-                className="inline-flex items-center gap-1 rounded border border-[#1a3e6f]/30 bg-[#e8eff7] px-2 py-0.5 text-[10.5px] font-medium text-[#1a3e6f]"
+                className="inline-flex items-center gap-1 rounded border border-[#1a3e6f]/30 bg-[#BFD3E6] px-2 py-0.5 text-[10.5px] font-medium text-[#0B1F3B]"
               >
                 <button type="button" onClick={() => seekTo(m.sec)} className="hover:underline">
                   {m.sec.toFixed(1)}s · {m.label}
@@ -1151,7 +1151,7 @@ export function VideoForensicInspector({
                   type="button"
                   aria-label={`Remove ${m.label} marker`}
                   onClick={() => setMarkers((prev) => prev.filter((x) => x.id !== m.id))}
-                  className="text-[#1a3e6f] hover:text-[#991b1b]"
+                  className="text-[#0B1F3B] hover:text-[#991b1b]"
                 >
                   <X className="h-3 w-3" />
                 </button>

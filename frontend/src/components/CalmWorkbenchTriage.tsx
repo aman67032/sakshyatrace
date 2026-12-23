@@ -31,15 +31,15 @@ interface Props {
 function fileIcon(name: string) {
   const lower = name.toLowerCase();
   if (lower.endsWith(".csv")) {
-    return <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#334155]" />;
+    return <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#223854]" />;
   }
   if (lower.endsWith(".wav") || lower.endsWith(".mp3")) {
-    return <FileAudio className="h-4 w-4 shrink-0 text-[#334155]" />;
+    return <FileAudio className="h-4 w-4 shrink-0 text-[#223854]" />;
   }
   if (lower.includes("whatsapp") || lower.endsWith(".txt")) {
-    return <MessageSquare className="h-4 w-4 shrink-0 text-[#334155]" />;
+    return <MessageSquare className="h-4 w-4 shrink-0 text-[#223854]" />;
   }
-  return <FileText className="h-4 w-4 shrink-0 text-[#1a3e6f]" />;
+  return <FileText className="h-4 w-4 shrink-0 text-[#0B1F3B]" />;
 }
 
 export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Props) {
@@ -123,17 +123,17 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[310px_1fr]">
       {/* Left Panel: Case -> File -> Problem tree */}
-      <aside className="flex flex-col rounded-lg border border-[#cbd5e1] bg-[#ffffff]">
-        <div className="border-b border-[#cbd5e1] px-4 py-3">
-          <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+      <aside className="flex flex-col rounded-lg border border-[#BFD3E6] bg-[#F4F1EA]">
+        <div className="border-b border-[#BFD3E6] px-4 py-3">
+          <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#455972]">
             {data.case_id}
           </div>
-          <div className="mt-0.5 text-sm font-bold text-[#0b0b0b]">
+          <div className="mt-0.5 text-sm font-bold text-[#0B1F3B]">
             Files &amp; Problems ({findings.length})
           </div>
         </div>
 
-        <div className="flex-1 divide-y divide-[#cbd5e1]/70 overflow-y-auto">
+        <div className="flex-1 divide-y divide-[#BFD3E6]/70 overflow-y-auto">
           {files.map((file) => {
             const items = findingsByFile.get(file.file_id) ?? [];
             const isOpen = !!expandedFiles[file.file_id];
@@ -142,19 +142,19 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                 <button
                   type="button"
                   onClick={() => toggleFile(file.file_id)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs font-semibold text-[#0f172a] transition-colors hover:bg-[#f1f5f9]"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#E5EEF6]"
                 >
                   {isOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#475569]" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#455972]" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#475569]" />
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#455972]" />
                   )}
                   {fileIcon(file.original_name)}
                   <span className="flex-1 truncate font-mono text-[11.5px]">
                     {file.original_name}
                   </span>
                   {items.length > 0 && (
-                    <span className="rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#334155]">
+                    <span className="rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#223854]">
                       {items.length}
                     </span>
                   )}
@@ -175,8 +175,8 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                           }}
                           className={`flex w-full items-start justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
                             active
-                              ? "bg-[#1a3e6f] text-[#ffffff]"
-                              : "text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                              ? "bg-[#0B1F3B] text-[#F4F1EA]"
+                              : "text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
                           }`}
                         >
                           <span className="line-clamp-2 font-medium leading-snug">
@@ -186,12 +186,12 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                             <span
                               className={`shrink-0 rounded-[4px] px-1.5 py-0.5 text-[9px] font-bold uppercase ${
                                 active
-                                  ? "bg-[#ffffff]/20 text-[#ffffff]"
+                                  ? "bg-[#F4F1EA]/20 text-[#F4F1EA]"
                                   : isConfirmedDecision(dec)
-                                    ? "border border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]"
+                                    ? "border border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]"
                                     : isRejectedDecision(dec)
                                       ? "border border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                                      : "bg-[#e8eff7] text-[#1a3e6f]"
+                                      : "bg-[#BFD3E6] text-[#0B1F3B]"
                               }`}
                             >
                               {isConfirmedDecision(dec) ? "OK" : isRejectedDecision(dec) ? "NO" : "REV"}
@@ -200,7 +200,7 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                             <span
                               aria-label="Alert"
                               className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-[2px] ${
-                                active ? "bg-[#ffffff]" : "bg-[#991b1b]"
+                                active ? "bg-[#F4F1EA]" : "bg-[#991b1b]"
                               }`}
                             />
                           ) : null}
@@ -214,11 +214,11 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
           })}
         </div>
 
-        <div className="border-t border-[#cbd5e1] p-3">
+        <div className="border-t border-[#BFD3E6] p-3">
           <button
             type="button"
             onClick={onUploadClick}
-            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-[#cbd5e1] bg-[#e9edf2] px-3 py-2 text-xs font-semibold text-[#334155] transition-colors hover:border-[#1a3e6f] hover:text-[#1a3e6f]"
+            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-[#BFD3E6] bg-[#ECE8DF] px-3 py-2 text-xs font-semibold text-[#223854] transition-colors hover:border-[#0B1F3B] hover:text-[#0B1F3B]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add evidence file</span>
@@ -227,9 +227,9 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
       </aside>
 
       {/* Right Panel: Priority Decision Surface */}
-      <section className="flex flex-col rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-6 sm:p-8">
+      <section className="flex flex-col rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-6 sm:p-8">
         {!selected ? (
-          <div className="flex flex-1 flex-col items-center justify-center py-16 text-center text-sm text-[#475569]">
+          <div className="flex flex-1 flex-col items-center justify-center py-16 text-center text-sm text-[#455972]">
             Select a problem from the file tree on the left to review it.
           </div>
         ) : (
@@ -242,10 +242,10 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                     selectedDecision
                       ? isRejectedDecision(selectedDecision)
                         ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                        : "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]"
+                        : "border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]"
                       : selected.is_alert
                         ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                        : "border-[#cbd5e1] bg-[#e8eff7] text-[#1a3e6f]"
+                        : "border-[#BFD3E6] bg-[#BFD3E6] text-[#0B1F3B]"
                   }`}
                 >
                   {selectedDecision
@@ -254,20 +254,20 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                       ? "Alert"
                       : "Needs review"}
                 </span>
-                <span className="rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-0.5 font-mono text-[11px] font-medium text-[#334155]">
+                <span className="rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-0.5 font-mono text-[11px] font-medium text-[#223854]">
                   {selected.confidence}
                 </span>
                 {selectedFile && (
-                  <span className="font-mono text-xs text-[#475569]">
+                  <span className="font-mono text-xs text-[#455972]">
                     {selectedFile.original_name}
                   </span>
                 )}
               </div>
 
-              <h1 className="text-2xl font-bold tracking-tight text-[#0b0b0b] sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-[#0B1F3B] sm:text-3xl">
                 {formatCategory(selected.category)}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#334155]">
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#223854]">
                 {selected.summary || "Compare the two interpretations below and record your decision."}
               </p>
             </div>
@@ -277,33 +277,33 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
               const otherSide = getOtherSideForFinding(selected);
               return (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="rounded-lg border border-[#cbd5e1] bg-[#f1f5f9]/70 p-5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f172a]">
+                  <div className="rounded-lg border border-[#BFD3E6] bg-[#E5EEF6]/70 p-5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
                       Option A · Confirm Lead
                     </div>
-                    <div className="mt-1.5 text-base font-semibold text-[#0b0b0b]">
+                    <div className="mt-1.5 text-base font-semibold text-[#0B1F3B]">
                       Confirm as suspicious
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#334155]">
+                    <p className="mt-1 text-xs leading-relaxed text-[#223854]">
                       Keep this finding flagged as an issue to include in the final BSA draft report.
                     </p>
-                    <p className="mt-2 font-mono text-[10.5px] text-[#475569]">
+                    <p className="mt-2 font-mono text-[10.5px] text-[#455972]">
                       DECISION_SUPPORT_ONLY · human sign-off required
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[#cbd5e1] bg-[#e9edf2]/70 p-5">
+                  <div className="rounded-lg border border-[#BFD3E6] bg-[#ECE8DF]/70 p-5">
                     <div className="text-[11px] font-bold uppercase tracking-wider text-[#991b1b]">
                       Option B · The Other Side
                     </div>
-                    <div className="mt-1.5 text-base font-semibold text-[#0b0b0b]">
+                    <div className="mt-1.5 text-base font-semibold text-[#0B1F3B]">
                       Reject / Benign Alternative
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#334155]">
+                    <p className="mt-1 text-xs leading-relaxed text-[#223854]">
                       {otherSide.alternative_explanations[0] ?? otherSide.evidence_against_alert}
                     </p>
-                    <p className="mt-2 text-[11px] leading-relaxed text-[#475569]">
-                      <strong className="text-[#0b0b0b]">Lawful verification:</strong>{" "}
+                    <p className="mt-2 text-[11px] leading-relaxed text-[#455972]">
+                      <strong className="text-[#0B1F3B]">Lawful verification:</strong>{" "}
                       {otherSide.lawful_next_step}
                     </p>
                   </div>
@@ -317,7 +317,7 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                 type="button"
                 disabled={busy}
                 onClick={() => void onReview(selected.finding_id, "CONFIRMED")}
-                className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#0f172a] px-5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#0b0b0b] disabled:opacity-50"
+                className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#0B1F3B] px-5 text-sm font-semibold text-[#F4F1EA] transition-colors hover:bg-[#0B1F3B] disabled:opacity-50"
               >
                 <Check className="h-4 w-4" />
                 <span>Confirm</span>
@@ -327,7 +327,7 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
                 type="button"
                 disabled={busy}
                 onClick={() => void onReview(selected.finding_id, "REJECTED_FALSE_ALARM")}
-                className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#991b1b] bg-[#fef2f2] px-5 text-sm font-semibold text-[#991b1b] transition-colors hover:bg-[#991b1b] hover:text-[#ffffff] disabled:opacity-50"
+                className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#991b1b] bg-[#fef2f2] px-5 text-sm font-semibold text-[#991b1b] transition-colors hover:bg-[#991b1b] hover:text-[#F4F1EA] disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
                 <span>Reject</span>
@@ -336,7 +336,7 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
               <button
                 type="button"
                 onClick={handleNext}
-                className="pressable ml-auto inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-5 text-sm font-semibold text-[#0f172a] transition-colors hover:bg-[#f1f5f9]"
+                className="pressable ml-auto inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-5 text-sm font-semibold text-[#0B1F3B] transition-colors hover:bg-[#E5EEF6]"
               >
                 <span>Next</span>
                 <ArrowRight className="h-4 w-4" />
@@ -344,14 +344,14 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
             </div>
 
             {/* Collapsed Technical proof drawer */}
-            <div className="mt-auto border-t border-[#cbd5e1] pt-4">
+            <div className="mt-auto border-t border-[#BFD3E6] pt-4">
               <button
                 type="button"
                 onClick={() => setProofOpen((v) => !v)}
                 aria-expanded={proofOpen}
-                className="inline-flex min-h-[36px] items-center gap-2 text-xs font-semibold text-[#334155] hover:text-[#0f172a]"
+                className="inline-flex min-h-[36px] items-center gap-2 text-xs font-semibold text-[#223854] hover:text-[#0B1F3B]"
               >
-                <ShieldCheck className="h-4 w-4 text-[#1a3e6f]" />
+                <ShieldCheck className="h-4 w-4 text-[#0B1F3B]" />
                 <span>Technical proof</span>
                 {proofOpen ? (
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -361,13 +361,13 @@ export function CalmWorkbenchTriage({ data, busy, onReview, onUploadClick }: Pro
               </button>
 
               {proofOpen && (
-                <div className="mt-3 rounded-md border border-[#cbd5e1] bg-[#f1f5f9]/60 p-4 font-mono text-[11px] text-[#334155]">
-                  <div className="mb-1 text-[#475569]">Finding ID</div>
-                  <div className="mb-3 break-all text-[#0f172a]">{selected.finding_id}</div>
+                <div className="mt-3 rounded-md border border-[#BFD3E6] bg-[#E5EEF6]/60 p-4 font-mono text-[11px] text-[#223854]">
+                  <div className="mb-1 text-[#455972]">Finding ID</div>
+                  <div className="mb-3 break-all text-[#0B1F3B]">{selected.finding_id}</div>
                   {selectedFile?.sha256_hash && (
                     <>
-                      <div className="mb-1 text-[#475569]">SHA-256 File Fingerprint</div>
-                      <div className="break-all text-[#0f172a]">{selectedFile.sha256_hash}</div>
+                      <div className="mb-1 text-[#455972]">SHA-256 File Fingerprint</div>
+                      <div className="break-all text-[#0B1F3B]">{selectedFile.sha256_hash}</div>
                     </>
                   )}
                 </div>

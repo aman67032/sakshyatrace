@@ -330,40 +330,40 @@ export default function WorkbenchPage() {
     activeTab === "MONEY_TRAIL" || activeTab === "GRAPH" || activeTab === "TIMELINE";
 
   return (
-    <div className="min-h-[100dvh] bg-[#e9edf2] text-[#0f172a]">
+    <div className="min-h-[100dvh] bg-[#ECE8DF] text-[#0B1F3B]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-[#1a3e6f] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#ffffff]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-[#0B1F3B] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#F4F1EA]"
       >
         Skip to content
       </a>
 
       {/* Single Clean Workbench Top Bar */}
-      <header className="border-b border-[#cbd5e1] bg-[#ffffff] lg:sticky lg:top-0 lg:z-30">
+      <header className="border-b border-[#BFD3E6] bg-[#F4F1EA] lg:sticky lg:top-0 lg:z-30">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 lg:px-6">
           {/* Left: Case Context + Chain Status */}
           <div className="flex flex-wrap items-center gap-2">
             {data ? (
               <>
-                <span className="font-mono text-xs font-semibold tracking-tight text-[#0b0b0b]">
+                <span className="font-mono text-xs font-semibold tracking-tight text-[#0B1F3B]">
                   {data.case_id}
                 </span>
                 <button
                   type="button"
                   onClick={lockSession}
-                  className="pressable min-h-[34px] rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 text-xs font-medium text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                  className="pressable min-h-[34px] rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2.5 text-xs font-medium text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
                 >
                   Switch Case
                 </button>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${
                     data.audit_chain_valid
-                      ? "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]"
+                      ? "border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]"
                       : "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
                   }`}
                 >
                   {data.audit_chain_valid ? (
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#0f172a]" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#0B1F3B]" />
                   ) : (
                     <ShieldAlert className="h-3.5 w-3.5 text-[#991b1b]" />
                   )}
@@ -371,7 +371,7 @@ export default function WorkbenchPage() {
                 </span>
               </>
             ) : (
-              <span className="font-mono text-xs font-semibold text-[#475569]">
+              <span className="font-mono text-xs font-semibold text-[#455972]">
                 Workbench
               </span>
             )}
@@ -382,12 +382,12 @@ export default function WorkbenchPage() {
             <nav
               ref={navRef}
               aria-label="Workbench steps"
-              className="relative flex flex-wrap items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#e9edf2] p-1"
+              className="relative flex flex-wrap items-center gap-1 rounded-md border border-[#BFD3E6] bg-[#ECE8DF] p-1"
             >
               <span
                 ref={indicatorRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 left-0 rounded-[4px] bg-[#1a3e6f] opacity-0 transition-[transform,width,height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                className="pointer-events-none absolute top-0 left-0 rounded-[4px] bg-[#0B1F3B] opacity-0 transition-[transform,width,height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
               />
               {(
                 [
@@ -406,8 +406,8 @@ export default function WorkbenchPage() {
                   onClick={() => setActiveTab(key)}
                   className={`pressable relative z-10 min-h-[36px] rounded-[4px] px-3 py-1 text-xs font-semibold whitespace-nowrap sm:min-h-[30px] ${
                     activeTab === key
-                      ? "text-[#ffffff]"
-                      : "text-[#334155] hover:text-[#0f172a]"
+                      ? "text-[#F4F1EA]"
+                      : "text-[#223854] hover:text-[#0B1F3B]"
                   }`}
                 >
                   {label}
@@ -422,8 +422,8 @@ export default function WorkbenchPage() {
                 aria-expanded={toolsOpen}
                 className={`pressable inline-flex min-h-[38px] items-center gap-1 rounded-md border px-3 py-1 text-xs font-semibold sm:min-h-[34px] ${
                   toolsOpen || isToolTabActive
-                    ? "border-[#1a3e6f] bg-[#e8eff7] text-[#1a3e6f]"
-                    : "border-[#cbd5e1] bg-[#ffffff] text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                    ? "border-[#0B1F3B] bg-[#BFD3E6] text-[#0B1F3B]"
+                    : "border-[#BFD3E6] bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
                 }`}
               >
                 <span>Tools</span>
@@ -435,7 +435,7 @@ export default function WorkbenchPage() {
               </button>
 
               {toolsOpen && (
-                <div className="absolute right-0 z-30 mt-1.5 flex w-44 flex-col gap-0.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] p-1">
+                <div className="absolute right-0 z-30 mt-1.5 flex w-44 flex-col gap-0.5 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-1">
                   {(
                     [
                       ["MONEY_TRAIL", "Money Trail"],
@@ -455,8 +455,8 @@ export default function WorkbenchPage() {
                       }}
                       className={`w-full rounded-[4px] px-3 py-2 text-left text-xs font-medium transition-colors ${
                         activeTab === key
-                          ? "bg-[#1a3e6f] text-[#ffffff]"
-                          : "text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                          ? "bg-[#0B1F3B] text-[#F4F1EA]"
+                          : "text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
                       }`}
                     >
                       {label}
@@ -467,7 +467,7 @@ export default function WorkbenchPage() {
             </div>
           </div>
 
-          {/* Right: Badge, Guide, Citizen Check */}
+          {/* Right: Badge, Guide */}
           <div className="flex flex-wrap items-center gap-2">
             {editingBadge ? (
               <form
@@ -487,11 +487,11 @@ export default function WorkbenchPage() {
                   spellCheck={false}
                   value={reviewerId}
                   onChange={(e) => setReviewerId(e.target.value)}
-                  className="w-32 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2 py-1 font-mono text-xs text-[#0f172a]"
+                  className="w-32 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2 py-1 font-mono text-xs text-[#0B1F3B]"
                 />
                 <button
                   type="submit"
-                  className="pressable min-h-[32px] rounded-md bg-[#1a3e6f] px-2.5 text-xs font-semibold text-[#ffffff] hover:bg-[#122d52]"
+                  className="pressable min-h-[32px] rounded-md bg-[#0B1F3B] px-2.5 text-xs font-semibold text-[#F4F1EA] hover:bg-[#14325B]"
                 >
                   Save
                 </button>
@@ -501,21 +501,14 @@ export default function WorkbenchPage() {
                 type="button"
                 onClick={() => setEditingBadge(true)}
                 title="Change reviewer badge ID"
-                className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 text-xs font-medium text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2.5 text-xs font-medium text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
               >
-                <UserCheck className="h-3.5 w-3.5 text-[#1a3e6f]" />
+                <UserCheck className="h-3.5 w-3.5 text-[#0B1F3B]" />
                 <span className="font-mono">{reviewerId}</span>
               </button>
             )}
 
             <WorkbenchQuickGuide />
-
-            <Link
-              href="/verify"
-              className="pressable inline-flex min-h-[34px] items-center rounded-md px-2 text-xs font-medium text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
-            >
-              Citizen Check
-            </Link>
           </div>
         </div>
       </header>
@@ -524,14 +517,14 @@ export default function WorkbenchPage() {
       <dialog
         ref={rerunDialogRef}
         aria-labelledby="rerun-dialog-title"
-        className="dialog-material contain-scroll m-auto max-w-md rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-5 text-[#0f172a]"
+        className="dialog-material contain-scroll m-auto max-w-md rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-5 text-[#0B1F3B]"
       >
-        <h2 id="rerun-dialog-title" className="text-sm font-semibold text-[#0b0b0b]">
+        <h2 id="rerun-dialog-title" className="text-sm font-semibold text-[#0B1F3B]">
           Re-run analysis on {data?.case_id ?? "this case"}?
         </h2>
-        <p className="mt-2 text-xs leading-relaxed text-[#334155]">
+        <p className="mt-2 text-xs leading-relaxed text-[#223854]">
           Re-running rebuilds the vault and clears{" "}
-          <span className="font-mono font-semibold text-[#0f172a]">
+          <span className="font-mono font-semibold text-[#0B1F3B]">
             {data?.reviews.length ?? 0}
           </span>{" "}
           recorded verification {(data?.reviews.length ?? 0) === 1 ? "decision" : "decisions"}.
@@ -541,14 +534,14 @@ export default function WorkbenchPage() {
           <button
             type="button"
             onClick={() => rerunDialogRef.current?.close()}
-            className="pressable min-h-[38px] rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3.5 text-xs font-medium text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+            className="pressable min-h-[38px] rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3.5 text-xs font-medium text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={executeReanalyze}
-            className="pressable min-h-[38px] rounded-md bg-[#991b1b] px-3.5 text-xs font-semibold text-[#ffffff] hover:bg-[#7f1d1d]"
+            className="pressable min-h-[38px] rounded-md bg-[#991b1b] px-3.5 text-xs font-semibold text-[#F4F1EA] hover:bg-[#7f1d1d]"
           >
             Re-run analysis
           </button>
@@ -558,26 +551,26 @@ export default function WorkbenchPage() {
       {/* Main Content */}
       <main id="main-content" className="mx-auto max-w-[1360px] p-4 lg:p-6">
         {authRequired && !loading && (
-          <div className="mx-auto grid max-w-4xl grid-cols-1 overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#ffffff] md:grid-cols-[0.88fr_1.12fr]">
+          <div className="mx-auto grid max-w-4xl grid-cols-1 overflow-hidden rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] md:grid-cols-[0.88fr_1.12fr]">
             {/* Left Archival Dossier Illustration Panel */}
-            <div className="flex flex-col justify-between gap-4 border-b border-[#cbd5e1] bg-[#f1f5f9] p-5 md:border-r md:border-b-0">
+            <div className="flex flex-col justify-between gap-4 border-b border-[#BFD3E6] bg-[#E5EEF6] p-5 md:border-r md:border-b-0">
               <img
                 src="/illustrations/workbench-vault-gate.jpg"
                 alt="Editorial illustration of a sealed evidence dossier with drafting dividers, audio waveform, and entity ledger"
-                className="aspect-[4/3] w-full rounded-md border border-[#cbd5e1] object-cover"
+                className="aspect-[4/3] w-full rounded-md border border-[#BFD3E6] object-cover"
               />
-              <p className="font-mono text-[11px] leading-relaxed text-[#475569]">
+              <p className="font-mono text-[11px] leading-relaxed text-[#455972]">
                 SHA-256 read-only vault · HMAC-SHA256 session · BSA Sec. 63(4) draft ready
               </p>
             </div>
 
             {/* Right Authentication & Sandbox Panel */}
             <div className="flex flex-col justify-between">
-              <div className="border-b border-[#cbd5e1] p-6">
-                <h1 className="text-lg font-bold tracking-tight text-[#0b0b0b]">
+              <div className="border-b border-[#BFD3E6] p-6">
+                <h1 className="text-lg font-bold tracking-tight text-[#0B1F3B]">
                   Workbench Session Required
                 </h1>
-                <p className="mt-1 text-xs leading-relaxed text-[#334155]">
+                <p className="mt-1 text-xs leading-relaxed text-[#223854]">
                   Sign in with a Case ID and access key, or open the isolated demo sandbox.
                 </p>
 
@@ -597,14 +590,14 @@ export default function WorkbenchPage() {
                   }}
                   className="mt-5 flex flex-col gap-3"
                 >
-                  <div className="text-xs font-semibold text-[#0f172a]">
+                  <div className="text-xs font-semibold text-[#0B1F3B]">
                     Investigator Case Vault
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label
                         htmlFor="auth-case-id"
-                        className="block text-[11px] font-medium text-[#475569]"
+                        className="block text-[11px] font-medium text-[#455972]"
                       >
                         Case ID
                       </label>
@@ -614,13 +607,13 @@ export default function WorkbenchPage() {
                         value={caseInput}
                         onChange={(e) => setCaseInput(e.target.value)}
                         placeholder="CASE-2026-01"
-                        className="mt-1 w-full rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3 py-2 font-mono text-xs text-[#0f172a] focus:border-[#1a3e6f] focus:outline-none"
+                        className="mt-1 w-full rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2 font-mono text-xs text-[#0B1F3B] focus:border-[#0B1F3B] focus:outline-none"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="auth-token"
-                        className="block text-[11px] font-medium text-[#475569]"
+                        className="block text-[11px] font-medium text-[#455972]"
                       >
                         Access Key
                       </label>
@@ -630,26 +623,26 @@ export default function WorkbenchPage() {
                         value={tokenInput}
                         onChange={(e) => setTokenInput(e.target.value)}
                         placeholder="Enter access key"
-                        className="mt-1 w-full rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3 py-2 text-xs text-[#0f172a] focus:border-[#1a3e6f] focus:outline-none"
+                        className="mt-1 w-full rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2 text-xs text-[#0B1F3B] focus:border-[#0B1F3B] focus:outline-none"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
                     disabled={authBusy}
-                    className="pressable mt-1 inline-flex min-h-[44px] w-fit items-center rounded-md bg-[#1a3e6f] px-4 text-xs font-semibold text-[#ffffff] hover:bg-[#122d52] disabled:opacity-50"
+                    className="pressable mt-1 inline-flex min-h-[44px] w-fit items-center rounded-md bg-[#0B1F3B] px-4 text-xs font-semibold text-[#F4F1EA] hover:bg-[#14325B] disabled:opacity-50"
                   >
                     {authBusy ? "Verifying…" : "Unlock Case Vault"}
                   </button>
                 </form>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#e9edf2] px-6 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#ECE8DF] px-6 py-4">
                 <div>
-                  <div className="text-xs font-semibold text-[#0f172a]">
+                  <div className="text-xs font-semibold text-[#0B1F3B]">
                     Demo Sandbox (CASE-SYN-001)
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[#475569]">
+                  <p className="mt-0.5 text-[11px] text-[#455972]">
                     Isolated workspace for testing uploads and reviews.
                   </p>
                 </div>
@@ -657,7 +650,7 @@ export default function WorkbenchPage() {
                   type="button"
                   disabled={authBusy}
                   onClick={() => startSession("sandbox")}
-                  className="pressable min-h-[44px] rounded-md border border-[#cbd5e1] bg-[#ffffff] px-4 text-xs font-semibold text-[#0f172a] hover:bg-[#f1f5f9] disabled:opacity-50"
+                  className="pressable min-h-[44px] rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-4 text-xs font-semibold text-[#0B1F3B] hover:bg-[#E5EEF6] disabled:opacity-50"
                 >
                   Launch Sandbox
                 </button>
@@ -677,15 +670,15 @@ export default function WorkbenchPage() {
         )}
 
         {loading ? (
-          <div className="rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-6" aria-busy="true">
-            <div className="h-4 w-48 animate-pulse rounded bg-[#f1f5f9]" />
+          <div className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-6" aria-busy="true">
+            <div className="h-4 w-48 animate-pulse rounded bg-[#E5EEF6]" />
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[310px_1fr]">
               <div className="space-y-2.5">
-                <div className="h-24 animate-pulse rounded-md bg-[#f1f5f9]" />
-                <div className="h-24 animate-pulse rounded-md bg-[#f1f5f9]" />
-                <div className="h-24 animate-pulse rounded-md bg-[#f1f5f9]" />
+                <div className="h-24 animate-pulse rounded-md bg-[#E5EEF6]" />
+                <div className="h-24 animate-pulse rounded-md bg-[#E5EEF6]" />
+                <div className="h-24 animate-pulse rounded-md bg-[#E5EEF6]" />
               </div>
-              <div className="h-72 animate-pulse rounded-md bg-[#f1f5f9]" />
+              <div className="h-72 animate-pulse rounded-md bg-[#E5EEF6]" />
             </div>
           </div>
         ) : data ? (
@@ -760,9 +753,9 @@ export default function WorkbenchPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
               transition={{ duration: 0.16, ease: EASE_OUT }}
-              className="inline-flex items-center gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3.5 py-2 text-xs font-medium text-[#0f172a]"
+              className="inline-flex items-center gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3.5 py-2 text-xs font-medium text-[#0B1F3B]"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#1a3e6f]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#0B1F3B]" />
               {statusMessage}
             </motion.div>
           )}

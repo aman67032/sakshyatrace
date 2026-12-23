@@ -373,9 +373,9 @@ export default function ForensicScene3D() {
   }, []);
 
   return (
-    <div className="relative flex h-[340px] w-full flex-col overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#ffffff] sm:h-[420px]">
+    <div className="relative flex h-[340px] w-full flex-col overflow-hidden rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] sm:h-[420px]">
       {/* Top Instrument Telemetry Strip */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#cbd5e1] bg-[#f1f5f9] px-3.5 py-2 font-mono text-[11px] text-[#475569] tabular-nums">
+      <div className="flex items-center justify-between gap-2 border-b border-[#BFD3E6] bg-[#E5EEF6] px-3.5 py-2 font-mono text-[11px] text-[#455972] tabular-nums">
         <span>ENF-WHU · 100 HZ · r = 0.9489</span>
         <span className="rounded border border-[#991b1b] bg-[#fef2f2] px-1.5 py-0.5 font-medium text-[#991b1b]">
           SPLICE @ 91.0 s
@@ -407,11 +407,11 @@ export default function ForensicScene3D() {
       )}
 
       {/* Bottom Instrument Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#cbd5e1] bg-[#f1f5f9] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#BFD3E6] bg-[#E5EEF6] px-3 py-2">
         <button
           type="button"
           onClick={() => setScanTick((t) => t + 1)}
-          className="pressable inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 font-mono text-[11px] font-medium text-[#0f172a] hover:bg-[#e9edf2] hover:text-[#0b0b0b]"
+          className="pressable inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2.5 font-mono text-[11px] font-medium text-[#0B1F3B] hover:bg-[#e9edf2] hover:text-[#0B1F3B]"
         >
           <RotateCcw className="h-3 w-3" />
           Replay scan
@@ -424,8 +424,8 @@ export default function ForensicScene3D() {
             onClick={() => setMode("ENF")}
             className={`pressable min-h-[32px] rounded-md px-2.5 text-[11px] font-medium ${
               mode === "ENF"
-                ? "bg-[#1a3e6f] text-[#e9edf2]"
-                : "border border-[#cbd5e1] bg-[#ffffff] text-[#0f172a] hover:bg-[#e9edf2]"
+                ? "bg-[#0B1F3B] text-[#e9edf2]"
+                : "border border-[#BFD3E6] bg-[#F4F1EA] text-[#0B1F3B] hover:bg-[#e9edf2]"
             }`}
           >
             ENF splice view
@@ -436,8 +436,8 @@ export default function ForensicScene3D() {
             onClick={() => setMode("VAULT")}
             className={`pressable min-h-[32px] rounded-md px-2.5 text-[11px] font-medium ${
               mode === "VAULT"
-                ? "bg-[#1a3e6f] text-[#e9edf2]"
-                : "border border-[#cbd5e1] bg-[#ffffff] text-[#0f172a] hover:bg-[#e9edf2]"
+                ? "bg-[#0B1F3B] text-[#e9edf2]"
+                : "border border-[#BFD3E6] bg-[#F4F1EA] text-[#0B1F3B] hover:bg-[#e9edf2]"
             }`}
           >
             Evidence vault view

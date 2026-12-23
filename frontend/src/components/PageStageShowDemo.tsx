@@ -162,17 +162,17 @@ const WORKBENCH_TABS: DemoTabSpec[] = [
 const VERDICT_TONES = {
   red: {
     box: "border-red-200 bg-red-50/70",
-    badge: "border-red-200 bg-white text-red-800",
+    badge: "border-red-200 bg-[#F4F1EA] text-red-800",
     title: "text-red-950",
   },
   emerald: {
     box: "border-emerald-200 bg-emerald-50/70",
-    badge: "border-emerald-200 bg-white text-emerald-800",
+    badge: "border-emerald-200 bg-[#F4F1EA] text-emerald-800",
     title: "text-emerald-950",
   },
   amber: {
     box: "border-amber-200 bg-amber-50/70",
-    badge: "border-amber-200 bg-white text-amber-900",
+    badge: "border-amber-200 bg-[#F4F1EA] text-amber-900",
     title: "text-amber-950",
   },
 } as const;
@@ -194,7 +194,7 @@ function AnimatedCursor({ beat }: { beat: Beat }) {
     >
       {/* Click ripple on beat 1 */}
       {beat === 1 && (
-        <span className="absolute -top-2 -left-2 h-8 w-8 animate-ping rounded-full bg-[#1a3e6f]/30" />
+        <span className="absolute -top-2 -left-2 h-8 w-8 animate-ping rounded-full bg-[#0B1F3B]/30" />
       )}
       <svg
         width="24"
@@ -218,8 +218,8 @@ function AnimatedCursor({ beat }: { beat: Beat }) {
 function OutputVisual({ type }: { type: DemoTabSpec["visualType"] }) {
   if (type === "enf") {
     return (
-      <div className="rounded-md border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-        <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#475569]">
+      <div className="rounded-md border border-[#BFD3E6] bg-[#E5EEF6] p-2.5">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#455972]">
           <span>50 Hz Grid Reference vs Clip (100/200 Hz)</span>
           <span className="font-semibold text-emerald-700">r = 0.9489</span>
         </div>
@@ -245,7 +245,7 @@ function OutputVisual({ type }: { type: DemoTabSpec["visualType"] }) {
   }
   if (type === "whisper") {
     return (
-      <div className="space-y-1.5 rounded-md border border-[#e2e8f0] bg-[#f8fafc] p-2.5 font-mono text-[10.5px] text-[#334155]">
+      <div className="space-y-1.5 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] p-2.5 font-mono text-[10.5px] text-[#223854]">
         <div>
           <span className="mr-2 text-[#64748b]">[0:04–0:06]</span>
           Random PIN type <span className="rounded bg-red-100 px-1 text-red-900">••••••</span>
@@ -273,19 +273,19 @@ function OutputVisual({ type }: { type: DemoTabSpec["visualType"] }) {
   }
   if (type === "money") {
     return (
-      <div className="space-y-1.5 rounded-md border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-        <div className="flex justify-between font-mono text-[10px] text-[#475569]">
+      <div className="space-y-1.5 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] p-2.5">
+        <div className="flex justify-between font-mono text-[10px] text-[#455972]">
           <span>Proportional Lien Window</span>
-          <span className="font-semibold text-[#1a3e6f]">LIBR → FIFO</span>
+          <span className="font-semibold text-[#0B1F3B]">LIBR → FIFO</span>
         </div>
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
-          <div className="h-full w-3/5 rounded-full bg-[#1a3e6f]" />
+          <div className="h-full w-3/5 rounded-full bg-[#0B1F3B]" />
         </div>
       </div>
     );
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2 font-mono text-[10px] text-[#334155]">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2.5 py-2 font-mono text-[10px] text-[#223854]">
       <span className="inline-flex items-center gap-1.5">
         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
         sha256:9f84…c21a
@@ -349,15 +349,15 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
   return (
     <section
       aria-label={heading}
-      className="mt-6 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-5 sm:p-6"
+      className="mt-6 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-5 sm:p-6"
     >
       {/* Header + Tabs */}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1a3e6f]">
+          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#0B1F3B]">
             {kicker}
           </div>
-          <h2 className="mt-1 text-base font-bold tracking-tight text-[#0b0b0b] sm:text-lg">
+          <h2 className="mt-1 text-base font-bold tracking-tight text-[#0B1F3B] sm:text-lg">
             {heading}
           </h2>
         </div>
@@ -375,7 +375,7 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
                 className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
                   active
                     ? "border-[#0f172a] bg-[#0f172a] text-[#ffffff]"
-                    : "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155] hover:border-[#94a3b8] hover:text-[#0f172a]"
+                    : "border-[#BFD3E6] bg-[#E5EEF6] text-[#223854] hover:border-[#94a3b8] hover:text-[#0B1F3B]"
                 }`}
               >
                 {tab.icon}
@@ -387,20 +387,20 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
       </div>
 
       {/* Browser Stage */}
-      <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#e9edf2] p-3 sm:p-5">
-        <div className="relative mx-auto max-w-3xl overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#ffffff] shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-[#BFD3E6] bg-[#e9edf2] p-3 sm:p-5">
+        <div className="relative mx-auto max-w-3xl overflow-hidden rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] shadow-sm">
           {/* Animated mouse cursor */}
           <AnimatedCursor beat={beat} />
 
           {/* Mock Chrome Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-[#BFD3E6] bg-[#E5EEF6] px-3 py-2">
             <div className="flex items-center gap-1.5" aria-hidden="true">
               <span className="h-2.5 w-2.5 rounded-full bg-[#cbd5e1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#cbd5e1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#cbd5e1]" />
             </div>
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e8f0] bg-[#ffffff] px-3 py-0.5 font-mono text-[10.5px] text-[#475569]">
-              <Lock className="h-2.5 w-2.5 text-[#1a3e6f]" />
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-0.5 font-mono text-[10.5px] text-[#455972]">
+              <Lock className="h-2.5 w-2.5 text-[#0B1F3B]" />
               {current.url}
             </div>
             <span className="font-mono text-[10px] font-semibold text-[#64748b]">
@@ -425,10 +425,10 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
                     }}
                     className={`rounded-md border px-2 py-1 text-center font-mono text-[10.5px] font-semibold transition-colors ${
                       active
-                        ? "border-[#1a3e6f] bg-[#e8eff7] text-[#1a3e6f]"
+                        ? "border-[#1a3e6f] bg-[#BFD3E6] text-[#0B1F3B]"
                         : done
                           ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                          : "border-[#e2e8f0] bg-[#f8fafc] text-[#64748b]"
+                          : "border-[#BFD3E6] bg-[#E5EEF6] text-[#64748b]"
                     }`}
                   >
                     {lbl}
@@ -443,44 +443,44 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
                 <div
                   className={`relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center transition-all duration-500 ${
                     beat === 0
-                      ? "border-[#1a3e6f] bg-[#e8eff7]/55"
+                      ? "border-[#1a3e6f] bg-[#BFD3E6]/55"
                       : "border-emerald-300 bg-emerald-50/40"
                   }`}
                 >
                   <Upload
                     className={`mb-2 h-6 w-6 transition-transform duration-500 ${
-                      beat === 0 ? "-translate-y-1 text-[#1a3e6f]" : "text-emerald-700"
+                      beat === 0 ? "-translate-y-1 text-[#0B1F3B]" : "text-emerald-700"
                     }`}
                   />
                   {/* Floating dragged file chip */}
                   <div
-                    className={`inline-flex items-center gap-2 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-3 py-1.5 shadow-sm transition-all duration-700 ${
+                    className={`inline-flex items-center gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-1.5 shadow-sm transition-all duration-700 ${
                       beat === 0 ? "-translate-y-1 scale-105" : "translate-y-0 scale-100"
                     }`}
                   >
-                    <FileText className="h-3.5 w-3.5 text-[#1a3e6f]" />
-                    <span className="font-mono text-xs font-semibold text-[#0b0b0b]">
+                    <FileText className="h-3.5 w-3.5 text-[#0B1F3B]" />
+                    <span className="font-mono text-xs font-semibold text-[#0B1F3B]">
                       {current.fileName}
                     </span>
                   </div>
-                  <p className="mt-2 text-[11px] text-[#475569]">{current.fileMeta}</p>
+                  <p className="mt-2 text-[11px] text-[#455972]">{current.fileMeta}</p>
 
                   {/* Upload / Scan Progress Bar */}
                   <div className="mt-3 h-1.5 w-52 overflow-hidden rounded-full bg-[#e2e8f0]">
                     <div
-                      className="h-full rounded-full bg-[#1a3e6f] transition-all duration-700 ease-out"
+                      className="h-full rounded-full bg-[#0B1F3B] transition-all duration-700 ease-out"
                       style={{ width: beat === 0 ? "45%" : "100%" }}
                     />
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="font-mono text-[11px] text-[#475569]">
+                  <span className="font-mono text-[11px] text-[#455972]">
                     {beat === 0 ? "Ready to scan locally…" : current.scanningLabel}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold text-[#ffffff] transition-all duration-200 ${
-                      beat === 1 ? "scale-95 bg-[#122d52]" : "bg-[#1a3e6f]"
+                      beat === 1 ? "scale-95 bg-[#122d52]" : "bg-[#0B1F3B]"
                     }`}
                   >
                     {beat === 1 && (
@@ -506,10 +506,10 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
                       </span>
                     </div>
                     <div className="flex items-center gap-2 font-mono text-[10.5px]">
-                      <span className="rounded bg-white px-2 py-0.5 text-[#334155]">
+                      <span className="rounded bg-[#F4F1EA] px-2 py-0.5 text-[#223854]">
                         {current.metricA.k}: <strong>{current.metricA.v}</strong>
                       </span>
-                      <span className="rounded bg-white px-2 py-0.5 text-[#334155]">
+                      <span className="rounded bg-[#F4F1EA] px-2 py-0.5 text-[#223854]">
                         {current.metricB.k}: <strong>{current.metricB.v}</strong>
                       </span>
                     </div>
@@ -518,19 +518,19 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
 
                 <OutputVisual type={current.visualType} />
 
-                <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-[#cbd5e1] bg-[#ffffff] p-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-3">
                   <div className="min-w-0 flex-1">
-                    <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1a3e6f]">
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0B1F3B]">
                       In Simple Words
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#334155]">
+                    <p className="mt-1 text-xs leading-relaxed text-[#223854]">
                       {current.plainText}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setCopiedDemo(true)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2.5 py-1.5 text-[11px] font-semibold text-[#0f172a] hover:bg-[#e8eff7]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2.5 py-1.5 text-[11px] font-semibold text-[#0B1F3B] hover:bg-[#BFD3E6]"
                   >
                     {copiedDemo ? (
                       <>
@@ -552,13 +552,13 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
       </div>
 
       {/* Controls & Caption */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#455972]">
         <span>{current.footerCaption}</span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setPlaying((p) => !p)}
-            className="inline-flex items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#f8fafc] px-2 py-1 font-mono text-[10.5px] font-medium text-[#334155] hover:bg-[#e8eff7]"
+            className="inline-flex items-center gap-1 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-1 font-mono text-[10.5px] font-medium text-[#223854] hover:bg-[#BFD3E6]"
           >
             {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
             {playing ? "Pause" : "Play"}
@@ -569,7 +569,7 @@ export function PageStageShowDemo({ mode }: { mode: DemoMode }) {
               setBeat(0);
               setPlaying(true);
             }}
-            className="inline-flex items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#f8fafc] px-2 py-1 font-mono text-[10.5px] font-medium text-[#334155] hover:bg-[#e8eff7]"
+            className="inline-flex items-center gap-1 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-1 font-mono text-[10.5px] font-medium text-[#223854] hover:bg-[#BFD3E6]"
           >
             <RotateCcw className="h-3 w-3" />
             Replay

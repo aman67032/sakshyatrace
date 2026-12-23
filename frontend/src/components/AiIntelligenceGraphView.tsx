@@ -331,15 +331,15 @@ export function AiIntelligenceGraphView({
   return (
     <div className="flex flex-col gap-4">
       {/* Control Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#cbd5e1] bg-[#ffffff] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setCategoryFilter("ALL")}
             className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
               categoryFilter === "ALL"
-                ? "border-[#1a3e6f] bg-[#e8eff7] text-[#1a3e6f]"
-                : "border-[#cbd5e1] bg-[#ffffff] text-[#334155] hover:bg-[#f1f5f9]"
+                ? "border-[#1a3e6f] bg-[#BFD3E6] text-[#0B1F3B]"
+                : "border-[#BFD3E6] bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6]"
             }`}
           >
             All ({files.length})
@@ -354,8 +354,8 @@ export function AiIntelligenceGraphView({
                 onClick={() => setCategoryFilter(categoryFilter === cat ? "ALL" : cat)}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   categoryFilter === cat
-                    ? "border-[#1a3e6f] bg-[#e8eff7] text-[#1a3e6f]"
-                    : "border-[#cbd5e1] bg-[#ffffff] text-[#334155] hover:bg-[#f1f5f9]"
+                    ? "border-[#1a3e6f] bg-[#BFD3E6] text-[#0B1F3B]"
+                    : "border-[#BFD3E6] bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6]"
                 }`}
               >
                 {DATA_CATEGORY_META[cat].label} ({count})
@@ -369,7 +369,7 @@ export function AiIntelligenceGraphView({
             aria-label="Sort evidence and findings"
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="h-8 rounded-md border border-[#94a3b8] bg-[#ffffff] px-2.5 text-xs text-[#0f172a]"
+            className="h-8 rounded-md border border-[#94a3b8] bg-[#F4F1EA] px-2.5 text-xs text-[#0B1F3B]"
           >
             <option value="PRIORITY">Sort: Priority</option>
             <option value="DATE_ASC">Sort: Event Date (Oldest)</option>
@@ -380,7 +380,7 @@ export function AiIntelligenceGraphView({
           <button
             type="button"
             onClick={() => setTz((prev) => (prev === "IST" ? "UTC" : "IST"))}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-[#94a3b8] bg-[#ffffff] px-2.5 font-mono text-[11px] font-medium text-[#334155] hover:bg-[#f1f5f9]"
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-[#94a3b8] bg-[#F4F1EA] px-2.5 font-mono text-[11px] font-medium text-[#223854] hover:bg-[#E5EEF6]"
           >
             <CalendarClock className="h-3.5 w-3.5" />
             {tz}
@@ -392,8 +392,8 @@ export function AiIntelligenceGraphView({
               onClick={() => setViewMode("FOCUS")}
               className={`inline-flex h-8 items-center gap-1 px-2.5 text-xs font-medium ${
                 viewMode === "FOCUS"
-                  ? "bg-[#1a3e6f] text-[#ffffff]"
-                  : "bg-[#ffffff] text-[#334155] hover:bg-[#f1f5f9]"
+                  ? "bg-[#0B1F3B] text-[#ffffff]"
+                  : "bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6]"
               }`}
             >
               <Link2 className="h-3.5 w-3.5" />
@@ -404,8 +404,8 @@ export function AiIntelligenceGraphView({
               onClick={() => setViewMode("MATRIX")}
               className={`inline-flex h-8 items-center gap-1 border-l border-[#94a3b8] px-2.5 text-xs font-medium ${
                 viewMode === "MATRIX"
-                  ? "bg-[#1a3e6f] text-[#ffffff]"
-                  : "bg-[#ffffff] text-[#334155] hover:bg-[#f1f5f9]"
+                  ? "bg-[#0B1F3B] text-[#ffffff]"
+                  : "bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6]"
               }`}
             >
               <Grid3x3 className="h-3.5 w-3.5" />
@@ -416,7 +416,7 @@ export function AiIntelligenceGraphView({
       </div>
 
       {hasSelection && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1a3e6f]/30 bg-[#e8eff7] px-3.5 py-2 text-xs text-[#0f172a]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1a3e6f]/30 bg-[#BFD3E6] px-3.5 py-2 text-xs text-[#0B1F3B]">
           <div className="flex flex-wrap items-center gap-3">
             <span>
               Linked trace for{" "}
@@ -429,7 +429,7 @@ export function AiIntelligenceGraphView({
               </strong>
             </span>
             {relatedFileIds.size > 0 && (
-              <span className="font-mono text-[10.5px] text-[#334155]">
+              <span className="font-mono text-[10.5px] text-[#223854]">
                 Solid = selected · Dashed = co-linked evidence ({relatedFileIds.size})
               </span>
             )}
@@ -440,7 +440,7 @@ export function AiIntelligenceGraphView({
               setSelectedFileId(null);
               setSelectedFindingId(null);
             }}
-            className="inline-flex items-center gap-1 font-medium text-[#1a3e6f] hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-[#0B1F3B] hover:underline"
           >
             Clear
             <X className="h-3.5 w-3.5" />
@@ -494,22 +494,22 @@ export function AiIntelligenceGraphView({
           )}
 
           {/* Left: Evidence Files Grouped by Data Type */}
-          <div className="relative z-20 flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4">
-            <div className="flex items-center justify-between border-b border-[#cbd5e1] pb-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+          <div className="relative z-20 flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4">
+            <div className="flex items-center justify-between border-b border-[#BFD3E6] pb-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#455972]">
                 Evidence Sources ({visibleFiles.length})
               </h3>
-              <span className="font-mono text-[10.5px] text-[#475569]">Click to link</span>
+              <span className="font-mono text-[10.5px] text-[#455972]">Click to link</span>
             </div>
 
             <div className="flex flex-col gap-3">
               {groupedFiles.map(([cat, catFiles]) => (
                 <div key={cat} className="space-y-1.5">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-[11px] font-semibold text-[#334155]">
+                    <span className="text-[11px] font-semibold text-[#223854]">
                       {DATA_CATEGORY_META[cat].label}
                     </span>
-                    <span className="font-mono text-[10.5px] text-[#475569] tabular-nums">
+                    <span className="font-mono text-[10.5px] text-[#455972] tabular-nums">
                       {catFiles.length}
                     </span>
                   </div>
@@ -533,39 +533,39 @@ export function AiIntelligenceGraphView({
                         }}
                         className={`w-full rounded-md border px-3 py-2.5 text-left transition-colors ${
                           isSelected
-                            ? "border-[#1a3e6f] bg-[#e8eff7]"
+                            ? "border-[#1a3e6f] bg-[#BFD3E6]"
                             : isRelated
-                              ? "border-dashed border-[#1a3e6f]/50 bg-[#e8eff7]/50"
-                              : "border-[#cbd5e1] bg-[#f1f5f9]/50 hover:border-[#94a3b8] hover:bg-[#f1f5f9]"
+                              ? "border-dashed border-[#1a3e6f]/50 bg-[#BFD3E6]/50"
+                              : "border-[#BFD3E6] bg-[#E5EEF6]/50 hover:border-[#94a3b8] hover:bg-[#E5EEF6]"
                         } ${isDimmed ? "opacity-30" : "opacity-100"}`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="break-words text-xs font-semibold text-[#0f172a]">
+                          <span className="break-words text-xs font-semibold text-[#0B1F3B]">
                             {ef.original_name}
                           </span>
                           <span
                             className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                               alertCount > 0
                                 ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                                : "border-[#cbd5e1] bg-[#ffffff] text-[#475569]"
+                                : "border-[#BFD3E6] bg-[#F4F1EA] text-[#455972]"
                             }`}
                           >
                             {linked.length}
                           </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10.5px] text-[#475569]">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10.5px] text-[#455972]">
                           <span>{humanizeFileType(ef.source_type)}</span>
                           <span>·</span>
                           <span className="tabular-nums">
                             {formatEvidenceDate(dateInfo?.earliestIso, tz)}
                           </span>
                           {dateInfo?.tzConfidence === "AMBIGUOUS" && (
-                            <span className="rounded border border-[#1a3e6f]/25 bg-[#e8eff7] px-1 text-[9.5px] font-semibold text-[#1a3e6f]">
+                            <span className="rounded border border-[#1a3e6f]/25 bg-[#BFD3E6] px-1 text-[9.5px] font-semibold text-[#0B1F3B]">
                               TZ?
                             </span>
                           )}
                           {isRelated && (
-                            <span className="rounded border border-[#cbd5e1] bg-[#f1f5f9] px-1 text-[9.5px] font-semibold text-[#0f172a]">
+                            <span className="rounded border border-[#BFD3E6] bg-[#E5EEF6] px-1 text-[9.5px] font-semibold text-[#0B1F3B]">
                               Co-linked
                             </span>
                           )}
@@ -579,12 +579,12 @@ export function AiIntelligenceGraphView({
           </div>
 
           {/* Right: Full Untruncated Finding Cards */}
-          <div className="relative z-20 flex flex-col gap-3 rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4">
-            <div className="flex items-center justify-between border-b border-[#cbd5e1] pb-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+          <div className="relative z-20 flex flex-col gap-3 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4">
+            <div className="flex items-center justify-between border-b border-[#BFD3E6] pb-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#455972]">
                 Findings &amp; Forensic Leads ({visibleFindings.length})
               </h3>
-              <span className="font-mono text-[10.5px] text-[#475569]">Click to trace</span>
+              <span className="font-mono text-[10.5px] text-[#455972]">Click to trace</span>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -608,32 +608,32 @@ export function AiIntelligenceGraphView({
                     }}
                     className={`cursor-pointer rounded-md border p-3 transition-colors ${
                       isSelected
-                        ? "border-[#1a3e6f] bg-[#e8eff7]"
+                        ? "border-[#1a3e6f] bg-[#BFD3E6]"
                         : isLinked && selectedFileId
                           ? fnd.is_alert
                             ? "border-[#991b1b]/50 bg-[#fef2f2]/60"
-                            : "border-[#0f172a]/40 bg-[#f1f5f9]"
+                            : "border-[#0f172a]/40 bg-[#E5EEF6]"
                           : fnd.is_alert
-                            ? "border-[#991b1b]/25 bg-[#ffffff] hover:border-[#991b1b]/50"
-                            : "border-[#cbd5e1] bg-[#ffffff] hover:border-[#94a3b8]"
+                            ? "border-[#991b1b]/25 bg-[#F4F1EA] hover:border-[#991b1b]/50"
+                            : "border-[#BFD3E6] bg-[#F4F1EA] hover:border-[#94a3b8]"
                     } ${isDimmed ? "opacity-30" : "opacity-100"}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="text-xs font-semibold leading-snug text-[#0f172a] sm:text-[13px]">
+                      <span className="text-xs font-semibold leading-snug text-[#0B1F3B] sm:text-[13px]">
                         {h.title}
                       </span>
                       <span
                         className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
                           fnd.is_alert
                             ? "border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b]"
-                            : "border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a]"
+                            : "border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]"
                         }`}
                       >
                         {fnd.confidence}
                       </span>
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-[#475569]">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-[#455972]">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span>{h.badgeLabel}</span>
                         <span>·</span>
@@ -657,7 +657,7 @@ export function AiIntelligenceGraphView({
                             e.stopPropagation();
                             onSelectFinding(fnd.finding_id);
                           }}
-                          className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-[#1a3e6f] hover:underline"
+                          className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-[#0B1F3B] hover:underline"
                         >
                           Inspect
                           <ArrowRight className="h-3 w-3" />
@@ -674,10 +674,10 @@ export function AiIntelligenceGraphView({
 
       {/* Mode 2: Files x Finding Categories Matrix Grid */}
       {viewMode === "MATRIX" && (
-        <div className="overflow-x-auto rounded-lg border border-[#cbd5e1] bg-[#ffffff]">
+        <div className="overflow-x-auto rounded-lg border border-[#BFD3E6] bg-[#F4F1EA]">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-[#cbd5e1] bg-[#f1f5f9] text-[11px] font-semibold text-[#334155]">
+              <tr className="border-b border-[#BFD3E6] bg-[#E5EEF6] text-[11px] font-semibold text-[#223854]">
                 <th className="px-4 py-2.5">Evidence File</th>
                 <th className="px-3 py-2.5">Data Type</th>
                 <th className="px-3 py-2.5">Event Date ({tz})</th>
@@ -694,18 +694,18 @@ export function AiIntelligenceGraphView({
                 const dateInfo = fileDates.get(ef.file_id);
                 const linked = findingsByFile.get(ef.file_id) ?? [];
                 return (
-                  <tr key={ef.file_id} className="hover:bg-[#f1f5f9]/60">
-                    <td className="max-w-[240px] px-4 py-2.5 font-medium text-[#0f172a]">
+                  <tr key={ef.file_id} className="hover:bg-[#E5EEF6]/60">
+                    <td className="max-w-[240px] px-4 py-2.5 font-medium text-[#0B1F3B]">
                       <div className="truncate" title={ef.original_name}>
                         {ef.original_name}
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
-                      <span className="inline-flex rounded border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-0.5 text-[10.5px] font-medium text-[#0f172a]">
+                      <span className="inline-flex rounded border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-0.5 text-[10.5px] font-medium text-[#0B1F3B]">
                         {DATA_CATEGORY_META[cat].label}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[#475569] tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-[#455972] tabular-nums">
                       {formatEvidenceDate(dateInfo?.earliestIso, tz)}
                     </td>
                     {MATRIX_COLS.map((col) => {
@@ -723,8 +723,8 @@ export function AiIntelligenceGraphView({
                               }}
                               className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded px-1.5 font-mono text-[11px] font-semibold tabular-nums ${
                                 col.id === "CONTROL"
-                                  ? "border border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a] hover:bg-[#cbd5e1]/40"
-                                  : "border border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b] hover:bg-[#e8eff7]"
+                                  ? "border border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B] hover:bg-[#cbd5e1]/40"
+                                  : "border border-[#991b1b]/30 bg-[#fef2f2] text-[#991b1b] hover:bg-[#BFD3E6]"
                               }`}
                               title={matches.map((m) => humanizeFinding(m).title).join(" | ")}
                             >

@@ -187,7 +187,7 @@ export function SakshyaStageShow() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#e9edf2]">
+      <div className="overflow-hidden rounded-lg border border-[#BFD3E6] bg-[#e9edf2]">
         <Stage<DemoState>
           key={`${runKey}-${paused ? "paused" : "auto"}-${pinnedStep ?? "loop"}`}
           width={860}
@@ -614,7 +614,7 @@ export function SakshyaStageShow() {
       </div>
 
       {/* Interactive Beat Controls & Caption */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#cbd5e1] bg-[#ffffff] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Walkthrough steps">
           {STEP_LABELS.map((item) => {
             const active = pinnedStep === item.id || (!pinnedStep && activeStepDisplay === item.id);
@@ -629,8 +629,8 @@ export function SakshyaStageShow() {
                 }}
                 className={`pressable min-h-[34px] rounded-md px-2.5 py-1 text-xs font-semibold ${
                   active
-                    ? "bg-[#1a3e6f] text-[#e9edf2]"
-                    : "bg-[#f1f5f9] text-[#0f172a] hover:bg-[#cbd5e1]/60"
+                    ? "bg-[#0B1F3B] text-[#e9edf2]"
+                    : "bg-[#E5EEF6] text-[#0B1F3B] hover:bg-[#cbd5e1]/60"
                 }`}
               >
                 {item.short}
@@ -651,11 +651,11 @@ export function SakshyaStageShow() {
                 setPaused(true);
               }
             }}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 py-1 text-xs font-semibold text-[#0f172a] hover:bg-[#f1f5f9]"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2.5 py-1 text-xs font-semibold text-[#0B1F3B] hover:bg-[#E5EEF6]"
           >
             {paused || pinnedStep !== null ? (
               <>
-                <Play className="h-3.5 w-3.5 text-[#1a3e6f]" />
+                <Play className="h-3.5 w-3.5 text-[#0B1F3B]" />
                 Auto-play loop
               </>
             ) : (
@@ -673,7 +673,7 @@ export function SakshyaStageShow() {
               setPaused(false);
               setRunKey((k) => k + 1);
             }}
-            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2.5 py-1 text-xs font-semibold text-[#0f172a] hover:bg-[#cbd5e1]/60"
+            className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2.5 py-1 text-xs font-semibold text-[#0B1F3B] hover:bg-[#cbd5e1]/60"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Replay
@@ -681,7 +681,7 @@ export function SakshyaStageShow() {
 
           <Link
             href="/workbench"
-            className="pressable inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#e8eff7] px-3 py-1 text-xs font-semibold text-[#1a3e6f] hover:bg-[#e5d5d0]"
+            className="pressable inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#BFD3E6] bg-[#BFD3E6] px-3 py-1 text-xs font-semibold text-[#0B1F3B] hover:bg-[#e5d5d0]"
           >
             Try live
             <ArrowRight className="h-3.5 w-3.5" />
@@ -690,8 +690,8 @@ export function SakshyaStageShow() {
       </div>
 
       {pinnedStep !== null && (
-        <p className="px-1 text-xs text-[#475569]">
-          <span className="font-semibold text-[#0b0b0b]">
+        <p className="px-1 text-xs text-[#455972]">
+          <span className="font-semibold text-[#0B1F3B]">
             Step {pinnedStep}:
           </span>{" "}
           {STEP_LABELS.find((b) => b.id === pinnedStep)?.caption}

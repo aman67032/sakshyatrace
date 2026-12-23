@@ -140,7 +140,7 @@ export function SakshyaParallaxStory() {
         <Link
           href="/"
           tabIndex={showChrome ? 0 : -1}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#cbd5e1]/40 bg-[#0f172a] px-2.5 py-1.5 text-[#e9edf2] sm:min-h-[38px] sm:px-3"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#BFD3E6]/40 bg-[#0f172a] px-2.5 py-1.5 text-[#e9edf2] sm:min-h-[38px] sm:px-3"
         >
           <BrandLogo className="h-5 w-5 shrink-0" tone="light" />
           <span className="hidden text-sm font-semibold tracking-tight sm:inline">SakshyaTrace</span>
@@ -153,7 +153,7 @@ export function SakshyaParallaxStory() {
           <Link
             href="/verify"
             tabIndex={showChrome ? 0 : -1}
-            className="pressable inline-flex min-h-[44px] items-center rounded-md border border-[#cbd5e1]/40 bg-[#0f172a] px-2.5 text-[11px] font-medium text-[#e9edf2] hover:bg-[#1a3e6f] sm:min-h-[38px] sm:px-3.5 sm:text-xs"
+            className="pressable inline-flex min-h-[44px] items-center rounded-md border border-[#BFD3E6]/40 bg-[#0f172a] px-2.5 text-[11px] font-medium text-[#e9edf2] hover:bg-[#0B1F3B] sm:min-h-[38px] sm:px-3.5 sm:text-xs"
           >
             Citizen
             <span className="hidden sm:inline">&nbsp;Check</span>
@@ -161,7 +161,7 @@ export function SakshyaParallaxStory() {
           <Link
             href="/workbench"
             tabIndex={showChrome ? 0 : -1}
-            className="pressable inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#cbd5e1]/30 bg-[#1a3e6f] px-3 text-[11px] font-medium text-[#e9edf2] hover:bg-[#122d52] sm:min-h-[38px] sm:gap-1.5 sm:px-3.5 sm:text-xs"
+            className="pressable inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#BFD3E6]/30 bg-[#0B1F3B] px-3 text-[11px] font-medium text-[#e9edf2] hover:bg-[#14325B] sm:min-h-[38px] sm:gap-1.5 sm:px-3.5 sm:text-xs"
           >
             Workbench
             <ArrowRight className="h-3.5 w-3.5" />
@@ -197,7 +197,7 @@ export function SakshyaParallaxStory() {
           <section
             key={scene.id}
             id={scene.id}
-            className="relative flex min-h-[92dvh] w-full items-center overflow-hidden border-b border-[#cbd5e1]/25 sm:min-h-[100dvh]"
+            className="relative flex min-h-[92dvh] w-full items-center overflow-hidden border-b border-[#BFD3E6]/25 sm:min-h-[100dvh]"
           >
             {/* z-scene: background photographic plate */}
             <div
@@ -222,7 +222,7 @@ export function SakshyaParallaxStory() {
                 transform: `translate3d(${pxMid.toFixed(1)}px, ${(midShift * 0.45).toFixed(1)}px, 0)`,
               }}
             >
-              <div className="mx-3 h-full max-w-[1280px] border-x border-[#cbd5e1]/30 sm:mx-auto" />
+              <div className="mx-3 h-full max-w-[1280px] border-x border-[#BFD3E6]/30 sm:mx-auto" />
             </div>
 
             {/* Optical contrast scrim: Deep Blue #0f172a ground tint for crisp legibility */}
@@ -262,14 +262,14 @@ export function SakshyaParallaxStory() {
                   <div className="mt-6 flex w-full flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
                     <Link
                       href="/verify"
-                      className="pressable inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-[#cbd5e1]/50 bg-[#0f172a] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#1a3e6f]"
+                      className="pressable inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-[#BFD3E6]/50 bg-[#0f172a] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#0B1F3B]"
                     >
                       <Shield className="h-4 w-4 text-[#cbd5e1]" />
                       1930 Citizen Check (0 uploads)
                     </Link>
                     <Link
                       href="/workbench"
-                      className="pressable inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-[#cbd5e1]/30 bg-[#1a3e6f] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#122d52]"
+                      className="pressable inline-flex min-h-[46px] items-center justify-center gap-2 rounded-md border border-[#BFD3E6]/30 bg-[#0B1F3B] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#14325B]"
                     >
                       <UserCheck className="h-4 w-4" />
                       Investigator Workbench
@@ -278,7 +278,7 @@ export function SakshyaParallaxStory() {
                   </div>
 
                   {/* Evidence Specification Strip (opaque flat surface, no blur) */}
-                  <dl className="mt-8 grid w-full max-w-[920px] grid-cols-2 divide-y divide-[#cbd5e1]/25 border border-[#cbd5e1]/35 bg-[#0f172a] sm:mt-10 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                  <dl className="mt-8 grid w-full max-w-[920px] grid-cols-2 divide-y divide-[#cbd5e1]/25 border border-[#BFD3E6]/35 bg-[#0f172a] sm:mt-10 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
                     <div className="px-3 py-2.5 text-left sm:px-4 sm:py-3.5">
                       <dt className="text-[10.5px] text-[#cbd5e1] sm:text-[11px]">Source linkage</dt>
                       <dd className="mt-0.5 font-mono text-sm font-semibold text-[#e9edf2] tabular-nums sm:text-base">
@@ -320,7 +320,7 @@ export function SakshyaParallaxStory() {
                       className={`mb-3 inline-block rounded-md border px-2.5 py-0.5 font-mono text-[11px] font-medium ${
                         scene.tag === "Target design"
                           ? "border-[#991b1b] bg-[#991b1b] text-[#e9edf2]"
-                          : "border-[#cbd5e1]/40 bg-[#1a3e6f] text-[#e9edf2]"
+                          : "border-[#BFD3E6]/40 bg-[#0B1F3B] text-[#e9edf2]"
                       }`}
                     >
                       {scene.tag}
@@ -340,7 +340,7 @@ export function SakshyaParallaxStory() {
 
                   {/* ENF waveform graphic on Scene 4 */}
                   {scene.id === "enf" && (
-                    <div className="mt-7 overflow-hidden rounded-md border border-[#cbd5e1]/40 bg-[#0f172a] p-3">
+                    <div className="mt-7 overflow-hidden rounded-md border border-[#BFD3E6]/40 bg-[#0f172a] p-3">
                       <svg
                         viewBox="0 0 560 72"
                         className="h-16 w-full"
@@ -388,14 +388,14 @@ export function SakshyaParallaxStory() {
                       <div className="flex flex-wrap items-center justify-center gap-3">
                         <Link
                           href="/verify"
-                          className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#cbd5e1]/50 bg-[#0f172a] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#1a3e6f]"
+                          className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#BFD3E6]/50 bg-[#0f172a] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#0B1F3B]"
                         >
                           <Shield className="h-4 w-4 text-[#cbd5e1]" />
                           Start 1930 Citizen Check
                         </Link>
                         <Link
                           href="/workbench"
-                          className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#cbd5e1]/30 bg-[#1a3e6f] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#122d52]"
+                          className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#BFD3E6]/30 bg-[#0B1F3B] px-5 text-sm font-medium text-[#e9edf2] hover:bg-[#14325B]"
                         >
                           Open Police Workbench
                           <ArrowRight className="h-4 w-4" />
@@ -453,9 +453,9 @@ export function SakshyaParallaxStory() {
         onClick={(e) => {
           if (e.target === e.currentTarget) closeDemoVideo();
         }}
-        className="dialog-material m-auto w-full max-w-4xl rounded-lg border border-[#cbd5e1]/40 bg-[#0f172a] p-4 text-[#e9edf2]"
+        className="dialog-material m-auto w-full max-w-4xl rounded-lg border border-[#BFD3E6]/40 bg-[#0f172a] p-4 text-[#e9edf2]"
       >
-        <div className="mb-3 flex items-center justify-between gap-4 border-b border-[#cbd5e1]/25 pb-2.5">
+        <div className="mb-3 flex items-center justify-between gap-4 border-b border-[#BFD3E6]/25 pb-2.5">
           <h2 id="story-video-title" className="text-sm font-semibold text-[#e9edf2]">
             SakshyaTrace 61-Second Walkthrough
           </h2>
@@ -463,7 +463,7 @@ export function SakshyaParallaxStory() {
             type="button"
             onClick={closeDemoVideo}
             aria-label="Close demo video"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#cbd5e1]/40 text-[#cbd5e1] hover:bg-[#1a3e6f] hover:text-[#e9edf2]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#BFD3E6]/40 text-[#cbd5e1] hover:bg-[#0B1F3B] hover:text-[#e9edf2]"
           >
             <X className="h-4 w-4" />
           </button>

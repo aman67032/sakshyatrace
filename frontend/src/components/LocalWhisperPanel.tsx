@@ -160,7 +160,7 @@ export function LocalWhisperPanel() {
                       <ShieldAlert className="h-4 w-4 text-red-700" />
                       Spoken {d.label} disclosed ({d.digit_count} digits, masked)
                     </span>
-                    <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-red-900">
+                    <code className="rounded bg-[#F4F1EA] px-1.5 py-0.5 font-mono text-[10.5px] text-red-900">
                       {d.locator}
                     </code>
                   </div>
@@ -178,7 +178,7 @@ export function LocalWhisperPanel() {
                       <AlertTriangle className="h-4 w-4 text-amber-700" />
                       {lead.predicted_class} ({Math.round(lead.probability * 100)}%)
                     </span>
-                    <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-amber-900">
+                    <code className="rounded bg-[#F4F1EA] px-1.5 py-0.5 font-mono text-[10.5px] text-amber-900">
                       {lead.locator}
                     </code>
                   </div>

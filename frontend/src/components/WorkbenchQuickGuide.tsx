@@ -58,10 +58,10 @@ export function WorkbenchQuickGuide() {
       <button
         type="button"
         onClick={openModal}
-        className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 text-xs font-medium text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+        className="pressable inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2.5 text-xs font-medium text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
         title="Open quick triage guide"
       >
-        <HelpCircle className="h-3.5 w-3.5 text-[#1a3e6f]" />
+        <HelpCircle className="h-3.5 w-3.5 text-[#0B1F3B]" />
         Guide
       </button>
 
@@ -72,14 +72,14 @@ export function WorkbenchQuickGuide() {
         onClick={(e) => {
           if (e.target === e.currentTarget) closeModal();
         }}
-        className="dialog-material m-auto max-w-lg rounded-lg border border-[#cbd5e1] bg-[#ffffff] p-4 text-[#0f172a]"
+        className="dialog-material m-auto max-w-lg rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4 text-[#0B1F3B]"
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <h2 id="quick-guide-title" className="text-sm font-bold text-[#0b0b0b]">
+            <h2 id="quick-guide-title" className="text-sm font-bold text-[#0B1F3B]">
               Quick triage guide
             </h2>
-            <p className="mt-0.5 text-xs text-[#334155]">
+            <p className="mt-0.5 text-xs text-[#223854]">
               1. Pick a problem → 2. Check the proof → 3. Confirm or Reject
             </p>
           </div>
@@ -87,7 +87,7 @@ export function WorkbenchQuickGuide() {
             <button
               type="button"
               onClick={() => setPaused((p) => !p)}
-              className="pressable inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#f1f5f9] px-2 py-1 text-xs font-semibold text-[#0f172a] hover:bg-[#e9edf2]"
+              className="pressable inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-1 text-xs font-semibold text-[#0B1F3B] hover:bg-[#e9edf2]"
             >
               {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
               {paused ? "Play" : "Pause"}
@@ -96,14 +96,14 @@ export function WorkbenchQuickGuide() {
               type="button"
               onClick={closeModal}
               aria-label="Close guide"
-              className="pressable inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[#cbd5e1] bg-[#f1f5f9] text-[#0f172a] hover:bg-[#e9edf2]"
+              className="pressable inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md border border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B] hover:bg-[#e9edf2]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-[#e9edf2]">
+        <div className="overflow-hidden rounded-lg border border-[#BFD3E6] bg-[#e9edf2]">
           {open && (
             <Stage<GuideState>
               key={paused ? "guide-paused" : "guide-auto"}
