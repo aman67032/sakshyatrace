@@ -30,6 +30,8 @@ import { scanTextForFirewallAlerts, type FirewallAlert } from "@/lib/evidenceFir
 import { getOtherSideForFinding } from "@/lib/claimLedger";
 import { VideoForensicInspector } from "@/components/VideoForensicInspector";
 import { BsaCertificateModal } from "@/components/BsaCertificateModal";
+import { PageStageShowDemo } from "@/components/PageStageShowDemo";
+import { PlainEnglishSummary } from "@/components/PlainEnglishSummary";
 import {
   isSpeechMediaFile,
   probeWhisperCapability,
@@ -493,7 +495,7 @@ export default function CitizenVerifyPage() {
         ref={inputRef}
         type="file"
         multiple
-        accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
+        accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp3,.m4a,.ogg,.flac,.mp4,.mov,.webm"
         onChange={async (e) => {
           if (e.target.files?.length) await handleFilesSelected(e.target.files);
           e.target.value = "";
@@ -504,6 +506,7 @@ export default function CitizenVerifyPage() {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         {!result ? (
           /* STATE A: Citizen Check Pre-Scan */
+          <>
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
             {/* Left Column */}
             <div className="flex flex-col gap-6">
@@ -724,6 +727,8 @@ export default function CitizenVerifyPage() {
               </div>
             </div>
           </div>
+          <PageStageShowDemo mode="CITIZEN" />
+          </>
         ) : (
           /* STATE B: Slim Top Bar + Structured Results Immediately Above the Fold */
           <div className="flex flex-col gap-4">
@@ -912,6 +917,15 @@ export default function CitizenVerifyPage() {
                 </div>
               </div>
             </section>
+
+            {/* Plain-English Readable Summary ("In Simple Words" + Copy button) */}
+            <PlainEnglishSummary
+              filesCount={result.files.length}
+              flaggedCount={counts.flagged}
+              reviewCount={counts.review}
+              findings={result.findings}
+              whisperReports={whisperReports}
+            />
 
             {/* Firewall Alert Banner (Only If Triggered) */}
             {firewallAlerts.length > 0 && (

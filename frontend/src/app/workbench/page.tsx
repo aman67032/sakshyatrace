@@ -14,6 +14,7 @@ import { FilesVaultTwoCol } from "@/components/FilesVaultTwoCol";
 import { AuditReportView } from "@/components/AuditReportView";
 import { AiIntelligenceGraphView } from "@/components/AiIntelligenceGraphView";
 import { WorkbenchQuickGuide } from "@/components/WorkbenchQuickGuide";
+import { PageStageShowDemo } from "@/components/PageStageShowDemo";
 
 type TopTab = "ISSUES" | "MONEY_TRAIL" | "GRAPH" | "TIMELINE" | "FILES" | "AUDIT";
 
@@ -662,6 +663,7 @@ export default function WorkbenchPage() {
                 </button>
               </div>
             </div>
+            <PageStageShowDemo mode="WORKBENCH" />
           </div>
         )}
 
