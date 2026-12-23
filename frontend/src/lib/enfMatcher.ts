@@ -142,9 +142,12 @@ export function formatMmSs(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-const MAX_MEAN_OFFSET_HZ = 0.020; // 20 mHz physical overlap ceiling
-const MAX_RMSE_HZ = 0.025; // 25 mHz RMS frequency error ceiling
-const MIN_Z_SCORE = 1.6;
+const MIN_MATCH_SAMPLES = 30; // forensic 30s minimum to prevent chance matches on short clips
+const MAX_MEAN_OFFSET_HZ = 0.010; // 10 mHz physical overlap ceiling
+const MAX_RMSE_HZ = 0.012; // 12 mHz RMS frequency error ceiling
+const MIN_STD_RATIO = 0.60; // swing amplitude must be within 0.60x..1.65x of reference
+const MAX_STD_RATIO = 1.65;
+const MIN_Z_SCORE = 2.2;
 
 function slideMatchSegment(
   label: string,
@@ -160,7 +163,7 @@ function slideMatchSegment(
   const clipStartSec = timesSec[startIdx] ?? startIdx;
   const clipEndSec = timesSec[Math.max(startIdx, endIdx - 1)] ?? endIdx;
 
-  if (m < 12 || ref.freqs.length < m) {
+  if (m < MIN_MATCH_SAMPLES || ref.freqs.length < m) {
     return {
       label,
       clipStartSec,
@@ -232,6 +235,7 @@ function slideMatchSegment(
     const r = dot / (normS * normW);
     const meanDiff = Math.abs(meanS - meanW);
     const rmse = Math.sqrt(sqErr / m);
+    const stdRatio = normS / normW;
     allR.push({ idx, r });
 
     if (r > bestAnyR) {
@@ -241,7 +245,13 @@ function slideMatchSegment(
       bestAnyMeanDiff = meanDiff;
     }
 
-    if (meanDiff <= MAX_MEAN_OFFSET_HZ && rmse <= MAX_RMSE_HZ && r > bestPhysicalR) {
+    if (
+      meanDiff <= MAX_MEAN_OFFSET_HZ &&
+      rmse <= MAX_RMSE_HZ &&
+      stdRatio >= MIN_STD_RATIO &&
+      stdRatio <= MAX_STD_RATIO &&
+      r > bestPhysicalR
+    ) {
       bestPhysicalR = r;
       bestPhysicalIdx = idx;
       bestPhysicalRmse = rmse;
@@ -476,10 +486,14 @@ export async function analyzeAndMatchAgainstIndiaRef(
   }
 
   const topSeg = segmentMatches[0];
+  const shortClipNote =
+    enf.freqsHz50Scale.length - 4 < MIN_MATCH_SAMPLES
+      ? ` Clip is shorter than ${MIN_MATCH_SAMPLES}s, so blind timestamp matching against a 105.75-min archive is suppressed to prevent chance alignments.`
+      : "";
   const cleanReason =
     topSeg?.rmseMhz !== null && topSeg?.rmseMhz !== undefined
       ? ` Best candidate had RMSE ${topSeg.rmseMhz} mHz (offset ${topSeg.meanOffsetMhz ?? "?"} mHz), r = ${topSeg.correlationR}, z = ${topSeg.zScore ?? "n/a"}.`
-      : "";
+      : shortClipNote;
   return {
     fileName: file.name,
     fileSizeBytes: file.size,
@@ -493,6 +507,6 @@ export async function analyzeAndMatchAgainstIndiaRef(
     refOverlayIst,
     verdict: "CLEAN_UNMATCHED",
     verdictHeadline: `Continuous ${enf.gridFamilyHz ?? 50} Hz Grid Hum Detected — Outside 22 Dec Reference Window`,
-    verdictDetail: `Extracted a clean ${enf.harmonicUsedHz} Hz harmonic trace (median SNR ${enf.snrDbMedian.toFixed(1)} dB) with 0 frequency cuts. No window in the 22 Dec 2026 14:50–16:36 IST archive met the physical Hz overlap + correlation + uniqueness gate.${cleanReason}`,
+    verdictDetail: `Extracted a clean ${enf.harmonicUsedHz} Hz harmonic trace (median SNR ${enf.snrDbMedian.toFixed(1)} dB) with 0 frequency cuts. No window in the 22 Dec 2026 14:50–16:36 IST archive met the physical Hz overlap + amplitude + correlation + uniqueness gate.${cleanReason}`,
   };
 }
