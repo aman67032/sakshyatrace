@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SakshyaTrace v2.0 — Sovereign Forensic System Architecture</title>
+  <!-- Self-contained rendering: system monospace stack, no web-font fetch.
+       The two scripts below are OPTIONAL and power only the PNG/PDF export
+       buttons; the diagram renders fully offline without them. -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+      background: #020617;
+      min-height: 100vh;
+      padding: 1.5rem 2rem;
+      color: white;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { margin-bottom: 1.25rem; }
+    .header-row { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.35rem; }
+    .pulse-dot { width: 11px; height: 11px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: #94a3b8; font-size: 0.8rem; margin-left: 1.55rem; }
+    .diagram-container {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 0.85rem;
+      border: 1px solid #1e293b;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+    svg { width: 100%; min-width: 960px; display: block; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.25rem;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 0.65rem;
+      border: 1px solid #1e293b;
+      padding: 1rem 1.1rem;
+    }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card h3 { font-size: 0.8rem; font-weight: 600; color: #f8fafc; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.7rem; line-height: 1.48; }
+    .card li { margin-bottom: 0.25rem; }
+    .footer { text-align: center; margin-top: 1rem; color: #475569; font-size: 0.7rem; }
+
+    .toolbar { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; align-items: center; }
+    .toolbar-toggle {
+      background: transparent; border: none; color: #475569; cursor: pointer;
+      font-size: 1.25rem; line-height: 1; padding: 0.25rem 0.5rem; border-radius: 0.375rem;
+    }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions { display: none; gap: 0.5rem; }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button {
+      background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; color: #94a3b8;
+      padding: 0.35rem 0.7rem; border-radius: 0.375rem; font-family: inherit;
+      font-size: 0.72rem; cursor: pointer; white-space: nowrap;
+    }
+    .toolbar-actions button:hover { background: rgba(51, 65, 85, 0.8); color: white; border-color: #475569; }
+    @media print { body { background: #020617; padding: 1rem; } .toolbar { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>SakshyaTrace v2.0 — Sovereign Forensic System Architecture</h1>
+        <div class="toolbar" id="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage()">Copy</button>
+            <button onclick="downloadPNG()">PNG</button>
+            <button onclick="downloadPDF()">PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="document.getElementById('toolbar').classList.toggle('expanded')" title="Export options">&#x22ef;</button>
+        </div>
+      </div>
+      <p class="subtitle">Zero-Upload Citizen Edge  ·  4-Step Police Case Vault  ·  Live 50 Hz ENF Reference Archive  ·  BSA 2023 Sec. 63(4) Offline Verifier</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1120 620" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.6"/>
+          </pattern>
+          <marker id="arrow-cyan" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 9 3.5, 0 7" fill="#22d3ee"/>
+          </marker>
+          <marker id="arrow-emerald" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 9 3.5, 0 7" fill="#34d399"/>
+          </marker>
+          <marker id="arrow-violet" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 9 3.5, 0 7" fill="#a78bfa"/>
+          </marker>
+          <marker id="arrow-rose" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 9 3.5, 0 7" fill="#fb7185"/>
+          </marker>
+          <marker id="arrow-slate" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 9 3.5, 0 7" fill="#94a3b8"/>
+          </marker>
+        </defs>
+
+        <!-- Background grid -->
+        <rect width="1120" height="620" fill="#020617"/>
+        <rect width="1120" height="620" fill="url(#grid)"/>
+
+        <!-- ================= TRUST ZONE BOUNDARIES (dashed) ================= -->
+        <!-- Zone 1: Citizen Edge -->
+        <rect x="20" y="20" width="300" height="516" rx="12" fill="none" stroke="#22d3ee" stroke-width="1.4" stroke-dasharray="6,4"/>
+        <text x="36" y="42" fill="#22d3ee" font-size="11" font-weight="700">ZONE 1 · CITIZEN EDGE (0 B UPLOADED)</text>
+
+        <!-- Zone 2: Police Workbench -->
+        <rect x="370" y="20" width="360" height="516" rx="12" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="6,4"/>
+        <text x="386" y="42" fill="#34d399" font-size="11" font-weight="700">ZONE 2 · POLICE WORKBENCH (/workbench)</text>
+
+        <!-- Zone 3: Sovereign Persistence & Offline FSL -->
+        <rect x="780" y="20" width="320" height="516" rx="12" fill="none" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="8,4"/>
+        <text x="796" y="42" fill="#fbbf24" font-size="11" font-weight="700">ZONE 3 · SOVEREIGN STORE &amp; FSL</text>
+
+        <!-- ================= ARROWS (drawn BEFORE boxes so they sit cleanly behind) ================= -->
+        <!-- 1: Citizen -> Police Auth Gate (optional handoff) -->
+        <path d="M 300 112 L 390 112" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrow-cyan)"/>
+        <rect x="313" y="91" width="64" height="15" rx="3" fill="#020617"/>
+        <text x="345" y="102" fill="#22d3ee" font-size="8.5" font-weight="600" text-anchor="middle">① handoff</text>
+
+        <!-- 2: Vertical pipeline inside Zone 2 -->
+        <path d="M 550 144 L 550 182" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrow-rose)"/>
+        <path d="M 550 264 L 550 302" fill="none" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrow-emerald)"/>
+        <path d="M 550 384 L 550 422" fill="none" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrow-emerald)"/>
+
+        <!-- 3: Workbench -> Neon Case Vaults -->
+        <path d="M 710 224 L 800 120" fill="none" stroke="#a78bfa" stroke-width="1.6" marker-end="url(#arrow-violet)"/>
+        <rect x="733" y="145" width="44" height="15" rx="3" fill="#020617"/>
+        <text x="755" y="156" fill="#a78bfa" font-size="8.5" font-weight="600" text-anchor="middle">② SQL</text>
+
+        <!-- 4: Workbench -> Python FSL -->
+        <path d="M 710 344 L 800 344" fill="none" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrow-emerald)"/>
+        <rect x="733" y="324" width="44" height="15" rx="3" fill="#020617"/>
+        <text x="755" y="335" fill="#34d399" font-size="8.5" font-weight="600" text-anchor="middle">③ FSL</text>
+
+        <!-- 5: Step 4 Exporter -> Offline CLI Verifier -->
+        <path d="M 710 470 L 800 470" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrow-slate)"/>
+        <rect x="723" y="449" width="64" height="15" rx="3" fill="#020617"/>
+        <text x="755" y="460" fill="#94a3b8" font-size="8.5" font-weight="600" text-anchor="middle">④ BSA JSON</text>
+
+        <!-- 6: Opt-in /audio-scan -> Python faster-whisper (dashed rose along bottom inside-safe channel) -->
+        <path d="M 300 470 L 346 470 L 346 546 L 756 546 L 756 364 L 800 364" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arrow-rose)"/>
+
+        <!-- 7: /enf-archive -> Neon enf_references (dashed cyan along outer bottom channel y=566) -->
+        <path d="M 170 356 L 170 566 L 940 566 L 940 272" fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow-cyan)"/>
+        <rect x="330" y="553" width="460" height="22" rx="4" fill="#020617" stroke="#22d3ee" stroke-width="0.9"/>
+        <text x="560" y="568" fill="#22d3ee" font-size="9" font-weight="600" text-anchor="middle">⑤ /enf-archive → Neon enf_references: numeric 50 Hz array only (0 B media)</text>
+
+        <!-- ================= COMPONENT BOXES (opaque #0f172a mask + semantic fill/stroke) ================= -->
+        <!-- ZONE 1 BOXES (40px+ vertical gaps) -->
+        <!-- 1A: /verify -->
+        <rect x="40" y="64" width="260" height="96" rx="6" fill="#0f172a"/>
+        <rect x="40" y="64" width="260" height="96" rx="6" fill="rgba(8,51,68,0.45)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="170" y="88" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">/verify · Browser Sandbox</text>
+        <text x="170" y="108" fill="#cbd5e1" font-size="9" text-anchor="middle">SHA-256 · PDF/EXIF/DCT/ELA · OCR</text>
+        <text x="170" y="124" fill="#cbd5e1" font-size="9" text-anchor="middle">14+ formats (XLSX/ZIP/EML/DOCX)</text>
+        <text x="170" y="140" fill="#22d3ee" font-size="8.5" text-anchor="middle">CSP connect-src 'self' · 0 B upload</text>
+
+        <!-- 1B: /enf-lab & /enf-archive -->
+        <rect x="40" y="206" width="260" height="106" rx="6" fill="#0f172a"/>
+        <rect x="40" y="206" width="260" height="106" rx="6" fill="rgba(8,51,68,0.45)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="170" y="230" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">/enf-lab &amp; /enf-archive</text>
+        <text x="170" y="250" fill="#cbd5e1" font-size="9" text-anchor="middle">Unclipped 49.65–50.35 Hz (r=0.9958)</text>
+        <text x="170" y="266" fill="#cbd5e1" font-size="9" text-anchor="middle">Strict gate: ≥30s, RMSE≤12 mHz, z≥2.2</text>
+        <text x="170" y="282" fill="#cbd5e1" font-size="9" text-anchor="middle">4-sec median splice detector</text>
+        <text x="170" y="298" fill="#22d3ee" font-size="8.5" text-anchor="middle">Live 50 Hz Reference Builder</text>
+
+        <!-- 1C: /audio-scan (Opt-In) -->
+        <rect x="40" y="362" width="260" height="148" rx="6" fill="#0f172a"/>
+        <rect x="40" y="362" width="260" height="148" rx="6" fill="rgba(136,19,55,0.42)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="170" y="388" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">/audio-scan · Opt-In ASR</text>
+        <text x="170" y="408" fill="#fecdd3" font-size="9" text-anchor="middle">Unchecked by default on /verify</text>
+        <text x="170" y="426" fill="#cbd5e1" font-size="9" text-anchor="middle">Self-hosted faster-whisper (int8)</text>
+        <text x="170" y="444" fill="#cbd5e1" font-size="9" text-anchor="middle">Spoken PIN/OTP/CVV masked (••••)</text>
+        <text x="170" y="462" fill="#cbd5e1" font-size="9" text-anchor="middle">Temp media deleted in finally block</text>
+        <text x="170" y="486" fill="#fb7185" font-size="8.5" text-anchor="middle">Zero 3rd-party cloud AI APIs</text>
+
+        <!-- ZONE 2 BOXES (40px vertical gaps) -->
+        <!-- 2A: Auth & Case Gate -->
+        <rect x="392" y="64" width="316" height="80" rx="6" fill="#0f172a"/>
+        <rect x="392" y="64" width="316" height="80" rx="6" fill="rgba(136,19,55,0.42)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="550" y="88" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Case Auth &amp; Isolation Gate</text>
+        <text x="550" y="108" fill="#cbd5e1" font-size="9" text-anchor="middle">Per-case scryptSync passcodes</text>
+        <text x="550" y="124" fill="#fecdd3" font-size="8.5" text-anchor="middle">HMAC-SHA256 HttpOnly session cookie</text>
+
+        <!-- 2B: Step 1-2 Brief & Evidence -->
+        <rect x="392" y="184" width="316" height="80" rx="6" fill="#0f172a"/>
+        <rect x="392" y="184" width="316" height="80" rx="6" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="550" y="208" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Step 1–2 · Brief, CDR Intel &amp; Triage</text>
+        <text x="550" y="228" fill="#cbd5e1" font-size="9" text-anchor="middle">4-Tab CDR: IMEI/SIM · Truecaller · GPS</text>
+        <text x="550" y="244" fill="#a7f3d0" font-size="8.5" text-anchor="middle">Option A vs. 'The Other Side' hypotheses</text>
+
+        <!-- 2C: Step 3 Pass 4 Link Engine -->
+        <rect x="392" y="304" width="316" height="80" rx="6" fill="#0f172a"/>
+        <rect x="392" y="304" width="316" height="80" rx="6" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="550" y="328" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Step 3 · Pass 4 Cross-Link Graph</text>
+        <text x="550" y="348" fill="#cbd5e1" font-size="9" text-anchor="middle">Shared Contact/IMEI · Tower (60m) · Call→Txn</text>
+        <text x="550" y="364" fill="#a7f3d0" font-size="8.5" text-anchor="middle">Money Trail: FIFO / Pro-Rata / LIBR liens</text>
+
+        <!-- 2D: Step 4 BSA Report -->
+        <rect x="392" y="424" width="316" height="86" rx="6" fill="#0f172a"/>
+        <rect x="392" y="424" width="316" height="86" rx="6" fill="rgba(251,146,60,0.28)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="550" y="448" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Step 4 · BSA Sec. 63(4) Exporter</text>
+        <text x="550" y="468" fill="#cbd5e1" font-size="9" text-anchor="middle">Append-only SHA-256 review hash chain</text>
+        <text x="550" y="486" fill="#fed7aa" font-size="8.5" text-anchor="middle">Unsigned Part-A PDF &amp; JSON Dossier</text>
+
+        <!-- ZONE 3 BOXES (40px vertical gaps) -->
+        <!-- 3A: Neon Postgres Case Vaults -->
+        <rect x="802" y="64" width="276" height="80" rx="6" fill="#0f172a"/>
+        <rect x="802" y="64" width="276" height="80" rx="6" fill="rgba(76,29,149,0.45)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="940" y="88" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Neon Postgres · Case Vaults</text>
+        <text x="940" y="108" fill="#cbd5e1" font-size="9" text-anchor="middle">cases · uploaded_artifacts · reviews</text>
+        <text x="940" y="124" fill="#ddd6fe" font-size="8.5" text-anchor="middle">UNIQUE (workspace_id, prev_hash)</text>
+
+        <!-- 3B: Neon ENF References -->
+        <rect x="802" y="184" width="276" height="80" rx="6" fill="#0f172a"/>
+        <rect x="802" y="184" width="276" height="80" rx="6" fill="rgba(76,29,149,0.45)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="940" y="208" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Neon · enf_references DB</text>
+        <text x="940" y="228" fill="#cbd5e1" font-size="9" text-anchor="middle">1-Hz numeric 50 Hz arrays (~10–40 KB)</text>
+        <text x="940" y="244" fill="#ddd6fe" font-size="8.5" text-anchor="middle">Auto localStorage offline fallback</text>
+
+        <!-- 3C: Python FSL & GPU Models -->
+        <rect x="802" y="304" width="276" height="80" rx="6" fill="#0f172a"/>
+        <rect x="802" y="304" width="276" height="80" rx="6" fill="rgba(120,53,15,0.35)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="940" y="328" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Python FSL &amp; GPU Models</text>
+        <text x="940" y="348" fill="#cbd5e1" font-size="9" text-anchor="middle">EnfPresenceNet (0.9932) · SpliceCNN</text>
+        <text x="940" y="364" fill="#fde68a" font-size="8.5" text-anchor="middle">Hinglish v2 (2.08% FPR) · faster-whisper</text>
+
+        <!-- 3D: Offline Verifier & Live Studio -->
+        <rect x="802" y="424" width="276" height="86" rx="6" fill="#0f172a"/>
+        <rect x="802" y="424" width="276" height="86" rx="6" fill="rgba(30,41,59,0.65)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="940" y="448" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">Offline CLI &amp; Live Studio</text>
+        <text x="940" y="468" fill="#cbd5e1" font-size="9" text-anchor="middle">verify_bundle.py · ENF Studio (:8765)</text>
+        <text x="940" y="486" fill="#94a3b8" font-size="8.5" text-anchor="middle">38/38 pytest · privacy_audit PASS</text>
+
+        <!-- ================= LEGEND (outside all boundaries at y=600) ================= -->
+        <g transform="translate(20, 594)">
+          <rect x="0" y="0" width="12" height="12" rx="2" fill="rgba(8,51,68,0.6)" stroke="#22d3ee" stroke-width="1.2"/>
+          <text x="18" y="10" fill="#94a3b8" font-size="9">Edge / Client</text>
+
+          <rect x="112" y="0" width="12" height="12" rx="2" fill="rgba(6,78,59,0.6)" stroke="#34d399" stroke-width="1.2"/>
+          <text x="130" y="10" fill="#94a3b8" font-size="9">Workbench Service</text>
+
+          <rect x="252" y="0" width="12" height="12" rx="2" fill="rgba(76,29,149,0.6)" stroke="#a78bfa" stroke-width="1.2"/>
+          <text x="270" y="10" fill="#94a3b8" font-size="9">Postgres Store</text>
+
+          <rect x="372" y="0" width="12" height="12" rx="2" fill="rgba(136,19,55,0.6)" stroke="#fb7185" stroke-width="1.2"/>
+          <text x="390" y="10" fill="#94a3b8" font-size="9">Auth / Opt-In Guard</text>
+
+          <rect x="520" y="0" width="12" height="12" rx="2" fill="rgba(120,53,15,0.5)" stroke="#fbbf24" stroke-width="1.2"/>
+          <text x="538" y="10" fill="#94a3b8" font-size="9">Python FSL / ML</text>
+
+          <line x1="650" y1="6" x2="682" y2="6" stroke="#34d399" stroke-width="1.5"/>
+          <text x="688" y="10" fill="#94a3b8" font-size="9">Sync Flow</text>
+
+          <line x1="762" y1="6" x2="794" y2="6" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="800" y="10" fill="#94a3b8" font-size="9">Async / Fallback / Opt-In</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><div class="card-dot cyan"></div><h3>Zero-Upload Edge Trade-Off</h3></div>
+        <ul>
+          <li>• Solves citizen PII exposure (0 bytes stored on /verify).</li>
+          <li>• Worsens long-audio decode (&gt;3.8 min browser RAM cap).</li>
+          <li>• Pivot trigger: &gt;3.8 min clip → hand off to Python FSL Studio.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>Uncapped Pass 4 + 2k UI Cap</h3></div>
+        <ul>
+          <li>• Solves 60 fps React responsiveness on 14k+ CDR rows.</li>
+          <li>• Keeps 100% row coverage for Pass 3/4 cross-file linkers.</li>
+          <li>• Pivot trigger: &gt;100k rows/case → move Pass 4 to Python worker.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot violet"></div><h3>Numeric-Only 50 Hz Archive</h3></div>
+        <ul>
+          <li>• Solves multi-device live ENF matching (~10–40 KB/clip).</li>
+          <li>• Avoids video storage cost &amp; PII retention in Neon Postgres.</li>
+          <li>• Pivot trigger: &gt;50 regional sensors → dedicated TimescaleDB ring.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer">SakshyaTrace v2.0 · Designed with proyecto26/system-design-skills · Surakshit Bharat Innovation Challenge</div>
+  </div>
+
+  <script>
+    async function copyAsImage() {
+      const el = document.getElementById('report-container');
+      const canvas = await html2canvas(el, { backgroundColor: '#020617', scale: 2 });
+      canvas.toBlob(async (blob) => {
+        if (blob && navigator.clipboard) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        }
+      });
+    }
+    async function downloadPNG() {
+      const el = document.getElementById('report-container');
+      const canvas = await html2canvas(el, { backgroundColor: '#020617', scale: 2 });
+      const a = document.createElement('a');
+      a.download = 'sakshyatrace-architecture.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+    async function downloadPDF() {
+      const el = document.getElementById('report-container');
+      const canvas = await html2canvas(el, { backgroundColor: '#020617', scale: 2 });
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [canvas.width / 2, canvas.height / 2] });
+      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, canvas.width / 2, canvas.height / 2);
+      pdf.save('sakshyatrace-architecture.pdf');
+    }
+  </script>
+</body>
+</html>
