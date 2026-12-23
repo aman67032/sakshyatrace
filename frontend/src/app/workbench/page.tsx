@@ -88,6 +88,28 @@ export default function WorkbenchPage() {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [toolsOpen]);
 
+  // Let the global navbar "Back" button step back through workbench views before leaving /workbench
+  useEffect(() => {
+    const onGlobalBack = (e: Event) => {
+      if (!data) return;
+      if (
+        activeTab === "ISSUES" ||
+        activeTab === "MONEY_TRAIL" ||
+        activeTab === "GRAPH" ||
+        activeTab === "TIMELINE" ||
+        activeTab === "AUDIT"
+      ) {
+        e.preventDefault();
+        setActiveTab("FILES");
+      } else if (activeTab === "FILES") {
+        e.preventDefault();
+        setActiveTab("BOARD");
+      }
+    };
+    window.addEventListener("sakshya:back", onGlobalBack);
+    return () => window.removeEventListener("sakshya:back", onGlobalBack);
+  }, [activeTab, data]);
+
   const syncTabIndicator = useCallback(() => {
     const nav = navRef.current;
     const pill = indicatorRef.current;
@@ -443,8 +465,8 @@ export default function WorkbenchPage() {
         Skip to content
       </a>
 
-      {/* Workbench sub-bar (shown only inside secondary Tools / Proof views to eliminate duplicate chrome on Page 1 & Page 2) */}
-      {data && activeTab !== "BOARD" && activeTab !== "FILES" && (
+      {/* Workbench sub-bar */}
+      {data && (
       <header className="border-b-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] lg:sticky lg:top-0 lg:z-30">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 lg:px-6">
           {/* Left: Case Context + Chain Status */}
@@ -534,55 +556,32 @@ export default function WorkbenchPage() {
               ))}
             </nav>
 
-            <div ref={toolsMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setToolsOpen((v) => !v)}
-                aria-expanded={toolsOpen}
-                className={`pressable inline-flex min-h-[38px] items-center gap-1 rounded-md border px-3 py-1 text-xs font-semibold sm:min-h-[34px] ${
-                  toolsOpen || isToolTabActive
-                    ? "border-[#0B1F3B] bg-[#BFD3E6] text-[#0B1F3B]"
-                    : "border-[#BFD3E6] bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
-                }`}
-              >
-                <span>Tools</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                    toolsOpen ? "rotate-180" : ""
+            {/* Quiet inline Tools links (always visible, lighter weight than primary steps) */}
+            <div className="flex flex-wrap items-center gap-1 border-l border-[#BFD3E6] pl-2.5">
+              {(
+                [
+                  ["MONEY_TRAIL", "Money Trail"],
+                  ["GRAPH", "Link Graph"],
+                  ["TIMELINE", `Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  ref={(el) => {
+                    tabBtnRefs.current[key] = el;
+                  }}
+                  type="button"
+                  aria-current={activeTab === key ? "page" : undefined}
+                  onClick={() => setActiveTab(key)}
+                  className={`pressable min-h-[30px] rounded px-2 py-1 text-[11.5px] whitespace-nowrap transition-colors ${
+                    activeTab === key
+                      ? "bg-[#BFD3E6] font-semibold text-[#0B1F3B]"
+                      : "font-medium text-[#455972] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
                   }`}
-                />
-              </button>
-
-              {toolsOpen && (
-                <div className="absolute right-0 z-30 mt-1.5 flex w-44 flex-col gap-0.5 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] p-1">
-                  {(
-                    [
-                      ["MONEY_TRAIL", "Money Trail"],
-                      ["GRAPH", "Link Graph"],
-                      ["TIMELINE", `Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      ref={(el) => {
-                        tabBtnRefs.current[key] = el;
-                      }}
-                      type="button"
-                      onClick={() => {
-                        setActiveTab(key);
-                        setToolsOpen(false);
-                      }}
-                      className={`w-full rounded-[4px] px-3 py-2 text-left text-xs font-medium transition-colors ${
-                        activeTab === key
-                          ? "bg-[#0B1F3B] text-[#F4F1EA]"
-                          : "text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -818,7 +817,7 @@ export default function WorkbenchPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 bg-[#ECE8DF] px-6 py-4">
                 <div>
                   <div className="text-xs font-semibold text-[#0B1F3B]">
-                    Quick Sandbox Modes
+                    Quick Demo Modes
                   </div>
                   <p className="mt-0.5 text-[11px] text-[#455972]">
                     Walk through a 1-by-1 empty story board or inspect the pre-loaded 8-file case.

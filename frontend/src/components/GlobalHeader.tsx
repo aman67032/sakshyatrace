@@ -25,7 +25,11 @@ export function GlobalHeader() {
           {!isHome && (
             <button
               type="button"
-              onClick={() => router.back()}
+              onClick={() => {
+                const evt = new CustomEvent("sakshya:back", { cancelable: true });
+                const notHandled = window.dispatchEvent(evt);
+                if (notHandled) router.back();
+              }}
               aria-label={locale === "hi" ? "वापस जाएं" : "Go back"}
               className="inline-flex min-h-[34px] items-center gap-1 rounded-md px-2 text-sm font-medium text-[#0B1F3B] transition-colors hover:bg-[#BFD3E6]/70 hover:text-[#0B1F3B]"
             >

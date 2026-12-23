@@ -114,7 +114,7 @@ export function CaseStoryOverview({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
       {/* Compact INVESTIGATOR CASE BRIEF */}
-      <section className="rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] p-5 sm:p-6">
+      <section className="rounded-lg border-[1.5px] border-[#BFD3E6] bg-[#F4F1EA] p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
             <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#455972]">
@@ -137,7 +137,7 @@ export function CaseStoryOverview({
           <button
             type="button"
             onClick={() => void handleCopyBrief()}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#BFD3E6] px-4 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-md border-[1.5px] border-[#BFD3E6] bg-[#BFD3E6] px-4 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? "Brief copied" : "Copy Brief"}</span>
@@ -154,7 +154,7 @@ export function CaseStoryOverview({
           ].map((kpi) => (
             <div
               key={kpi.label}
-              className="inline-flex items-baseline gap-2 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#E5EEF6] px-3.5 py-2"
+              className="inline-flex items-baseline gap-2 rounded-md border-[1.5px] border-[#BFD3E6] bg-[#E5EEF6] px-3.5 py-2"
             >
               <span className="font-mono text-base font-bold text-[#0B1F3B] tabular-nums">
                 {kpi.value}
@@ -181,14 +181,14 @@ export function CaseStoryOverview({
                 key={stage.step}
                 type="button"
                 onClick={onOpenEvidence}
-                className="flex flex-col items-start rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] p-3.5 text-left transition-colors hover:bg-[#BFD3E6]/60"
+                className="flex flex-col items-start rounded-lg border-[1.5px] border-[#BFD3E6] bg-[#F4F1EA] p-3.5 text-left transition-colors hover:bg-[#BFD3E6]/60"
               >
                 <div className="flex w-full items-center justify-between gap-2">
                   <span className="inline-flex h-6 w-6 items-center justify-center rounded-sm bg-[#0B1F3B] font-mono text-[11px] font-bold text-[#F4F1EA]">
                     {stage.step}
                   </span>
                   {count > 0 && (
-                    <span className="rounded border border-[#0B1F3B] bg-[#E5EEF6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0B1F3B]">
+                    <span className="rounded border border-[#BFD3E6] bg-[#E5EEF6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0B1F3B]">
                       {count}
                     </span>
                   )}
@@ -206,7 +206,7 @@ export function CaseStoryOverview({
       {/* Short Top Active Parties Row */}
       <section
         aria-labelledby="top-parties-heading"
-        className="rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] p-5"
+        className="rounded-lg border-[1.5px] border-[#BFD3E6] bg-[#F4F1EA] p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2
@@ -229,7 +229,7 @@ export function CaseStoryOverview({
             {topParties.map(([party, count]) => (
               <span
                 key={party}
-                className="inline-flex items-center gap-2 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#E5EEF6] px-3 py-1.5 font-mono text-xs font-medium text-[#0B1F3B]"
+                className="inline-flex items-center gap-2 rounded-md border-[1.5px] border-[#BFD3E6] bg-[#E5EEF6] px-3 py-1.5 font-mono text-xs font-medium text-[#0B1F3B]"
               >
                 <span className="max-w-[180px] truncate">{party}</span>
                 <span className="rounded bg-[#0B1F3B] px-1.5 py-0.5 text-[10px] font-bold text-[#F4F1EA] tabular-nums">
@@ -246,7 +246,7 @@ export function CaseStoryOverview({
         <button
           type="button"
           onClick={onOpenEvidence}
-          className="inline-flex min-h-[48px] items-center gap-2.5 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#0B1F3B] px-6 text-sm font-bold text-[#F4F1EA] transition-colors hover:bg-[#14325B]"
+          className="inline-flex min-h-[48px] items-center gap-2.5 rounded-md border-[1.5px] border-[#BFD3E6] bg-[#0B1F3B] px-6 text-sm font-bold text-[#F4F1EA] transition-colors hover:bg-[#14325B]"
         >
           <span>Open Evidence &amp; Review</span>
           <ArrowRight className="h-4 w-4" />

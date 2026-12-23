@@ -6,13 +6,18 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  FileAudio,
+  FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
   Lock,
+  MessageSquare,
   Search,
   ShieldCheck,
   Upload,
+  Video,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
 import type { CasePayload, ReviewDecision } from "@/lib/types";
 
 interface EvidenceReviewWorkspaceProps {
@@ -47,6 +52,26 @@ function formatCategory(cat: string): string {
     .split("_")
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
+}
+
+function FileTypeIcon({ name }: { name: string }) {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".csv") || lower.endsWith(".xlsx")) {
+    return <FileSpreadsheet className="h-5 w-5 text-[#0B1F3B]" />;
+  }
+  if (lower.endsWith(".wav") || lower.endsWith(".mp3") || lower.endsWith(".m4a")) {
+    return <FileAudio className="h-5 w-5 text-[#0B1F3B]" />;
+  }
+  if (lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".webm")) {
+    return <Video className="h-5 w-5 text-[#0B1F3B]" />;
+  }
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")) {
+    return <ImageIcon className="h-5 w-5 text-[#0B1F3B]" />;
+  }
+  if (lower.includes("whatsapp") || lower.endsWith(".txt")) {
+    return <MessageSquare className="h-5 w-5 text-[#0B1F3B]" />;
+  }
+  return <FileText className="h-5 w-5 text-[#0B1F3B]" />;
 }
 
 export function EvidenceReviewWorkspace({
@@ -124,6 +149,23 @@ export function EvidenceReviewWorkspace({
       .sort((a, b) => b.hits - a.hits);
   }, [events, files]);
 
+  const maxHits = useMemo(
+    () => Math.max(1, ...entities.map((e) => e.hits)),
+    [entities]
+  );
+
+  const entityBreakdown = useMemo(() => {
+    const party = entities.filter((e) => e.type === "PARTY").length;
+    const payment = entities.filter((e) => e.type === "PAYMENT").length;
+    const file = entities.filter((e) => e.type === "FILE").length;
+    const total = Math.max(1, entities.length);
+    return {
+      partyPct: (party / total) * 100,
+      paymentPct: (payment / total) * 100,
+      filePct: (file / total) * 100,
+    };
+  }, [entities]);
+
   const filteredEntities = useMemo(() => {
     const q = entityQuery.trim().toLowerCase();
     return entities.filter((e) => {
@@ -139,6 +181,12 @@ export function EvidenceReviewWorkspace({
     return reviews.find((r) => r.finding_id === findingId)?.action;
   };
 
+  const reviewedCount = useMemo(
+    () => findings.filter((f) => reviewAction(f.finding_id)).length,
+    [findings, reviews]
+  );
+  const reviewPct = findings.length > 0 ? Math.round((reviewedCount / findings.length) * 100) : 0;
+
   const handleDecision = async (
     findingId: string,
     action: "CONFIRMED" | "REJECTED_FALSE_ALARM"
@@ -152,7 +200,7 @@ export function EvidenceReviewWorkspace({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 px-4 py-5 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
       <input
         ref={uploadRef}
         type="file"
@@ -167,31 +215,42 @@ export function EvidenceReviewWorkspace({
         }}
       />
 
-      {/* Single Clean Page 2 Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <BrandLogo className="h-6 w-6" tone="dark" />
-            <span className="text-sm font-bold tracking-tight text-[#0B1F3B]">SakshyaTrace</span>
-          </div>
-          <span className="h-4 w-px bg-[#BFD3E6]" aria-hidden="true" />
-          <span className="font-mono text-xs font-bold text-[#0B1F3B]">{data.case_id}</span>
+      {/* Clean Single Top Bar (no duplicate SakshyaTrace logo, distinct warm shaded surface) */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] px-5 py-4">
+        <div className="flex flex-wrap items-center gap-3.5">
           <button
             type="button"
             onClick={onBackToOverview}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#BFD3E6] px-3 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#BFD3E6] bg-[#BFD3E6] px-3.5 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Case Overview</span>
           </button>
+
+          <div className="flex flex-col">
+            <span className="font-mono text-xs font-bold tracking-tight text-[#0B1F3B]">
+              {data.case_id}
+            </span>
+            <span className="text-[11px] text-[#223854]">
+              {reviewedCount} of {findings.length} reviewed ({reviewPct}%)
+            </span>
+          </div>
+
+          {/* Visual review progress bar */}
+          <div className="hidden h-2.5 w-32 overflow-hidden rounded-full border border-[#BFD3E6] bg-[#F4F1EA] sm:block">
+            <div
+              className="h-full bg-[#0B1F3B] transition-all duration-300"
+              style={{ width: `${reviewPct}%` }}
+            />
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             disabled={busy}
             onClick={() => uploadRef.current?.click()}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#0B1F3B] px-3.5 text-xs font-semibold text-[#F4F1EA] transition-colors hover:bg-[#14325B] disabled:opacity-50"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#BFD3E6] bg-[#0B1F3B] px-4 text-xs font-semibold text-[#F4F1EA] transition-colors hover:bg-[#14325B] disabled:opacity-50"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>{busy ? "Uploading…" : "Upload Evidence"}</span>
@@ -202,7 +261,7 @@ export function EvidenceReviewWorkspace({
               type="button"
               onClick={() => setToolsOpen((v) => !v)}
               aria-expanded={toolsOpen}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] px-3 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#E5EEF6]"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] px-3.5 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#BFD3E6]"
             >
               <span>Tools</span>
               <ChevronDown
@@ -210,7 +269,7 @@ export function EvidenceReviewWorkspace({
               />
             </button>
             {toolsOpen && (
-              <div className="absolute right-0 z-30 mt-1.5 flex w-44 flex-col gap-0.5 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] p-1">
+              <div className="absolute right-0 z-30 mt-2 flex w-48 flex-col gap-0.5 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-1">
                 {(
                   [
                     ["MONEY_TRAIL", "Money Trail"],
@@ -226,7 +285,7 @@ export function EvidenceReviewWorkspace({
                       setToolsOpen(false);
                       onOpenTool(tool);
                     }}
-                    className="w-full rounded px-3 py-2 text-left text-xs font-semibold text-[#0B1F3B] hover:bg-[#BFD3E6]"
+                    className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-[#0B1F3B] hover:bg-[#BFD3E6]"
                   >
                     {label}
                   </button>
@@ -237,22 +296,24 @@ export function EvidenceReviewWorkspace({
         </div>
       </div>
 
-      {/* Three Balanced Columns: Files | Entities | Problems */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {/* Column 1: Files (with compact List | Tree toggle) */}
-        <section className="flex flex-col rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA]">
-          <div className="flex items-center justify-between gap-2 border-b-[1.5px] border-[#0B1F3B] px-4 py-3">
-            <h2 className="text-sm font-bold text-[#0B1F3B]">Files ({files.length})</h2>
+      {/* Three Spacious Balanced Columns (shaded #EAE4D7 containers, crisp #F4F1EA cards inside) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Column 1: Files */}
+        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight text-[#0B1F3B]">
+              Files ({files.length})
+            </h2>
             <div
               role="group"
               aria-label="Files view mode"
-              className="inline-flex overflow-hidden rounded border-[1.5px] border-[#0B1F3B] bg-[#E5EEF6] text-[11px] font-semibold"
+              className="inline-flex overflow-hidden rounded-md border border-[#BFD3E6] bg-[#F4F1EA] text-xs font-semibold"
             >
               <button
                 type="button"
                 aria-pressed={fileViewMode === "LIST"}
                 onClick={() => setFileViewMode("LIST")}
-                className={`px-2 py-0.5 transition-colors ${
+                className={`px-3 py-1 transition-colors ${
                   fileViewMode === "LIST"
                     ? "bg-[#0B1F3B] text-[#F4F1EA]"
                     : "text-[#0B1F3B] hover:bg-[#BFD3E6]"
@@ -264,7 +325,7 @@ export function EvidenceReviewWorkspace({
                 type="button"
                 aria-pressed={fileViewMode === "TREE"}
                 onClick={() => setFileViewMode("TREE")}
-                className={`border-l-[1.5px] border-[#0B1F3B] px-2 py-0.5 transition-colors ${
+                className={`border-l border-[#BFD3E6] px-3 py-1 transition-colors ${
                   fileViewMode === "TREE"
                     ? "bg-[#0B1F3B] text-[#F4F1EA]"
                     : "text-[#0B1F3B] hover:bg-[#BFD3E6]"
@@ -275,62 +336,66 @@ export function EvidenceReviewWorkspace({
             </div>
           </div>
 
-          <div className="flex max-h-[560px] flex-col divide-y divide-[#BFD3E6] overflow-y-auto">
+          <div className="flex max-h-[620px] flex-col gap-3 overflow-y-auto pr-1">
             {files.map((file) => {
               const fileFindings = findingsByFile.get(file.file_id) ?? [];
               const alerts = alertCountByFile.get(file.file_id) ?? 0;
               const isExpanded = expandedFileIds[file.file_id] ?? true;
 
               return (
-                <div key={file.file_id} className="px-4 py-3">
-                  <div className="flex items-start justify-between gap-2">
+                <div
+                  key={file.file_id}
+                  className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4 transition-colors hover:border-[#BFD3E6]"
+                >
+                  <div className="flex items-start justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => {
                         if (fileViewMode === "TREE") toggleFileNode(file.file_id);
                       }}
-                      className={`flex min-w-0 items-start gap-1.5 text-left ${
+                      className={`flex min-w-0 items-start gap-3 text-left ${
                         fileViewMode === "TREE" ? "cursor-pointer" : "cursor-default"
                       }`}
                     >
-                      {fileViewMode === "TREE" && (
-                        <span className="mt-0.5 shrink-0 text-[#0B1F3B]">
-                          {isExpanded ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          )}
-                        </span>
-                      )}
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#BFD3E6] bg-[#BFD3E6]">
+                        <FileTypeIcon name={file.original_name} />
+                      </span>
                       <div className="min-w-0">
-                        <div className="truncate font-mono text-xs font-bold text-[#0B1F3B]">
-                          {file.original_name}
+                        <div className="flex items-center gap-1">
+                          {fileViewMode === "TREE" &&
+                            (isExpanded ? (
+                              <ChevronDown className="h-4 w-4 shrink-0 text-[#0B1F3B]" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 shrink-0 text-[#0B1F3B]" />
+                            ))}
+                          <span className="truncate font-mono text-xs font-bold text-[#0B1F3B]">
+                            {file.original_name}
+                          </span>
                         </div>
-                        <div className="mt-0.5 text-[11px] text-[#455972]">
+                        <div className="mt-1 text-[11px] text-[#455972]">
                           {file.source_type || "Evidence"}
                           {fileViewMode === "TREE" && ` · ${fileFindings.length} linked`}
                         </div>
                       </div>
                     </button>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded border border-[#0B1F3B] bg-[#E5EEF6] px-1.5 py-0.5 text-[10px] font-semibold text-[#0B1F3B]">
-                        <Lock className="h-2.5 w-2.5" />
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-0.5 text-[11px] font-semibold text-[#0B1F3B]">
+                        <Lock className="h-3 w-3" />
                         Vault
                       </span>
                       {alerts > 0 && (
-                        <span className="rounded border border-[#940400] bg-[#F9E6E5] px-1.5 py-0.5 text-[10px] font-bold text-[#940400]">
+                        <span className="rounded border border-[#940400]/45 bg-[#F9E6E5] px-2 py-0.5 text-[11px] font-bold text-[#940400]">
                           {alerts} {alerts === 1 ? "alert" : "alerts"}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Nested Problems & Graph jump in Tree mode */}
                   {fileViewMode === "TREE" && isExpanded && (
-                    <div className="mt-2.5 ml-2 flex flex-col gap-1.5 border-l-[1.5px] border-[#0B1F3B]/30 pl-3">
+                    <div className="mt-3 ml-3 flex flex-col gap-2 border-l border-[#BFD3E6] pl-3.5">
                       {fileFindings.length === 0 ? (
-                        <p className="py-1 text-[11px] text-[#455972]">
+                        <p className="py-1 text-xs text-[#455972]">
                           No linked problems on this file.
                         </p>
                       ) : (
@@ -339,13 +404,11 @@ export function EvidenceReviewWorkspace({
                             key={f.finding_id}
                             type="button"
                             onClick={() => onInspectProof(f.finding_id)}
-                            className="flex w-full items-start justify-between gap-2 rounded border border-[#BFD3E6] bg-[#E5EEF6]/60 px-2.5 py-1.5 text-left text-[11px] text-[#0B1F3B] transition-colors hover:border-[#0B1F3B] hover:bg-[#BFD3E6]/70"
+                            className="flex w-full items-center justify-between gap-2 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-3 py-2 text-left text-xs font-semibold text-[#0B1F3B] hover:border-[#BFD3E6] hover:bg-[#BFD3E6]"
                           >
-                            <span className="line-clamp-2 font-medium leading-snug">
-                              {formatCategory(f.category)}
-                            </span>
+                            <span className="line-clamp-1">{formatCategory(f.category)}</span>
                             {f.is_alert && (
-                              <span className="shrink-0 rounded border border-[#940400] bg-[#F9E6E5] px-1 py-0.5 text-[9px] font-bold text-[#940400]">
+                              <span className="shrink-0 rounded border border-[#940400]/45 bg-[#F9E6E5] px-1.5 py-0.5 text-[10px] font-bold text-[#940400]">
                                 Alert
                               </span>
                             )}
@@ -355,7 +418,7 @@ export function EvidenceReviewWorkspace({
                       <button
                         type="button"
                         onClick={() => onOpenTool("GRAPH", file.original_name)}
-                        className="mt-0.5 w-fit text-[11px] font-bold text-[#0B1F3B] underline underline-offset-2 hover:text-[#940400]"
+                        className="mt-1 w-fit text-xs font-bold text-[#0B1F3B] underline underline-offset-2 hover:text-[#940400]"
                       >
                         Filter in Link Graph →
                       </button>
@@ -368,79 +431,105 @@ export function EvidenceReviewWorkspace({
         </section>
 
         {/* Column 2: Entities */}
-        <section className="flex flex-col rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA]">
-          <div className="border-b-[1.5px] border-[#0B1F3B] px-4 py-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#0B1F3B]">
-                Entities ({entities.length})
-              </h2>
-              <span className="font-mono text-[11px] text-[#455972]">
-                {filteredEntities.length} shown
-              </span>
-            </div>
-            <div className="relative mt-2.5">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#455972]" />
-              <input
-                type="text"
-                value={entityQuery}
-                onChange={(e) => setEntityQuery(e.target.value)}
-                placeholder="Search party, UTR, file…"
-                className="w-full rounded-md border-[1.5px] border-[#0B1F3B] bg-[#E5EEF6]/60 py-1.5 pr-2.5 pl-8 text-xs text-[#0B1F3B] placeholder:text-[#455972] focus:outline-none"
-              />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(
-                [
-                  ["ALL", "All"],
-                  ["PARTY", "Parties"],
-                  ["PAYMENT", "Bank / UPI"],
-                  ["FILE", "Files"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setEntityFilter(key)}
-                  className={`rounded border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                    entityFilter === key
-                      ? "border-[#0B1F3B] bg-[#0B1F3B] text-[#F4F1EA]"
-                      : "border-[#0B1F3B] bg-[#BFD3E6]/60 text-[#0B1F3B] hover:bg-[#BFD3E6]"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight text-[#0B1F3B]">
+              Entities ({entities.length})
+            </h2>
+            <span className="font-mono text-xs font-medium text-[#223854]">
+              {filteredEntities.length} shown
+            </span>
           </div>
 
-          <div className="flex max-h-[468px] flex-col divide-y divide-[#BFD3E6] overflow-y-auto">
-            {filteredEntities.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
-                <div className="min-w-0">
-                  <div className="truncate font-mono text-xs font-medium text-[#0B1F3B]">
-                    {item.label}
-                  </div>
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[#455972]">
-                    {item.type}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onOpenTool("GRAPH", item.label)}
-                    title={`Open ${item.label} in Link Graph`}
-                    className="rounded border border-[#BFD3E6] px-1.5 py-0.5 text-[10px] font-semibold text-[#0B1F3B] hover:border-[#0B1F3B] hover:bg-[#BFD3E6]"
-                  >
-                    Graph
-                  </button>
-                  <span className="rounded border border-[#0B1F3B] bg-[#E5EEF6] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0B1F3B] tabular-nums">
-                    {item.hits}
-                  </span>
-                </div>
-              </div>
+          {/* Visual entity breakdown bar */}
+          <div
+            className="mb-4 flex h-2.5 w-full overflow-hidden rounded-full border border-[#BFD3E6] bg-[#F4F1EA]"
+            aria-label="Entity type distribution"
+          >
+            <div style={{ width: `${entityBreakdown.partyPct}%` }} className="bg-[#0B1F3B]" title="Parties" />
+            <div style={{ width: `${entityBreakdown.paymentPct}%` }} className="bg-[#940400]" title="Bank / UPI" />
+            <div style={{ width: `${entityBreakdown.filePct}%` }} className="bg-[#BFD3E6]" title="Files" />
+          </div>
+
+          <div className="relative mb-3">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#455972]" />
+            <input
+              type="text"
+              value={entityQuery}
+              onChange={(e) => setEntityQuery(e.target.value)}
+              placeholder="Search party, UTR, file…"
+              className="w-full rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] py-2 pr-3 pl-10 text-xs text-[#0B1F3B] placeholder:text-[#455972] focus:outline-none"
+            />
+          </div>
+
+          <div className="mb-4 flex flex-wrap gap-2">
+            {(
+              [
+                ["ALL", "All"],
+                ["PARTY", "Parties"],
+                ["PAYMENT", "Bank / UPI"],
+                ["FILE", "Files"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setEntityFilter(key)}
+                className={`rounded-md border-[1.5px] px-3 py-1 text-xs font-semibold transition-colors ${
+                  entityFilter === key
+                    ? "border-[#BFD3E6] bg-[#0B1F3B] text-[#F4F1EA]"
+                    : "border-[#BFD3E6] bg-[#BFD3E6] text-[#0B1F3B] hover:bg-[#E5EEF6]"
+                }`}
+              >
+                {label}
+              </button>
             ))}
+          </div>
+
+          <div className="flex max-h-[480px] flex-col gap-3 overflow-y-auto pr-1">
+            {filteredEntities.map((item) => {
+              const barPct = Math.max(8, Math.round((item.hits / maxHits) * 100));
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4 transition-colors hover:border-[#BFD3E6]"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate font-mono text-xs font-bold text-[#0B1F3B]">
+                        {item.label}
+                      </div>
+                      <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#455972]">
+                        {item.type}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenTool("GRAPH", item.label)}
+                        className="rounded-md border border-[#BFD3E6] bg-[#BFD3E6] px-2.5 py-1 text-xs font-semibold text-[#0B1F3B] hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
+                      >
+                        Graph
+                      </button>
+                      <span className="rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-1 font-mono text-xs font-bold text-[#0B1F3B] tabular-nums">
+                        {item.hits}
+                      </span>
+                    </div>
+                  </div>
+                  {/* Visual activity frequency bar */}
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5EEF6]">
+                    <div
+                      className={`h-full rounded-full ${
+                        item.type === "PAYMENT" ? "bg-[#940400]" : "bg-[#0B1F3B]"
+                      }`}
+                      style={{ width: `${barPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
             {filteredEntities.length === 0 && (
-              <div className="px-4 py-8 text-center text-xs text-[#455972]">
+              <div className="rounded-lg border border-dashed border-[#BFD3E6] bg-[#F4F1EA] px-4 py-10 text-center text-sm text-[#455972]">
                 No matching entities.
               </div>
             )}
@@ -448,35 +537,45 @@ export function EvidenceReviewWorkspace({
         </section>
 
         {/* Column 3: Problems */}
-        <section className="flex flex-col rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA]">
-          <div className="flex items-center justify-between border-b-[1.5px] border-[#0B1F3B] px-4 py-3">
-            <h2 className="text-sm font-bold text-[#0B1F3B]">
+        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight text-[#0B1F3B]">
               Problems ({findings.length})
             </h2>
-            <span className="font-mono text-[11px] text-[#455972]">
-              {findings.filter((f) => reviewAction(f.finding_id)).length} reviewed
+            <span className="font-mono text-xs font-medium text-[#223854]">
+              {reviewedCount} reviewed
             </span>
           </div>
 
-          <div className="flex max-h-[560px] flex-col divide-y divide-[#BFD3E6] overflow-y-auto">
+          <div className="flex max-h-[620px] flex-col gap-3.5 overflow-y-auto pr-1">
             {findings.map((f) => {
               const action = reviewAction(f.finding_id);
               const isSaving = savingId === f.finding_id;
+              const isAlert = f.is_alert && !action;
               return (
-                <article key={f.finding_id} className="flex flex-col gap-2.5 px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-xs font-bold leading-snug text-[#0B1F3B]">
+                <article
+                  key={f.finding_id}
+                  className={`flex flex-col gap-3 rounded-lg border border-[#BFD3E6] border-l-[5px] bg-[#F4F1EA] p-4 sm:p-5 ${
+                    action === "CONFIRMED"
+                      ? "border-l-[#0B1F3B]"
+                      : isAlert || action === "REJECTED_FALSE_ALARM"
+                        ? "border-l-[#940400]"
+                        : "border-l-[#BFD3E6]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <h3 className="text-[13px] font-bold leading-snug text-[#0B1F3B]">
                       {formatCategory(f.category)}
                     </h3>
                     <span
-                      className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
                         action === "CONFIRMED"
-                          ? "border-[#0B1F3B] bg-[#0B1F3B] text-[#F4F1EA]"
+                          ? "border-[#BFD3E6] bg-[#0B1F3B] text-[#F4F1EA]"
                           : action === "REJECTED_FALSE_ALARM" || action === "DISMISSED_BENIGN"
-                            ? "border-[#940400] bg-[#F9E6E5] text-[#940400]"
+                            ? "border-[#940400]/45 bg-[#F9E6E5] text-[#940400]"
                             : f.is_alert
-                              ? "border-[#940400] bg-[#F9E6E5] text-[#940400]"
-                              : "border-[#0B1F3B] bg-[#E5EEF6] text-[#0B1F3B]"
+                              ? "border-[#940400]/45 bg-[#F9E6E5] text-[#940400]"
+                              : "border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]"
                       }`}
                     >
                       {action
@@ -493,33 +592,33 @@ export function EvidenceReviewWorkspace({
                     </span>
                   </div>
 
-                  <p className="line-clamp-2 text-xs leading-relaxed text-[#223854]">
+                  <p className="line-clamp-3 text-xs leading-relaxed text-[#223854]">
                     {f.summary}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
                       disabled={busy || isSaving}
                       onClick={() => void handleDecision(f.finding_id, "CONFIRMED")}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded border-[1.5px] border-[#0B1F3B] bg-[#0B1F3B] px-2.5 text-[11px] font-semibold text-[#F4F1EA] hover:bg-[#14325B] disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#0B1F3B] px-3.5 text-xs font-semibold text-[#F4F1EA] hover:bg-[#14325B] disabled:opacity-50"
                     >
-                      <Check className="h-3 w-3" />
+                      <Check className="h-3.5 w-3.5" />
                       Confirm
                     </button>
                     <button
                       type="button"
                       disabled={busy || isSaving}
                       onClick={() => void handleDecision(f.finding_id, "REJECTED_FALSE_ALARM")}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded border-[1.5px] border-[#940400] bg-[#F9E6E5] px-2.5 text-[11px] font-semibold text-[#940400] hover:bg-[#940400] hover:text-[#F4F1EA] disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#940400]/45/45 bg-[#F9E6E5] px-3.5 text-xs font-semibold text-[#940400] hover:bg-[#940400] hover:text-[#F4F1EA] disabled:opacity-50"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-3.5 w-3.5" />
                       Reject
                     </button>
                     <button
                       type="button"
                       onClick={() => onInspectProof(f.finding_id)}
-                      className="ml-auto inline-flex min-h-[30px] items-center text-[11px] font-bold text-[#0B1F3B] underline underline-offset-2 hover:text-[#940400]"
+                      className="ml-auto inline-flex min-h-[38px] items-center text-xs font-bold text-[#0B1F3B] underline underline-offset-2 hover:text-[#940400]"
                     >
                       Inspect proof →
                     </button>
@@ -531,42 +630,42 @@ export function EvidenceReviewWorkspace({
         </section>
       </div>
 
-      {/* Progressive Disclosure: Collapsed Technical proof & SHA-256 drawer */}
-      <section className="rounded-lg border-[1.5px] border-[#0B1F3B] bg-[#F4F1EA]">
+      {/* Collapsed Technical proof & SHA-256 drawer */}
+      <section className="rounded-xl border border-[#BFD3E6] bg-[#F4F1EA]">
         <button
           type="button"
           onClick={() => setProofDrawerOpen((v) => !v)}
           aria-expanded={proofDrawerOpen}
-          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-[#0B1F3B] hover:bg-[#E5EEF6]/60"
+          className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-bold text-[#0B1F3B] hover:bg-[#BFD3E6]/40"
         >
-          <span className="inline-flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#0B1F3B]" />
+          <span className="inline-flex items-center gap-2.5">
+            <ShieldCheck className="h-5 w-5 text-[#0B1F3B]" />
             <span>Technical proof &amp; SHA-256</span>
-            <span className="font-mono font-normal text-[#455972]">
+            <span className="font-mono text-xs font-normal text-[#455972]">
               ({files.length} hashes · {reviews.length} audit entries)
             </span>
           </span>
           {proofDrawerOpen ? (
-            <ChevronDown className="h-4 w-4" />
+            <ChevronDown className="h-5 w-5" />
           ) : (
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-5 w-5" />
           )}
         </button>
 
         {proofDrawerOpen && (
-          <div className="grid grid-cols-1 gap-5 border-t-[1.5px] border-[#0B1F3B] p-4 font-mono text-[11px] text-[#223854] lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 border-t border-[#BFD3E6] p-5 font-mono text-xs text-[#223854] lg:grid-cols-2">
             <div>
-              <h3 className="mb-2 font-sans text-xs font-bold text-[#0B1F3B]">
+              <h3 className="mb-3 font-sans text-sm font-bold text-[#0B1F3B]">
                 File SHA-256 Digests
               </h3>
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 {files.map((f) => (
                   <div
                     key={f.file_id}
-                    className="rounded border border-[#BFD3E6] bg-[#E5EEF6]/60 p-2.5"
+                    className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-3"
                   >
                     <div className="font-semibold text-[#0B1F3B]">{f.original_name}</div>
-                    <div className="mt-0.5 break-all text-[#455972]">
+                    <div className="mt-1 break-all text-[#455972]">
                       {f.sha256_hash ?? "Pending hash"}
                     </div>
                   </div>
@@ -575,7 +674,7 @@ export function EvidenceReviewWorkspace({
             </div>
 
             <div>
-              <h3 className="mb-2 font-sans text-xs font-bold text-[#0B1F3B]">
+              <h3 className="mb-3 font-sans text-sm font-bold text-[#0B1F3B]">
                 Audit Review Chain ({data.audit_chain_valid ? "Valid" : "Tampered"})
               </h3>
               {reviews.length === 0 ? (
@@ -584,16 +683,16 @@ export function EvidenceReviewWorkspace({
                   the chain.
                 </p>
               ) : (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2.5">
                   {reviews.map((r, idx) => (
                     <div
                       key={`${r.finding_id}-${idx}`}
-                      className="rounded border border-[#BFD3E6] bg-[#E5EEF6]/60 p-2.5"
+                      className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-3"
                     >
                       <div className="font-semibold text-[#0B1F3B]">
                         {r.action} · {r.finding_id}
                       </div>
-                      <div className="mt-0.5 text-[#455972]">
+                      <div className="mt-1 text-[#455972]">
                         {r.reviewer_id} · {r.note || "No note"}
                       </div>
                     </div>
