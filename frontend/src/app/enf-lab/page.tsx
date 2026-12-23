@@ -109,6 +109,15 @@ export default function EnfLabPage() {
               <strong className="font-semibold text-[#0B1F3B]">105.75-minute collapsed Indian 50 Hz reference</strong>{" "}
               and spotlight exact frequency jumps where a cut or splice occurred.
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/enf-archive"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#0B1F3B] px-4 text-xs font-semibold text-[#F4F1EA] transition-colors hover:bg-[#14325B]"
+              >
+                <span>Open Live 50 Hz Reference Archive (Record &amp; Save New Windows)</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
 
           {/* Live Collapsed Reference Telemetry Box */}

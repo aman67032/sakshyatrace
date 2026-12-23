@@ -131,6 +131,25 @@ export async function ensureSchema(): Promise<void> {
           created_at_utc TEXT NOT NULL
         )
       `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS enf_references (
+          id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          start_ist TEXT NOT NULL,
+          end_ist TEXT NOT NULL,
+          duration_sec INTEGER NOT NULL,
+          harmonic_hz INTEGER NOT NULL,
+          snr_db REAL NOT NULL,
+          mean_freq_hz REAL NOT NULL,
+          min_freq_hz REAL NOT NULL,
+          max_freq_hz REAL NOT NULL,
+          freqs_json JSONB NOT NULL,
+          source_name TEXT NOT NULL,
+          source_sha256 TEXT NOT NULL,
+          created_at_utc TEXT NOT NULL
+        )
+      `;
     })().catch((err) => {
       schemaPromise = null;
       throw err;
@@ -652,4 +671,117 @@ export async function purgeExpiredSandboxes(maxAgeHours = 24): Promise<void> {
 
 export function getSeedFileById(fileId: string): EvidenceFile | undefined {
   return CASE_SEED.evidence_files.find((f) => f.file_id === fileId);
+}
+
+export interface StoredEnfReference {
+  id: string;
+  label: string;
+  start_ist: string;
+  end_ist: string;
+  duration_sec: number;
+  harmonic_hz: number;
+  snr_db: number;
+  mean_freq_hz: number;
+  min_freq_hz: number;
+  max_freq_hz: number;
+  freqs: number[];
+  source_name: string;
+  source_sha256: string;
+  created_at_utc: string;
+  storage?: "neon" | "local";
+}
+
+export async function listEnfReferences(): Promise<StoredEnfReference[]> {
+  await ensureSchema();
+  const sql = getSql();
+  const rows = await sql`
+    SELECT id, label, start_ist, end_ist, duration_sec, harmonic_hz, snr_db,
+           mean_freq_hz, min_freq_hz, max_freq_hz, freqs_json,
+           source_name, source_sha256, created_at_utc
+    FROM enf_references
+    ORDER BY created_at_utc DESC
+    LIMIT 60
+  `;
+  return rows.map((r) => ({
+    id: String(r.id),
+    label: String(r.label),
+    start_ist: String(r.start_ist),
+    end_ist: String(r.end_ist),
+    duration_sec: Number(r.duration_sec),
+    harmonic_hz: Number(r.harmonic_hz),
+    snr_db: Number(r.snr_db),
+    mean_freq_hz: Number(r.mean_freq_hz),
+    min_freq_hz: Number(r.min_freq_hz),
+    max_freq_hz: Number(r.max_freq_hz),
+    freqs: Array.isArray(r.freqs_json) ? (r.freqs_json as number[]) : [],
+    source_name: String(r.source_name),
+    source_sha256: String(r.source_sha256),
+    created_at_utc: String(r.created_at_utc),
+    storage: "neon",
+  }));
+}
+
+export async function saveEnfReference(input: {
+  label: string;
+  start_ist: string;
+  end_ist: string;
+  harmonic_hz: number;
+  snr_db: number;
+  freqs: number[];
+  source_name: string;
+  source_sha256: string;
+}): Promise<StoredEnfReference> {
+  await ensureSchema();
+  const sql = getSql();
+  const roundedFreqs = input.freqs.map((v) => Number(v.toFixed(5)));
+  const duration_sec = roundedFreqs.length;
+  const mean_freq_hz = Number(
+    (roundedFreqs.reduce((a, b) => a + b, 0) / Math.max(1, duration_sec)).toFixed(5)
+  );
+  const min_freq_hz = Math.min(...roundedFreqs);
+  const max_freq_hz = Math.max(...roundedFreqs);
+  const created_at_utc = new Date().toISOString();
+  const id = `ENF-${sha256Hex(`${input.source_sha256}:${input.start_ist}:${created_at_utc}`).slice(0, 10).toUpperCase()}`;
+
+  await sql`
+    INSERT INTO enf_references (
+      id, label, start_ist, end_ist, duration_sec, harmonic_hz, snr_db,
+      mean_freq_hz, min_freq_hz, max_freq_hz, freqs_json,
+      source_name, source_sha256, created_at_utc
+    )
+    VALUES (
+      ${id}, ${input.label}, ${input.start_ist}, ${input.end_ist},
+      ${duration_sec}, ${input.harmonic_hz}, ${input.snr_db},
+      ${mean_freq_hz}, ${min_freq_hz}, ${max_freq_hz},
+      ${JSON.stringify(roundedFreqs)}::jsonb,
+      ${input.source_name}, ${input.source_sha256}, ${created_at_utc}
+    )
+  `;
+
+  return {
+    id,
+    label: input.label,
+    start_ist: input.start_ist,
+    end_ist: input.end_ist,
+    duration_sec,
+    harmonic_hz: input.harmonic_hz,
+    snr_db: input.snr_db,
+    mean_freq_hz,
+    min_freq_hz,
+    max_freq_hz,
+    freqs: roundedFreqs,
+    source_name: input.source_name,
+    source_sha256: input.source_sha256,
+    created_at_utc,
+    storage: "neon",
+  };
+}
+
+export async function deleteEnfReference(id: string): Promise<boolean> {
+  await ensureSchema();
+  const sql = getSql();
+  const rows = await sql`
+    DELETE FROM enf_references WHERE id = ${id} RETURNING id
+  `;
+  return rows.length > 0;
 }
