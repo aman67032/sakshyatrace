@@ -1,0 +1,542 @@
+"""Render a crisp, strictly black-and-white academic-style PDF matching
+docs/submission/sakshyatrace_documentation.tex (Times serif + booktabs rules +
+Courier code blocks + numbered headings/tables/equations, zero color).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import (
+    HRFlowable,
+    PageBreak,
+    Paragraph,
+    Preformatted,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation.pdf"
+
+BLACK = colors.black
+GRAY = colors.HexColor("#444444")
+
+
+def _booktabs_table(data, col_widths, font_size=8.6) -> Table:
+    tbl = Table(data, colWidths=col_widths, repeatRows=1)
+    tbl.setStyle(
+        TableStyle(
+            [
+                ("FONTNAME", (0, 0), (-1, 0), "Times-Bold"),
+                ("FONTNAME", (0, 1), (-1, -1), "Times-Roman"),
+                ("FONTSIZE", (0, 0), (-1, -1), font_size),
+                ("LEADING", (0, 0), (-1, -1), font_size + 2.6),
+                ("TEXTCOLOR", (0, 0), (-1, -1), BLACK),
+                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LINEABOVE", (0, 0), (-1, 0), 1.1, BLACK),
+                ("LINEBELOW", (0, 0), (-1, 0), 0.7, BLACK),
+                ("LINEBELOW", (0, -1), (-1, -1), 1.1, BLACK),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    return tbl
+
+
+def _page_number(canvas, doc) -> None:
+    canvas.saveState()
+    canvas.setFont("Times-Roman", 9.5)
+    canvas.setFillColor(BLACK)
+    canvas.drawCentredString(A4[0] / 2.0, 0.55 * inch, str(doc.page))
+    canvas.restoreState()
+
+
+def build_pdf() -> None:
+    OUT_PDF.parent.mkdir(parents=True, exist_ok=True)
+    doc = SimpleDocTemplate(
+        str(OUT_PDF),
+        pagesize=A4,
+        leftMargin=0.85 * inch,
+        rightMargin=0.85 * inch,
+        topMargin=0.85 * inch,
+        bottomMargin=0.85 * inch,
+        title="SakshyaTrace Technical Submission Documentation",
+        author="Surakshit Bharat Innovation Challenge",
+    )
+
+    content_w = A4[0] - 1.70 * inch
+
+    st_title = ParagraphStyle(
+        "Title", fontName="Times-Bold", fontSize=16.5, leading=21, alignment=TA_CENTER, spaceAfter=8
+    )
+    st_author = ParagraphStyle(
+        "Author", fontName="Times-Roman", fontSize=11, leading=14.5, alignment=TA_CENTER, spaceAfter=4
+    )
+    st_date = ParagraphStyle(
+        "Date", fontName="Times-Roman", fontSize=10.5, leading=13, alignment=TA_CENTER, spaceAfter=18
+    )
+    st_abs_hdr = ParagraphStyle(
+        "AbsHdr", fontName="Times-Bold", fontSize=10.5, leading=13, alignment=TA_CENTER, spaceAfter=5
+    )
+    st_abs = ParagraphStyle(
+        "Abs",
+        fontName="Times-Roman",
+        fontSize=9.8,
+        leading=13.6,
+        alignment=TA_JUSTIFY,
+        leftIndent=24,
+        rightIndent=24,
+        spaceAfter=14,
+    )
+    st_h1 = ParagraphStyle(
+        "H1", fontName="Times-Bold", fontSize=13, leading=17, spaceBefore=14, spaceAfter=5, keepWithNext=True
+    )
+    st_h2 = ParagraphStyle(
+        "H2", fontName="Times-Bold", fontSize=11, leading=14.5, spaceBefore=10, spaceAfter=3, keepWithNext=True
+    )
+    st_body = ParagraphStyle(
+        "Body", fontName="Times-Roman", fontSize=10, leading=13.8, alignment=TA_JUSTIFY, spaceAfter=6
+    )
+    st_bullet = ParagraphStyle(
+        "Bullet",
+        fontName="Times-Roman",
+        fontSize=9.8,
+        leading=13.4,
+        alignment=TA_JUSTIFY,
+        leftIndent=16,
+        firstLineIndent=-9,
+        spaceAfter=3.5,
+    )
+    st_eq = ParagraphStyle(
+        "Eq", fontName="Times-Italic", fontSize=10.2, leading=14, alignment=TA_CENTER, spaceBefore=5, spaceAfter=6
+    )
+    st_cap = ParagraphStyle(
+        "Cap", fontName="Times-Bold", fontSize=9.2, leading=12, alignment=TA_CENTER, spaceBefore=8, spaceAfter=4, keepWithNext=True
+    )
+    st_code = ParagraphStyle(
+        "Code",
+        fontName="Courier",
+        fontSize=8.3,
+        leading=11,
+        leftIndent=8,
+        rightIndent=8,
+        spaceBefore=4,
+        spaceAfter=4,
+        textColor=BLACK,
+    )
+    st_toc_item = ParagraphStyle(
+        "Toc", fontName="Times-Roman", fontSize=10.2, leading=15, alignment=TA_LEFT, leftIndent=4
+    )
+    st_toc_sub = ParagraphStyle(
+        "TocSub", fontName="Times-Roman", fontSize=9.6, leading=13.8, alignment=TA_LEFT, leftIndent=20
+    )
+
+    S = []
+
+    # ---- TITLE PAGE ----
+    S.append(Spacer(1, 0.35 * inch))
+    S.append(Paragraph("SakshyaTrace: Verifiable Timeline, Tamper, Money-Trail,<br/>and 50 Hz ENF Forensic Triage System", st_title))
+    S.append(Paragraph("Surakshit Bharat Innovation Challenge — Technical Submission Documentation", st_author))
+    S.append(Paragraph("December 23, 2026", st_date))
+
+    S.append(Paragraph("Abstract", st_abs_hdr))
+    S.append(
+        Paragraph(
+            "SakshyaTrace is a privacy-preserving, offline-capable digital forensics and cyber-crime triage platform "
+            "built for citizens (Helpline 1930) and authorized police investigators. Unlike black-box AI detectors "
+            "that produce unexplainable verdicts, SakshyaTrace anchors every finding to verifiable cryptographic "
+            "hashes (SHA-256), byte/line/timestamp source locators, deterministic signal and accounting formulas, "
+            "and competing alternative explanations (“The Other Side”). All machine-learning outputs are explicitly "
+            "scoped as <font face='Courier' size='9'>DECISION_SUPPORT_ONLY</font> and require human sign-off prior "
+            "to export into an unsigned Bharatiya Sakshya Adhiniyam (BSA) Section 63(4) Part-A draft worksheet. "
+            "This document describes the system architecture, implemented forensic engines, empirical validation "
+            "results across real multi-phone Indian 50 Hz recordings and synthetic benchmarks, privacy verification, "
+            "known limitations, and reproducibility instructions.",
+            st_abs,
+        )
+    )
+    S.append(HRFlowable(width="100%", thickness=0.6, color=BLACK, spaceBefore=6, spaceAfter=12))
+
+    # ---- CONTENTS ----
+    S.append(Paragraph("Contents", st_h1))
+    toc = [
+        ("1", "Introduction and Problem Statement", False),
+        ("2", "System Architecture", False),
+        ("3", "Core Forensic Modules", False),
+        ("3.1", "Multi-Harmonic Indian 50 Hz ENF Engine", True),
+        ("3.2", "Self-Hosted Speech-to-Text PIN/OTP/CVV Scanner", True),
+        ("3.3", "Evidence Firewall", True),
+        ("3.4", "Victim-Rupee Money Trail Tracer", True),
+        ("3.5", "Claim Ledger and “The Other Side”", True),
+        ("3.6", "Chain of Custody and BSA Section 63(4) Bundle", True),
+        ("4", "Prototype Experimental Results", False),
+        ("4.1", "Real Indian 50 Hz ENF Field Collapse (Multi-Phone Validation)", True),
+        ("4.2", "Blind 3rd-Phone Timestamp Recovery and Multi-Cut Splice Detection", True),
+        ("4.3", "Synthetic ENF Splice Stress Test", True),
+        ("4.4", "Machine-Learning Model Evaluations", True),
+        ("4.5", "SakshyaBench-IN v1.0 Deterministic Gate Suite", True),
+        ("4.6", "Self-Hosted Speech-to-Text Verification (faster-whisper)", True),
+        ("5", "Privacy and Security Verification", False),
+        ("6", "Limitations and Honest Boundaries", False),
+        ("7", "Reproducibility", False),
+        ("8", "Conclusion", False),
+    ]
+    for num, label, is_sub in toc:
+        S.append(Paragraph(f"{num} &nbsp;&nbsp; {label}", st_toc_sub if is_sub else st_toc_item))
+    S.append(PageBreak())
+
+    # ---- SECTION 1 ----
+    S.append(Paragraph("1 &nbsp; Introduction and Problem Statement", st_h1))
+    S.append(
+        Paragraph(
+            "Cyber-financial fraud investigations in India frequently depend on heterogeneous, user-forwarded digital "
+            "evidence: payment screenshots, PDF receipts, bank CSV exports, WhatsApp chat transcripts, voice notes, "
+            "and smartphone videos. Investigators face four recurring technical failures:",
+            st_body,
+        )
+    )
+    for idx, (lead, rest) in enumerate(
+        [
+            (
+                "Metadata stripping by messaging platforms.",
+                "Forwarding an image or video through WhatsApp re-encodes media and removes EXIF/GPS container tags, defeating naive metadata-based tamper detectors.",
+            ),
+            (
+                "Adversarial and deceptive documents.",
+                "Forged PDFs may contain hidden white-on-white text, invisible rendering modes (3 Tr), micro-font overlays, bidirectional Unicode overrides, mixed-script UPI homographs, or prompt-injection payloads.",
+            ),
+            (
+                "Mixed funds in mule accounts.",
+                "When stolen victim funds commingle with legitimate balances in a mule account, naive account-wide freezes harm innocent account holders; investigators require defensible proportional lien ranges.",
+            ),
+            (
+                "Privacy risk and unexplainable AI.",
+                "Uploading sensitive victim call recordings and screenshots to third-party cloud APIs introduces data-leak risk, while ungrounded AI classifications are unsuitable for courtroom scrutiny.",
+            ),
+        ],
+        1,
+    ):
+        S.append(Paragraph(f"{idx}. &nbsp; <b>{lead}</b> {rest}", st_bullet))
+    S.append(
+        Paragraph(
+            "SakshyaTrace addresses these gaps through a dual-surface architecture: a zero-upload client-side citizen "
+            "triage interface (<font face='Courier' size='9'>/verify</font>) paired with an investigator workbench "
+            "(<font face='Courier' size='9'>/workbench</font>) backed by deterministic Python forensic modules, "
+            "self-hosted GPU-trained ENF models, and an offline-verifiable BSA Section 63(4) audit bundle.",
+            st_body,
+        )
+    )
+
+    # ---- SECTION 2 ----
+    S.append(Paragraph("2 &nbsp; System Architecture", st_h1))
+    S.append(
+        Paragraph(
+            "SakshyaTrace separates public citizen triage, authenticated investigation, and sovereign persistence across three trust zones:",
+            st_body,
+        )
+    )
+    for lead, rest in [
+        (
+            "Citizen Zero-Upload Edge (/verify):",
+            "Executes SHA-256 hashing, EXIF/PDF/CSV/WhatsApp checks, Hinglish scam intent scoring, pixel/container analysis, and 50/100 Hz ENF audio extraction directly inside the browser sandbox under a strict Content Security Policy (form-action 'none'). An optional, explicitly disclosed speech-to-text toggle allows opt-in PIN/OTP/CVV detection via a self-hosted faster-whisper container.",
+        ),
+        (
+            "Investigator Workbench (/workbench):",
+            "Next.js frontend coupled with a FastAPI forensic backend (backend/api.py) and isolated case vaults. Supports evidence upload, finding triage with competing hypotheses (Option A vs. The Other Side), money-trail analysis, hash-chained review decisions, and BSA Section 63(4) draft exports.",
+        ),
+        (
+            "Local ENF Live and Forensic Studio (prototype/live_enf_dashboard.py):",
+            "Standalone offline desktop application (port 8765) for continuous live 50 Hz grid monitoring from an Android Termux phone and/or laptop microphone, blind timestamp recovery, harmonic SNR visualization, and multi-cut splice detection.",
+        ),
+        (
+            "Offline Audit Verifier (prototype/verify_bundle.py):",
+            "Standalone command-line utility that validates exported JSON audit bundles (file SHA-256 digests, finding source pointers, and hash-chained reviewer decisions) without network access.",
+        ),
+    ]:
+        S.append(Paragraph(f"• &nbsp; <b>{lead}</b> {rest}", st_bullet))
+
+    S.append(Paragraph("Table 1: National-Scale Capacity Estimates (India 1930 Cyber-Cell Projection via botec.py)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Workload", "Avg QPS", "Peak QPS", "Daily Volume", "7-Yr BSA Total", "Design Decision"],
+                ["Citizen /verify", "12", "35", "0 B stored", "0 B stored", "Static CDN; browser-side execution"],
+                ["Evidence Vault", "1.2", "3.5", "800 GB/day", "2.0 PB", "Presigned WORM Lock + Glacier"],
+                ["50 Hz Sensors (50)", "50", "100", "276.5 MB/day", "706.4 GB", "1-Hz consensus ring: 14.1 GB RAM"],
+                ["GPU Forensic Pool", "0.35", "1.1", "30k clips/day", "—", "2–4 L4/T4 GPUs; CPU DSP fallback"],
+            ],
+            [1.35 * inch, 0.65 * inch, 0.72 * inch, 0.95 * inch, 0.90 * inch, content_w - 4.57 * inch],
+            font_size=8.2,
+        )
+    )
+
+    # ---- SECTION 3 ----
+    S.append(Paragraph("3 &nbsp; Core Forensic Modules", st_h1))
+    S.append(Paragraph("3.1 &nbsp; Multi-Harmonic Indian 50 Hz ENF Engine (prototype/enf.py)", st_h2))
+    S.append(
+        Paragraph(
+            "Electric Network Frequency (ENF) analysis tracks small continuous fluctuations in mains power frequency "
+            "around India’s synchronous 50 Hz nominal grid (CERC band 49.82–50.18 Hz). Modern smartphones apply an "
+            "approximately 80 Hz high-pass microphone filter, attenuating the 50 Hz fundamental while preserving higher "
+            "harmonics at 100 Hz (2×) and 200 Hz (4×). For each harmonic k ∈ {1, 2, 3, 4}, the system estimates "
+            "instantaneous frequency f_k(t) and SNR_k(t) via STFT/quadratic peak interpolation, normalizes to the "
+            "50 Hz scale, and fuses estimates using SNR-weighted averaging:",
+            st_body,
+        )
+    )
+    S.append(
+        Paragraph(
+            "f̂(t) = [ Σ_k w_k(t) · (f_k(t) / k) ] / [ Σ_k w_k(t) ], &nbsp;&nbsp; w_k(t) = max(0, 10^(SNR_k(t)/10) − 1) &nbsp;&nbsp;&nbsp;&nbsp; (1)",
+            st_eq,
+        )
+    )
+    S.append(
+        Paragraph(
+            "To recover a blind recording timestamp against a reference series r[n], the engine computes sliding-window "
+            "Pearson correlation r_corr and root-mean-square frequency error (RMSE, in mHz). Live irregular sensor CSV "
+            "streams are resampled onto a uniform 1-Hz grid with gap-safe NaN masking across outages exceeding 25 seconds. "
+            "Multi-cut splicing is exposed using a sliding 60-second clock-offset step scan that plots cumulative deleted "
+            "duration against video time.",
+            st_body,
+        )
+    )
+
+    S.append(Paragraph("3.2 &nbsp; Self-Hosted Speech-to-Text PIN/OTP/CVV Scanner (prototype/audio_asr.py)", st_h2))
+    S.append(
+        Paragraph(
+            "For audio and video call recordings, SakshyaTrace uses self-hosted faster-whisper (int8, single-pass "
+            "task='translate', beam_size=2) with FFmpeg highpass=f=80,loudnorm preprocessing — requiring zero third-party "
+            "cloud APIs. The scanner normalizes English, Romanized Hindi, and Devanagari digits/acronyms; detects spoken "
+            "PIN, OTP, CVV, and password disclosures across single, 2-segment, and 3-segment rolling windows; masks all "
+            "detected secrets (••••) across disclosures, transcript segments, and intent leads; and deletes temporary "
+            "uploaded media immediately inside a finally block.",
+            st_body,
+        )
+    )
+
+    S.append(Paragraph("3.3 &nbsp; Evidence Firewall (prototype/firewall.py)", st_h2))
+    S.append(
+        Paragraph(
+            "Runs deterministically prior to any language or classification model to flag white-on-white hidden text, "
+            "invisible PDF rendering modes (3 Tr), micro-font overlays, bidirectional Unicode overrides, mixed-script "
+            "Devanagari/Latin UPI homographs, and prompt-injection strings.",
+            st_body,
+        )
+    )
+
+    S.append(Paragraph("3.4 &nbsp; Victim-Rupee Money Trail Tracer (prototype/money_tracer.py)", st_h2))
+    S.append(
+        Paragraph(
+            "Implements three established commingled-fund accounting methods — First-In First-Out (FIFO), Pro-Rata, and "
+            "Lowest Intermediate Balance Rule (LIBR) — to compute a defensible proportional lien range "
+            "[min(FIFO, Pro-Rata, LIBR), max(FIFO, Pro-Rata, LIBR)] capped at the available balance.",
+            st_body,
+        )
+    )
+
+    S.append(Paragraph("3.5 &nbsp; Claim Ledger and “The Other Side” (prototype/claim_ledger.py)", st_h2))
+    S.append(
+        Paragraph(
+            "Every alert pairs the machine-flagged indicator (Option A) with a finding-specific benign alternative "
+            "explanation (Option B: The Other Side), evidence that would refute the alert, and the lawful verification "
+            "step (e.g., certified bank ledger request under BNSS Section 94).",
+            st_body,
+        )
+    )
+
+    S.append(Paragraph("3.6 &nbsp; Chain of Custody and BSA Section 63(4) Bundle", st_h2))
+    S.append(
+        Paragraph(
+            "Files entering the vault receive a SHA-256 digest and read-only path. Officer review decisions are linked "
+            "via an append-only SHA-256 hash chain:",
+            st_body,
+        )
+    )
+    S.append(
+        Paragraph(
+            "H_i = SHA-256(H_(i−1) ‖ decision_id_i ‖ finding_id_i ‖ action_i ‖ timestamp_i) &nbsp;&nbsp;&nbsp;&nbsp; (2)",
+            st_eq,
+        )
+    )
+
+    # ---- SECTION 4 ----
+    S.append(Paragraph("4 &nbsp; Prototype Experimental Results", st_h1))
+
+    S.append(Paragraph("4.1 &nbsp; Real Indian 50 Hz ENF Field Collapse (Multi-Phone Validation)", st_h2))
+    S.append(
+        Paragraph(
+            "Two overlapping real-world Android recordings captured in India on December 22, 2026 were aligned and "
+            "collapsed into a single 105.75-minute (6,345 s) national reference series (india_grid_ref_20261222.csv). "
+            "Overlap alignment (3,951 s): zero-lag r = 0.9654, best-lag (+1 s) r = 0.9671. Collapsed grid range: "
+            "49.89344–50.17986 Hz (mean 50.04470 Hz, median SNR 28.38 dB).",
+            st_body,
+        )
+    )
+    S.append(Paragraph("Table 2: Two-Phone Indian 50 Hz ENF Reference Collapse (india_enf_collapse_report.json)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Recording", "Duration (s)", "50 Hz SNR", "100 Hz SNR", "200 Hz SNR", "Fused SNR"],
+                ["Phone 1 (20261222_145024.mp4)", "5,517.4", "4.89 dB", "29.00 dB", "22.90 dB", "29.03 dB"],
+                ["Phone 2 (VID20261222151624.mp4)", "4,794.3", "3.32 dB", "22.51 dB", "18.16 dB", "22.67 dB"],
+            ],
+            [2.45 * inch, 0.85 * inch, 0.82 * inch, 0.85 * inch, 0.85 * inch, content_w - 5.82 * inch],
+        )
+    )
+
+    S.append(Paragraph("4.2 &nbsp; Blind 3rd-Phone Timestamp Recovery and Multi-Cut Splice Detection", st_h2))
+    S.append(Paragraph("Table 3: Blind Indian 50 Hz Timestamp Recovery and Splice Validation (zero metadata read)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Test Clip", "Pearson r", "RMSE", "Timing Error", "Result"],
+                ["20261222_155611.mp4 (3rd phone)", "0.8618", "—", "0 s", "Exact blind match"],
+                ["20261222_161423.mp4 (3rd phone)", "0.9970", "—", "−1 s", "Exact blind match"],
+                ["WhatsApp 6:18 PM video (48 s)", "0.8888", "2.43 mHz", "—", "Recovered 15:56:09 IST; 25.16 dB SNR"],
+                ["WhatsApp 7:38 PM video (133.5 s)", "0.8495", "10.30 mHz", "—", "Matched live Termux phone1 at 19:32:23 IST"],
+                ["Video Project 15.mp4 (edited)", "Staircase", "—", "—", "Exposed 2 cuts (+152 s, +16 s; 168 s deleted)"],
+            ],
+            [2.20 * inch, 0.72 * inch, 0.78 * inch, 0.82 * inch, content_w - 4.52 * inch],
+            font_size=8.2,
+        )
+    )
+
+    S.append(Paragraph("4.3 &nbsp; Synthetic ENF Splice Stress Test", st_h2))
+    S.append(Paragraph("Table 4: Synthetic ENF Detection Across SNR Levels (120 s, fs = 8 kHz, n = 10/cell)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["SNR (dB)", "Genuine FPR", "Deletion Splice Recall", "Foreign Insert Recall"],
+                ["30", "0.0%", "80.0%", "100.0%"],
+                ["20", "0.0%", "40.0%", "90.0%"],
+                ["10", "0.0%", "50.0%", "100.0%"],
+                ["0", "0.0%", "40.0%", "100.0%"],
+            ],
+            [1.1 * inch, 1.4 * inch, 2.0 * inch, content_w - 4.5 * inch],
+        )
+    )
+    S.append(Paragraph("No-hum control inconclusive rate: 100.0%.", st_body))
+
+    S.append(Paragraph("4.4 &nbsp; Machine-Learning Model Evaluations", st_h2))
+    S.append(
+        Paragraph(
+            "Neural ENF models were trained on an NVIDIA GeForce RTX 4060 Laptop GPU using strict device-disjoint "
+            "splits (trained on Phone 1 + WHU H1/001; blind-validated on unseen Phone 2 + WHU H1/003). The Hinglish "
+            "intent model was evaluated via 5-fold cross-validation on a zero-PII corpus (n = 240) with hard negatives.",
+            st_body,
+        )
+    )
+    S.append(Paragraph("Table 5: Saved Model Evaluation Summary (enf_ai_eval.json, ai_semantic_eval_v2.json)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Model", "Val n", "Acc / Macro-F1", "ROC-AUC", "FPR", "Notes"],
+                ["EnfPresenceNet", "734", "97.14% / 0.9705", "0.9932", "1.08%", "Device-disjoint presence triage"],
+                ["EnfSplice1DCNN", "1,022", "95.30% / 0.9557", "0.9914", "5.79%", "Reference-free splice lead"],
+                ["Hinglish Intent v1", "84", "— / 0.6555", "—", "35.00%", "High benign FP baseline"],
+                ["Hinglish Intent v2", "240", "— / 0.7791", "—", "2.08%", "benign_weight=1.5; 94/96 clean"],
+            ],
+            [1.38 * inch, 0.55 * inch, 1.15 * inch, 0.72 * inch, 0.62 * inch, content_w - 4.42 * inch],
+            font_size=8.2,
+        )
+    )
+
+    S.append(Paragraph("4.5 &nbsp; SakshyaBench-IN v1.0 Deterministic Gate Suite", st_h2))
+    for b in [
+        "<b>Money Tracer exact match:</b> 100.0% across FIFO, Pro-Rata, and LIBR scenarios.",
+        "<b>Evidence Firewall attack recall / clean PDF FPR:</b> 100.0% recall, 0.0% false positives.",
+        "<b>Claim Ledger unsupported claim rate:</b> 0.0% (1 hallucinated claim blocked).",
+        "<b>Offline BSA bundle verifier:</b> Valid bundle passed; tampered bundle rejected.",
+    ]:
+        S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
+
+    S.append(Paragraph("4.6 &nbsp; Self-Hosted Speech-to-Text Verification (faster-whisper)", st_h2))
+    for b in [
+        "<b>Synthetic spoken PIN/OTP MP4 (12.59 s):</b> Detected language en (99.4%), latency 5.5 s, flagged and masked PIN_DISCLOSURE (4 digits), OTP_DISCLOSURE (6 digits), and URGENT_PAYMENT_PRESSURE (67.78%).",
+        "<b>Noisy real-world Hindi/English WhatsApp MP4 (21.4 s, −34.1 dBFS RMS):</b> faster-whisper small with single-pass task='translate' completed in 18.1 s, recovered spoken segments “Random pen type 311001” and “My static pen is 311 061”, triggering phonetic PIN normalization and 3-segment split masking rules.",
+    ]:
+        S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
+
+    # ---- SECTION 5 ----
+    S.append(Paragraph("5 &nbsp; Privacy and Security Verification", st_h1))
+    for b in [
+        "Zero external analytics SDKs, beacons, XHR, or WebSockets in core local scanning modules (verified via node scripts/privacy_audit.mjs: PASS).",
+        "Strict Content Security Policy (form-action 'none', no 'unsafe-eval').",
+        "Explicit opt-in exemption limited strictly to LocalWhisperPanel.tsx and whisperClient.ts targeting the self-hosted SakshyaTrace Python API container.",
+        "A 24 MB client-side pre-flight guard prevents oversized media uploads from triggering un-CORS-headered edge HTTP 413 errors.",
+    ]:
+        S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
+
+    # ---- SECTION 6 ----
+    S.append(Paragraph("6 &nbsp; Limitations and Honest Boundaries", st_h1))
+    for idx, (lead, rest) in enumerate(
+        [
+            ("Grid-level, not street-level GPS.", "India operates a single synchronous 50 Hz national grid. ENF establishes mains zone (50 Hz vs. 60 Hz), timestamp matching (with a reference series), and splicing continuity — not street-level coordinates within India."),
+            ("Browser PCM decode cap.", "In-browser audio decoding on /verify is capped at approximately 3.8 minutes (~228 s) for memory safety; the UI shades and labels the un-analyzed tail beyond this window."),
+            ("Self-hosted CPU speech latency.", "On Vercel Hobby’s 1-vCPU container, faster-whisper small takes roughly 15–20 s for a 21 s clip. High-volume police deployment should use dedicated GPU workers (L4/T4 class) with queue backpressure."),
+            ("Synthetic benchmark scope.", "SakshyaBench-IN v1.0, the ENF SNR sweep, and the Hinglish v2 corpus (n = 240) are zero-PII prototype evaluations and must be re-validated on authorized forensic lab ground-truth corpora before operational court use."),
+            ("Unsigned BSA draft.", "Exported Section 63(4) Part-A worksheets are unsigned drafts requiring completion, review, and legal signature by the responsible officer or expert."),
+        ],
+        1,
+    ):
+        S.append(Paragraph(f"{idx}. &nbsp; <b>{lead}</b> {rest}", st_bullet))
+
+    # ---- SECTION 7 ----
+    S.append(Paragraph("7 &nbsp; Reproducibility", st_h1))
+    S.append(Paragraph("All key experiments and verification suites can be reproduced offline from the repository root:", st_body))
+    code_txt = (
+        "# 1. Core Python forensic & API test suites\n"
+        "pytest -q prototype/tests backend/test_api.py\n\n"
+        "# 2. Static zero-upload privacy audit\n"
+        "node scripts/privacy_audit.mjs\n\n"
+        "# 3. TypeScript check & Next.js production build\n"
+        "cd frontend && npx tsc --noEmit && npm run build\n\n"
+        "# 4. Launch local ENF Live & Forensic Visualization Studio (port 8765)\n"
+        "python prototype/live_enf_dashboard.py --port 8765"
+    )
+    code_box = Table([[Preformatted(code_txt, st_code)]], colWidths=[content_w])
+    code_box.setStyle(
+        TableStyle(
+            [
+                ("BOX", (0, 0), (-1, -1), 0.7, BLACK),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
+    S.append(code_box)
+
+    # ---- SECTION 8 ----
+    S.append(Paragraph("8 &nbsp; Conclusion", st_h1))
+    S.append(
+        Paragraph(
+            "SakshyaTrace demonstrates that high-trust digital forensics can combine deterministic signal processing, "
+            "commingled-fund accounting, adversarial document defense, self-hosted speech redaction, and strict "
+            "cryptographic provenance without relying on third-party cloud APIs or unexplainable verdicts. Real "
+            "multi-phone Indian 50 Hz recordings confirm robust harmonic survival (r = 0.9671 overlap; r = 0.8495–0.9970 "
+            "blind matches) even after WhatsApp metadata stripping, while EnfPresenceNet (AUC 0.9932), EnfSplice1DCNN "
+            "(AUC 0.9914), and SakshyaBench-IN (100% deterministic gates) establish a transparent, court-oriented "
+            "foundation ready for state-level pilot validation.",
+            st_body,
+        )
+    )
+
+    doc.build(S, onFirstPage=_page_number, onLaterPages=_page_number)
+    print(f"Generated {OUT_PDF} ({OUT_PDF.stat().st_size} bytes)")
+
+
+if __name__ == "__main__":
+    build_pdf()
