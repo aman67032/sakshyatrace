@@ -465,6 +465,26 @@ def build_pdf() -> None:
         )
     )
 
+    S.append(Paragraph("3.9 &nbsp; End-to-End Investigation Flowchart & Level-1 Data Flow Diagram", st_h2))
+    S.append(
+        Paragraph(
+            "Figure 2b summarizes the linear 5-stage operational workflow (Intake → SHA-256 Sealing & Multi-Sheet Parse → "
+            "Pass 4 Cross-Linkers & 50 Hz ENF → Human Sign-Off with Competing Hypotheses → BSA 2023 Sec. 63(4) Bundle "
+            "Export) alongside the Level-1 Data Flow Diagram separating External Entities (E1–E4), Core Processing "
+            "Pipelines (P1–P6), and Persistent Data Stores (D1–D4).",
+            st_body,
+        )
+    )
+    S.extend(
+        _figure(
+            FIG_DIR / "fig7_flowchart_dfd.png",
+            content_w,
+            3.95 * inch,
+            "Figure 2b: End-to-end 5-stage forensic investigation flowchart and Level-1 Data Flow Diagram (DFD) across citizen edge, police vault, live 50 Hz archive, and offline FSL verifier.",
+            st_cap,
+        )
+    )
+
     # ---- SECTION 4 ----
     S.append(Paragraph("4 &nbsp; Prototype Experimental Results", st_h1))
 
@@ -600,8 +620,169 @@ def build_pdf() -> None:
     ]:
         S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
 
-    # ---- SECTION 5 ----
-    S.append(Paragraph("5 &nbsp; Privacy and Security Verification", st_h1))
+    # ---- SECTION 5: HARDWARE & SOFTWARE REQUIREMENTS ----
+    S.append(Paragraph("5 &nbsp; Hardware and Software Requirements", st_h1))
+    S.append(
+        Paragraph(
+            "SakshyaTrace is engineered to run across three deployment tiers: zero-install citizen browsers, "
+            "cloud-hosted Vercel + Neon Postgres police workspaces, and optional air-gapped FSL/GPU workstations.",
+            st_body,
+        )
+    )
+    S.append(Paragraph("Table 6: Minimum & Recommended Hardware and Software Requirements", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Component Tier", "Minimum Hardware", "Recommended Hardware", "Software / Runtime"],
+                ["Citizen / IO Browser", "2-core CPU, 4 GB RAM", "4-core CPU, 8 GB RAM", "Chrome 115+, Edge 115+, Firefox 115+ (Web Audio API)"],
+                ["Frontend Web Server", "1 vCPU, 1 GB RAM", "2 vCPU, 2 GB RAM (Vercel)", "Node.js 20+ LTS, Next.js 14.2, TypeScript 5"],
+                ["Python API / ENF Studio", "2 vCPU, 4 GB RAM", "4+ CPU, 16 GB RAM, RTX/T4 GPU (8 GB VRAM)", "Python 3.11+, FastAPI, FFmpeg 6+, PyTorch 2+, faster-whisper"],
+                ["Database (Vault & ENF)", "Serverless Postgres (0.25 CU)", "Neon Postgres (1+ CU, SSL)", "PostgreSQL 16 (@neondatabase/serverless)"],
+            ],
+            [1.45 * inch, 1.35 * inch, 1.85 * inch, content_w - 4.65 * inch],
+            font_size=8.0,
+        )
+    )
+
+    # ---- SECTION 6: DATABASE STRUCTURE & CONFIGURATION ----
+    S.append(Paragraph("6 &nbsp; Database Structure and Configuration (Neon Postgres)", st_h1))
+    S.append(
+        Paragraph(
+            "Schema provisioning is automatic and idempotent via ensureSchema() in frontend/src/lib/neon.ts on first "
+            "authenticated request. Every police case is cryptographically isolated by a unique workspace_id and salted "
+            "scryptSync passcode hash; officer decisions are chained via SHA-256 prev_hash/entry_hash pointers with a "
+            "unique index (workspace_id, prev_hash) preventing concurrent chain forks.",
+            st_body,
+        )
+    )
+    S.append(Paragraph("Table 7: Neon Postgres Relational Schema (frontend/src/lib/neon.ts)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Table Name", "Primary / Unique Keys", "Key Columns & Types", "Purpose"],
+                ["cases", "PK: case_id; UQ: workspace_id", "title, created_by, passcode_salt, passcode_hash (scryptSync), created_at_utc", "Per-case passcode-locked police vault registry"],
+                ["uploaded_artifacts", "PK: seq; UQ: (workspace_id, file_id)", "case_id, original_name, source_type, sha256_hash, size_bytes, findings_json (JSONB), events_json (JSONB), raw_bytes (BYTEA)", "Immutable SHA-256 evidence records, parsed events & raw bytes"],
+                ["review_decisions", "PK: seq; UQ: decision_id, (workspace_id, prev_hash)", "case_id, finding_id, reviewer_id, action, note, decided_at_utc, prev_hash, entry_hash", "Append-only SHA-256 hash-chained officer sign-off ledger"],
+                ["enf_references", "PK: id", "label, start_ist, end_ist, duration_sec, harmonic_hz, snr_db, mean/min/max_freq_hz, freqs_json (JSONB), source_sha256", "Crowdsourced numeric 50 Hz grid traces (0 B media stored)"],
+            ],
+            [1.22 * inch, 1.45 * inch, 2.38 * inch, content_w - 5.05 * inch],
+            font_size=7.8,
+        )
+    )
+    S.append(Paragraph("Table 8: Required Environment Configuration Variables (No Secrets Committed)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Variable", "Scope", "Required", "Description / Example Format"],
+                ["DATABASE_URL", "Frontend (Vercel / .env.local)", "Yes (Workbench)", "Neon Postgres pooled connection URI (postgresql://...?sslmode=require)"],
+                ["SAKSHYA_SESSION_SECRET", "Frontend (Vercel / .env.local)", "Yes (Prod)", "32+ byte random HMAC-SHA256 secret for HttpOnly vault cookies"],
+                ["NEXT_PUBLIC_AUDIO_API_URL", "Frontend (Optional)", "No", "Self-hosted Python FastAPI URL for opt-in Whisper PIN/OTP scan"],
+                ["SAKSHYA_CORS_ORIGINS", "Backend (FastAPI)", "Optional", "Comma-separated allowed frontend origins"],
+            ],
+            [1.65 * inch, 1.50 * inch, 0.90 * inch, content_w - 4.05 * inch],
+            font_size=8.0,
+        )
+    )
+
+    # ---- SECTION 7: STEP-BY-STEP INSTALLATION & SETUP ----
+    S.append(Paragraph("7 &nbsp; Step-by-Step Installation and Setup Procedure", st_h1))
+    S.append(
+        Paragraph(
+            "Any third-party evaluator can deploy and run SakshyaTrace independently from scratch in under 5 minutes:",
+            st_body,
+        )
+    )
+    for b in [
+        "<b>Step 1 — Clone repository:</b> git clone https://github.com/aman67032/sakshyatrace.git && cd sakshyatrace",
+        "<b>Step 2 — Configure Frontend environment:</b> Copy frontend/.env.example to frontend/.env.local and set DATABASE_URL (any free Neon Postgres database) and SAKSHYA_SESSION_SECRET (any 32-char random string). Tables are auto-created on first request.",
+        "<b>Step 3 — Start Next.js Web Application (port 3000):</b> cd frontend && npm install && npm run dev — open http://localhost:3000 (or build for production with npm run build && npm start).",
+        "<b>Step 4 — Start Optional Python Forensic API (port 8000, for opt-in Whisper & backend tests):</b> pip install -r backend/requirements.txt && uvicorn backend.api:app --host 0.0.0.0 --port 8000",
+        "<b>Step 5 — Run Local 50 Hz ENF Forensic Studio (port 8765, unlimited long-file DSP):</b> python prototype/live_enf_dashboard.py --port 8765 — open http://127.0.0.1:8765 (requires FFmpeg on PATH).",
+        "<b>Step 6 — Verify Privacy, Tests & Offline Bundles:</b> node scripts/privacy_audit.mjs (must output PASS: true), pytest backend/tests prototype/tests (38 passed), and python prototype/verify_bundle.py <exported_bundle.json>.",
+    ]:
+        S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
+
+    # ---- SECTION 8: OPERATIONAL USER MANUAL & DEMO CREDENTIALS ----
+    S.append(Paragraph("8 &nbsp; Operational User Manual and Demo Access", st_h1))
+    S.append(Paragraph("8.1 &nbsp; Live Deployment & Safe Demo Access (No Personal Credentials Required)", st_h2))
+    S.append(Paragraph("Table 9: Evaluator Sandbox & Demo Access Guide (https://sakshyatrace-7uct.vercel.app)", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Module / Route", "Access Mode", "Demo Credentials / Action", "What Evaluators Can Test Immediately"],
+                ["/verify (Citizen)", "Open (No Login)", "None required (0 B uploaded)", "Drop any PDF, receipt image, chat, WAV, or MP4 for local forensic & ENF check"],
+                ["/workbench (Demo)", "1-Click Sandbox", "Click 'Open Pre-Loaded Demo'", "Explore full 8-file FIR-2026-01 case, CDR Intel, Money Trail & BSA 63(4) export"],
+                ["/workbench (New Vault)", "Per-Case Passcode", "Case ID: FIR-2026-EVAL / Passcode: demo2026 (or any 4+ chars)", "Create an isolated Neon Postgres vault & upload your own Excel CDR / ZIP / media"],
+                ["/enf-lab & /enf-archive", "Open (No Login)", "Pre-loaded 22 Dec 2026 Indian Grid", "Test blind 50 Hz timestamp lock, splice cut detection & save new 50 Hz archives"],
+            ],
+            [1.35 * inch, 1.05 * inch, 1.85 * inch, content_w - 4.25 * inch],
+            font_size=7.9,
+        )
+    )
+
+    S.append(Paragraph("8.2 &nbsp; Operating the Citizen Edge Quick-Check (/verify)", st_h2))
+    for b in [
+        "Navigate to https://sakshyatrace-7uct.vercel.app/verify and drag-and-drop any receipt image, PDF, WhatsApp chat export, or audio/video clip into the local dropzone.",
+        "Review the instant SHA-256 fingerprint, PDF homograph/hidden-text audit, EXIF status, and 50–100 Hz ENF frequency & splice-cut plot — computed 100% inside the browser (0 bytes uploaded).",
+        "Optionally check the unchecked-by-default 'Scan spoken PIN / OTP / CVV (opt-in Whisper)' box only if you wish to run self-hosted speech redaction.",
+    ]:
+        S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
+    S.extend(
+        _figure(
+            FIG_DIR / "ui_verify.png",
+            content_w,
+            2.95 * inch,
+            "Figure 7: Live screenshot of the zero-upload Citizen Verification Sandbox (/verify) with opt-in speech redaction toggle and browser-side 50 Hz ENF splice check.",
+            st_cap,
+        )
+    )
+
+    S.append(Paragraph("8.3 &nbsp; Operating the 4-Step Police Case Evidence Vault (/workbench)", st_h2))
+    for b in [
+        "Open /workbench and click 'Open Pre-Loaded Demo' (to inspect the 8-file FIR-2026-01 sandbox) or enter any custom Case ID + passcode (min 4 chars) to create a fresh encrypted Neon Postgres vault.",
+        "Step 1 (Intake & Vault): Upload 14+ forensic formats (multi-sheet Excel CDR/Bank statements, IPDR, SDR, Tower Dumps, EML, DOCX, bomb-capped ZIPs, audio/video). Every file is SHA-256 sealed immediately.",
+        "Step 2 (Evidence Board & 4-Tab CDR Intel): Inspect auto-extracted entities, top contacts, IMEI/IMSI switches, tower GPS links, Investigator Case Brief, and Pass 4 cross-file correlations.",
+        "Step 3 (Problems & Officer Sign-Off): Review every alert paired with 'Option B: The Other Side' benign alternatives, then click Confirm or Reject to append a SHA-256 hash-chained officer decision.",
+        "Step 4 (BSA Sec. 63(4) Report): Export the unsigned Part-A draft worksheet and JSON custody bundle for offline verification via prototype/verify_bundle.py.",
+    ]:
+        S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
+    S.extend(
+        _figure(
+            FIG_DIR / "ui_workbench.png",
+            content_w,
+            2.95 * inch,
+            "Figure 8: Live screenshot of the Case Evidence Vault (/workbench) showing per-case scryptSync passcode lock, 1-click Pre-Loaded Demo, and Empty Story Board intake.",
+            st_cap,
+        )
+    )
+
+    S.append(Paragraph("8.4 &nbsp; Operating the 50 Hz ENF Lab (/enf-lab) & Live Reference Archive (/enf-archive)", st_h2))
+    for b in [
+        "Open /enf-lab to inspect the unclipped 105.75-minute Indian 50 Hz collapsed grid reference (r = 0.9958) and drop any WAV/MP4 recording to run blind timestamp matching and cut/splice highlighting.",
+        "Open /enf-archive to contribute a new 50 Hz reference trace from any indoor recording (>=30 s, SNR >=5 dB): the browser extracts only the numeric Hz array locally and saves it to Neon Postgres (or browser localStorage) with 0 bytes of audio/video uploaded.",
+    ]:
+        S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
+    S.extend(
+        _figure(
+            FIG_DIR / "ui_enf_lab.png",
+            content_w,
+            2.85 * inch,
+            "Figure 9: Live screenshot of the 50 Hz ENF Lab (/enf-lab) displaying the collapsed Indian grid reference and interactive browser-side matching & splice detection.",
+            st_cap,
+        )
+    )
+    S.extend(
+        _figure(
+            FIG_DIR / "ui_enf_archive.png",
+            content_w,
+            2.85 * inch,
+            "Figure 10: Live screenshot of the Crowdsourced 50 Hz ENF Reference Archive (/enf-archive) for recording and saving zero-media numeric grid references for future dates.",
+            st_cap,
+        )
+    )
+
+    # ---- SECTION 9 ----
+    S.append(Paragraph("9 &nbsp; Privacy and Security Verification", st_h1))
     for b in [
         "Zero external analytics SDKs, beacons, XHR, or WebSockets in core local scanning modules (verified via node scripts/privacy_audit.mjs: PASS, opt_in_whisper_defaults_false: true).",
         "Strict Content Security Policy (connect-src 'self' blob:, form-action 'none', no 'unsafe-eval').",
@@ -610,8 +791,8 @@ def build_pdf() -> None:
     ]:
         S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
 
-    # ---- SECTION 6 ----
-    S.append(Paragraph("6 &nbsp; Limitations and Honest Boundaries", st_h1))
+    # ---- SECTION 10 ----
+    S.append(Paragraph("10 &nbsp; Limitations and Honest Boundaries", st_h1))
     for idx, (lead, rest) in enumerate(
         [
             ("Grid-level, not street-level GPS.", "India operates a single synchronous 50 Hz national grid. ENF establishes mains zone (50 Hz vs. 60 Hz), timestamp matching (with a reference series), and splicing continuity — not street-level coordinates within India."),
@@ -624,8 +805,8 @@ def build_pdf() -> None:
     ):
         S.append(Paragraph(f"{idx}. &nbsp; <b>{lead}</b> {rest}", st_bullet))
 
-    # ---- SECTION 7 ----
-    S.append(Paragraph("7 &nbsp; Reproducibility", st_h1))
+    # ---- SECTION 11 ----
+    S.append(Paragraph("11 &nbsp; Reproducibility", st_h1))
     S.append(Paragraph("All key experiments and verification suites can be reproduced offline from the repository root:", st_body))
     code_txt = (
         "# 1. Core Python forensic & API test suites\n"
@@ -651,8 +832,8 @@ def build_pdf() -> None:
     )
     S.append(code_box)
 
-    # ---- SECTION 8 ----
-    S.append(Paragraph("8 &nbsp; Conclusion", st_h1))
+    # ---- SECTION 12 ----
+    S.append(Paragraph("12 &nbsp; Conclusion", st_h1))
     S.append(
         Paragraph(
             "SakshyaTrace demonstrates that high-trust digital forensics can combine deterministic signal processing, "

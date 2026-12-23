@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>SakshyaTrace — End-to-End Investigation Flowchart & Level-1 DFD</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1400px;
+    height: 890px;
+    background: #F4F1EA;
+    color: #0B1F3B;
+    font-family: "Segoe UI", "Calibri", sans-serif;
+    overflow: hidden;
+    position: relative;
+  }
+  .page {
+    width: 1400px;
+    height: 890px;
+    padding: 28px 34px;
+    background:
+      radial-gradient(rgba(11,31,59,0.06) 1px, transparent 1px) 0 0 / 20px 20px,
+      #F4F1EA;
+    position: relative;
+  }
+  .kicker {
+    font-family: "Consolas", monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #0F766E;
+    text-transform: uppercase;
+  }
+  h1 {
+    font-family: "Georgia", "Cambria", serif;
+    font-size: 27px;
+    color: #0B1F3B;
+    margin-top: 4px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #0B1F3B;
+  }
+  .section-label {
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    color: #0B1F3B;
+    background: #E5EEF6;
+    border: 1px solid #93B4D4;
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-top: 14px;
+    margin-bottom: 10px;
+  }
+  .flow-row {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+    position: relative;
+    z-index: 2;
+  }
+  .step-card {
+    flex: 1;
+    background: #FFFFFF;
+    border: 1.5px solid #BFD3E6;
+    border-top: 4px solid #0B1F3B;
+    border-radius: 8px;
+    padding: 13px 14px;
+    box-shadow: 0 3px 10px rgba(11,31,59,0.06);
+  }
+  .step-card.teal { border-top-color: #0F766E; }
+  .step-card.crimson { border-top-color: #940400; }
+  .step-num {
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0F766E;
+    margin-bottom: 4px;
+  }
+  .step-card.crimson .step-num { color: #940400; }
+  .step-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0B1F3B;
+    margin-bottom: 6px;
+  }
+  .step-desc {
+    font-size: 12.5px;
+    line-height: 1.42;
+    color: #334155;
+  }
+  .arrow-gap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0F766E;
+    flex-shrink: 0;
+  }
+  .dfd-grid {
+    display: grid;
+    grid-template-columns: 270px 1fr 290px;
+    gap: 18px;
+    margin-top: 6px;
+    align-items: stretch;
+  }
+  .dfd-col {
+    background: #FFFFFF;
+    border: 1.5px solid #BFD3E6;
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .dfd-col.mid {
+    background: #FAF9F6;
+    border-color: #0B1F3B;
+  }
+  .col-head {
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0B1F3B;
+    border-bottom: 1.5px solid #E2E8F0;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+    letter-spacing: 0.06em;
+  }
+  .entity-box {
+    background: #E5EEF6;
+    border: 1px solid #93B4D4;
+    border-radius: 6px;
+    padding: 9px 11px;
+    margin-bottom: 9px;
+  }
+  .entity-box.teal { background: #ECFDF5; border-color: #6EE7B7; }
+  .entity-box.warn { background: #FEF2F2; border-color: #FCA5A5; }
+  .entity-title { font-size: 13px; font-weight: 700; color: #0B1F3B; }
+  .entity-sub { font-size: 11.5px; color: #475569; margin-top: 2px; line-height: 1.35; }
+  .proc-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .proc-box {
+    background: #FFFFFF;
+    border: 1.5px solid #0F766E;
+    border-radius: 6px;
+    padding: 9px 11px;
+  }
+  .proc-id {
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0F766E;
+  }
+  .proc-name { font-size: 13px; font-weight: 700; color: #0B1F3B; margin: 2px 0; }
+  .proc-io { font-size: 11.5px; color: #334155; line-height: 1.35; }
+  .store-box {
+    border-top: 2px solid #0B1F3B;
+    border-bottom: 2px solid #0B1F3B;
+    background: #F8FAFC;
+    padding: 8px 11px;
+    margin-bottom: 9px;
+  }
+  .store-id { font-family: "Consolas", monospace; font-size: 11px; font-weight: 700; color: #0B1F3B; }
+  .store-desc { font-size: 11.5px; color: #334155; margin-top: 2px; line-height: 1.35; }
+  .foot {
+    position: absolute;
+    bottom: 16px;
+    left: 34px;
+    right: 34px;
+    display: flex;
+    justify-content: space-between;
+    font-family: "Consolas", monospace;
+    font-size: 11.5px;
+    color: #475569;
+    border-top: 1px solid #CBD5E1;
+    padding-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="kicker">FIGURE 7 · OPERATIONAL WORKFLOW &amp; LEVEL-1 DATA FLOW DIAGRAM (DFD)</div>
+  <h1>SakshyaTrace — End-to-End Investigation Flowchart &amp; Data-Flow Architecture</h1>
+
+  <div class="section-label">A. LINEAR 5-STAGE FORENSIC INVESTIGATION FLOWCHART</div>
+  <div class="flow-row">
+    <div class="step-card teal">
+      <div class="step-num">STAGE 01 · INTAKE</div>
+      <div class="step-title">Zero-Upload Triage or Vault Intake</div>
+      <div class="step-desc">Citizen inspects files locally on <b>/verify</b> (0 B uploaded) OR IO unlocks passcode vault on <b>/workbench</b> &amp; drops 14+ formats (CDR/Bank XLSX, IPDR, SDR, ZIP, EML, Audio/Video).</div>
+    </div>
+    <div class="arrow-gap">→</div>
+    <div class="step-card">
+      <div class="step-num">STAGE 02 · HASH &amp; PARSE</div>
+      <div class="step-title">SHA-256 Sealing &amp; Multi-Sheet Parse</div>
+      <div class="step-desc">Every raw file &amp; unpacked ZIP member is SHA-256 hashed. Smart header detection parses multi-sheet Excel workbooks, extracts IMEI/IMSI/UTR/Cell-ID entities &amp; normalizes IST timestamps.</div>
+    </div>
+    <div class="arrow-gap">→</div>
+    <div class="step-card teal">
+      <div class="step-num">STAGE 03 · FORENSICS</div>
+      <div class="step-title">Pass 4 Link Graph &amp; 50 Hz ENF</div>
+      <div class="step-desc">Uncapped cross-evidence linkers connect shared phones, UTRs, IMEIs &amp; time windows. Browser/Python DSP extracts 50–100 Hz ENF curves to lock IST timestamps &amp; flag abrupt splices.</div>
+    </div>
+    <div class="arrow-gap">→</div>
+    <div class="step-card crimson">
+      <div class="step-num">STAGE 04 · HUMAN REVIEW</div>
+      <div class="step-title">Option A vs. "The Other Side"</div>
+      <div class="step-desc">IO reviews each finding alongside benign alternatives (CGNAT, cell overlap, re-encode) and records Confirm/Reject sign-off — appended to the tamper-evident SHA-256 hash chain.</div>
+    </div>
+    <div class="arrow-gap">→</div>
+    <div class="step-card">
+      <div class="step-num">STAGE 05 · COURT EXPORT</div>
+      <div class="step-title">BSA 2023 Sec. 63(4) Draft Bundle</div>
+      <div class="step-desc">Generates unsigned Part-A worksheet, proportional FIFO/Pro-Rata/LIBR lien range, custody ledger &amp; JSON bundle verifiable completely offline via <b>prototype/verify_bundle.py</b>.</div>
+    </div>
+  </div>
+
+  <div class="section-label">B. LEVEL-1 DATA FLOW DIAGRAM (EXTERNAL ENTITIES → PROCESSES → DATA STORES)</div>
+  <div class="dfd-grid">
+    <div class="dfd-col">
+      <div class="col-head">EXTERNAL ENTITIES</div>
+      <div class="entity-box teal">
+        <div class="entity-title">E1. 1930 Citizen Complainant</div>
+        <div class="entity-sub">Drops receipts, PDFs, chats, audio/video in browser <b>/verify</b>. Zero network upload (CSP <code>connect-src 'self'</code>).</div>
+      </div>
+      <div class="entity-box">
+        <div class="entity-title">E2. Investigating Officer (IO)</div>
+        <div class="entity-sub">Authenticates via Case ID + passcode (<code>scryptSync</code> + HMAC cookie) on <b>/workbench</b>, confirms/rejects leads.</div>
+      </div>
+      <div class="entity-box">
+        <div class="entity-title">E3. Field 50 Hz Grid Contributors</div>
+        <div class="entity-sub">Extracts 50 Hz Hz arrays locally on <b>/enf-archive</b>; uploads only ~10–40 KB numeric traces (0 bytes audio/video).</div>
+      </div>
+      <div class="entity-box warn">
+        <div class="entity-title">E4. Forensic Lab / Court (FSL)</div>
+        <div class="entity-sub">Receives exported ZIP/JSON dossier; runs air-gapped <b>verify_bundle.py</b> to validate SHA-256 hash chain.</div>
+      </div>
+    </div>
+
+    <div class="dfd-col mid">
+      <div class="col-head">CORE PROCESSING PIPELINES (P1 – P6)</div>
+      <div class="proc-row">
+        <div class="proc-box">
+          <div class="proc-id">P1 · EDGE SANDBOX</div>
+          <div class="proc-name">Client-Side Forensic Engine</div>
+          <div class="proc-io">In-browser PDF homograph/hidden-text scan, EXIF check, Web Audio 50–100 Hz ENF &amp; splice detector. Output: ephemeral report.</div>
+        </div>
+        <div class="proc-box">
+          <div class="proc-id">P2 · VAULT INGEST</div>
+          <div class="proc-name">14+ Format Parser &amp; Entity Graph</div>
+          <div class="proc-io">Multi-sheet XLSX/CDR, IPDR, SDR, Tower Dump, NCRP, EML, DOCX, bomb-capped ZIP → normalized records &amp; Pass 4 cross-links.</div>
+        </div>
+        <div class="proc-box">
+          <div class="proc-id">P3 · CDR &amp; MONEY TRAIL</div>
+          <div class="proc-name">CDR Intel + FIFO/Pro-Rata/LIBR</div>
+          <div class="proc-io">4-tab CDR analytics (Top Contacts, IMEI/IMSI, Tower/Night, Call Log) + defensible [min, max] victim-rupee lien bounds.</div>
+        </div>
+        <div class="proc-box">
+          <div class="proc-id">P4 · ENF &amp; SPEECH DSP</div>
+          <div class="proc-name">Multi-Harmonic ENF + Opt-In Whisper</div>
+          <div class="proc-io">49.65–50.35 Hz SNR fusion (r=0.9958), blind sliding match (z≥2.2, RMSE≤12 mHz), multi-cut staircase, local faster-whisper PIN/OTP mask.</div>
+        </div>
+        <div class="proc-box">
+          <div class="proc-id">P5 · CLAIM LEDGER</div>
+          <div class="proc-name">Competing Hypotheses &amp; Sign-Off</div>
+          <div class="proc-io">Pairs every machine lead with benign alternatives &amp; BNSS s. 94 checks; writes officer decision to hash-chained audit table.</div>
+        </div>
+        <div class="proc-box">
+          <div class="proc-id">P6 · DOSSIER EXPORT</div>
+          <div class="proc-name">BSA 2023 Sec. 63(4) Packager</div>
+          <div class="proc-io">Bundles raw file hashes, confirmed findings, custody chain &amp; Assumed-IST disclosures into printable PDF + offline-verifiable JSON.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dfd-col">
+      <div class="col-head">PERSISTENT DATA STORES (D1 – D4)</div>
+      <div class="store-box">
+        <div class="store-id">D1 · NEON POSTGRES (VAULT DB)</div>
+        <div class="store-desc"><code>cases</code>, <code>evidence_items</code> (SHA-256), <code>findings</code> (JSONB), <code>review_decisions</code>, <code>custody_events</code> (hash-chained).</div>
+      </div>
+      <div class="store-box">
+        <div class="store-id">D2 · NEON POSTGRES (ENF ARCHIVE)</div>
+        <div class="store-desc"><code>enf_references</code> — numeric 50 Hz Hz arrays, IST window, median SNR &amp; source SHA-256 (plus localStorage fallback).</div>
+      </div>
+      <div class="store-box">
+        <div class="store-id">D3 · STATIC EDGE REFERENCE</div>
+        <div class="store-desc"><code>india_grid_ref_20261222.json</code> (6,345 s unclipped Indian 50 Hz grid, r=0.9958) served directly to browser DSP.</div>
+      </div>
+      <div class="store-box">
+        <div class="store-id">D4 · AIR-GAPPED FSL BUNDLE</div>
+        <div class="store-desc">Exported BSA Sec. 63(4) Part-A draft + SHA-256 custody manifest verified offline without network access.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span>SakshyaTrace v2.0 · Team Dev Forge (JKLU Jaipur) · Live: https://sakshyatrace-7uct.vercel.app</span>
+    <span>All AI/DSP outputs tagged DECISION_SUPPORT_ONLY · Human IO sign-off mandatory</span>
+  </div>
+</div>
+</body>
+</html>
