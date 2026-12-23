@@ -53,10 +53,18 @@ export async function probeWhisperCapability(): Promise<{
   }
 }
 
+export const MAX_WHISPER_BYTES = 24 * 1024 * 1024; // 24 MB safe ceiling below Vercel container body limit
+
 export async function scanMediaWithWhisper(
   file: File,
   apiBase: string
 ): Promise<WhisperScanReport> {
+  if (file.size > MAX_WHISPER_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    throw new Error(
+      `File is ${mb} MB — Whisper speech scan supports clips up to 24 MB. Local ENF & video checks still ran completely on your device.`
+    );
+  }
   const form = new FormData();
   form.append("file", file);
   const endpoint = apiBase ? `${apiBase}/api/audio/scan` : "/api/audio/scan";
