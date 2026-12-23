@@ -104,14 +104,14 @@ def _extract_single_harmonic(
     hann = np.hanning(win_len)
     freqs_axis = np.fft.rfftfreq(nfft, d=1.0 / fs)
 
-    f_lo = harmonic_k * 49.82
-    f_hi = harmonic_k * 50.18
+    f_lo = harmonic_k * 49.65
+    f_hi = harmonic_k * 50.35
     enf_mask = (freqs_axis >= f_lo) & (freqs_axis <= f_hi)
     enf_indices = np.where(enf_mask)[0]
 
     center = harmonic_k * 50.0
-    noise_mask = ((freqs_axis >= center - 2.2) & (freqs_axis <= center - 0.65)) | (
-        (freqs_axis >= center + 0.65) & (freqs_axis <= center + 2.2)
+    noise_mask = ((freqs_axis >= center - 2.4) & (freqs_axis <= center - 0.85)) | (
+        (freqs_axis >= center + 0.85) & (freqs_axis <= center + 2.4)
     )
 
     times_sec: List[float] = []

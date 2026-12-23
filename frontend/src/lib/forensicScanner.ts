@@ -484,9 +484,9 @@ export function analyzePcmSamples(samples: Float32Array, sampleRate: number): Pc
     const times: number[] = [];
     const freqs: number[] = [];
     const snrs: number[] = [];
-    const span = 0.18 * cand.mult;
-    const gridPts = 25;
-    const noiseOffsets = [-2.0, -1.4, -0.8, 0.8, 1.4, 2.0];
+    const span = 0.35 * cand.mult;
+    const gridPts = 43;
+    const noiseOffsets = [-2.2, -1.6, -1.0, 1.0, 1.6, 2.2];
 
     for (let fIdx = 0; fIdx < maxFrames; fIdx++) {
       const start = fIdx * stepLen;
@@ -546,35 +546,64 @@ export function analyzePcmSamples(samples: Float32Array, sampleRate: number): Pc
   const reliable = bestMedianSnr >= 6.5;
   const splices: PcmEnfAnalysis["splices"] = [];
   const stepSpan = 4;
-  if (reliable && bestFreqsNormalized.length > 2 * stepSpan + 4) {
-    const diffs: number[] = [];
-    for (let i = 0; i < bestFreqsNormalized.length - stepSpan; i++) {
-      diffs.push(Math.abs(bestFreqsNormalized[i + stepSpan] - bestFreqsNormalized[i]));
-    }
-    const sortedDiffs = [...diffs].sort((a, b) => a - b);
-    const med = sortedDiffs[Math.floor(sortedDiffs.length / 2)] ?? 0;
-    const absDevs = diffs.map((d) => Math.abs(d - med)).sort((a, b) => a - b);
-    const mad = (absDevs[Math.floor(absDevs.length / 2)] ?? 0) + 1e-6;
-    const thresh = Math.max(0.042, 6.0 * mad);
+  if (reliable && bestFreqsNormalized.length > 2 * stepSpan + 8) {
+    const median4 = (a: number, b: number, c: number, d: number): number => {
+      const s = [a, b, c, d].sort((x, y) => x - y);
+      return 0.5 * (s[1] + s[2]);
+    };
+    const nF = bestFreqsNormalized.length;
+    const diffs = new Float64Array(nF);
+    const beforeMeds = new Float64Array(nF);
+    const afterMeds = new Float64Array(nF);
+    const validDiffs: number[] = [];
 
-    let i = 2;
-    while (i < diffs.length - 2) {
-      if (diffs[i] >= thresh) {
-        const winEnd = Math.min(diffs.length - 2, i + 7);
-        let peakI = i;
-        for (let k = i; k < winEnd; k++) {
-          if (diffs[k] > diffs[peakI]) peakI = k;
+    for (let i = 3; i <= nF - stepSpan - 4; i++) {
+      const bm = median4(
+        bestFreqsNormalized[i - 3],
+        bestFreqsNormalized[i - 2],
+        bestFreqsNormalized[i - 1],
+        bestFreqsNormalized[i]
+      );
+      const am = median4(
+        bestFreqsNormalized[i + stepSpan],
+        bestFreqsNormalized[i + stepSpan + 1],
+        bestFreqsNormalized[i + stepSpan + 2],
+        bestFreqsNormalized[i + stepSpan + 3]
+      );
+      const d = Math.abs(am - bm);
+      diffs[i] = d;
+      beforeMeds[i] = bm;
+      afterMeds[i] = am;
+      validDiffs.push(d);
+    }
+
+    if (validDiffs.length > 4) {
+      const sortedDiffs = [...validDiffs].sort((a, b) => a - b);
+      const med = sortedDiffs[Math.floor(sortedDiffs.length / 2)] ?? 0;
+      const absDevs = validDiffs.map((d) => Math.abs(d - med)).sort((a, b) => a - b);
+      const mad = (absDevs[Math.floor(absDevs.length / 2)] ?? 0) + 1e-6;
+      const thresh = Math.max(0.042, 6.0 * mad);
+
+      let i = 3;
+      const endLim = nF - stepSpan - 4;
+      while (i <= endLim) {
+        if (diffs[i] >= thresh) {
+          const winEnd = Math.min(endLim, i + 7);
+          let peakI = i;
+          for (let k = i; k <= winEnd; k++) {
+            if (diffs[k] > diffs[peakI]) peakI = k;
+          }
+          const cutSec = Number((0.5 * (bestTimes[peakI] + bestTimes[peakI + stepSpan])).toFixed(2));
+          splices.push({
+            cutSec,
+            deltaHz: Number(diffs[peakI].toFixed(4)),
+            beforeHz: Number(beforeMeds[peakI].toFixed(4)),
+            afterHz: Number(afterMeds[peakI].toFixed(4)),
+          });
+          i = peakI + 10;
+        } else {
+          i += 1;
         }
-        const cutSec = Number((0.5 * (bestTimes[peakI] + bestTimes[peakI + stepSpan])).toFixed(2));
-        splices.push({
-          cutSec,
-          deltaHz: Number(diffs[peakI].toFixed(4)),
-          beforeHz: Number(bestFreqsNormalized[peakI].toFixed(4)),
-          afterHz: Number(bestFreqsNormalized[peakI + stepSpan].toFixed(4)),
-        });
-        i = peakI + 10;
-      } else {
-        i += 1;
       }
     }
   }

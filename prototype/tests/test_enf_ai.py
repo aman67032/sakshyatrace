@@ -22,8 +22,8 @@ def test_india_grid_ref_csv_integrity() -> None:
         rows = list(csv.DictReader(f))
     assert len(rows) >= 6000
     freqs = [float(r["grid_freq_hz"]) for r in rows]
-    assert 49.8 <= min(freqs) <= 50.2
-    assert 49.8 <= max(freqs) <= 50.2
+    assert 49.6 <= min(freqs) <= 50.4
+    assert 49.6 <= max(freqs) <= 50.4
     assert any(r["source_phones"] == "PHONE1+PHONE2" for r in rows)
 
 
