@@ -604,6 +604,81 @@ export function EvidenceBoardView({
             </div>
           )}
 
+          {/* Police Case Overview & Top Contacts Bar Chart */}
+          {files.length > 0 && (
+            <div className="mb-4 rounded-lg border border-[#BFD3E6] bg-[#FFFFFF] p-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                  <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Files</div>
+                  <div className="text-lg font-bold text-[#0B1F3B]">{files.length}</div>
+                </div>
+                <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                  <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Rows / Events</div>
+                  <div className="text-lg font-bold text-[#0B1F3B]">{events.length.toLocaleString("en-IN")}</div>
+                </div>
+                <div className="rounded-md border border-[#991b1b]/30 bg-[#fef2f2] px-3 py-2">
+                  <div className="font-mono text-[10px] font-semibold uppercase text-[#991b1b]">Critical Alerts</div>
+                  <div className="text-lg font-bold text-[#991b1b]">{caseStats.alertCount}</div>
+                </div>
+                <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                  <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">All Entities</div>
+                  <div className="text-lg font-bold text-[#0B1F3B]">{entities.length}</div>
+                </div>
+                <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                  <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Unique IMEIs</div>
+                  <div className="text-lg font-bold text-[#0B1F3B]">{caseStats.imeiCount}</div>
+                </div>
+                <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                  <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Excel Sheets</div>
+                  <div className="text-lg font-bold text-[#0B1F3B]">{caseStats.sheetsCount || "—"}</div>
+                </div>
+              </div>
+              {caseStats.topContacts.length > 0 && (
+                <div className="mt-3 border-t border-[#BFD3E6] pt-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
+                      Top Active Numbers / Parties (by exact record count)
+                    </span>
+                    <span className="font-mono text-[10px] text-[#455972]">Click any bar to highlight on board</span>
+                  </div>
+                  <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+                    {caseStats.topContacts.map((c) => {
+                      const pct = Math.max(4, Math.round((c.eventCount / caseStats.maxContactCount) * 100));
+                      const active = focusEntityId === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setFocusFileId(null);
+                            setFocusFindingId(null);
+                            setFocusEntityId(active ? null : c.id);
+                          }}
+                          className={`flex items-center gap-2 rounded border px-2 py-1 text-left transition-colors ${
+                            active ? "border-[#0B1F3B] bg-[#BFD3E6]" : "border-[#BFD3E6]/70 bg-[#F4F1EA]/60 hover:border-[#0B1F3B]"
+                          }`}
+                        >
+                          <span className="w-24 shrink-0 truncate font-mono text-[11px] font-semibold text-[#0B1F3B]">
+                            {c.label}
+                          </span>
+                          <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-[#E5EEF6]">
+                            <div
+                              className="h-full rounded-sm bg-[#0B1F3B]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-10 shrink-0 text-right font-mono text-[10px] font-semibold text-[#455972]">
+                            {c.eventCount.toLocaleString("en-IN")}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div
             ref={boardRef}
             className="relative grid grid-cols-1 gap-4 lg:grid-cols-[0.95fr_0.85fr_1.2fr] lg:gap-8"
@@ -622,87 +697,12 @@ export function EvidenceBoardView({
                     d={e.d}
                     fill="none"
                     stroke={e.stroke}
-                    strokeWidth={2}
-                    strokeOpacity={0.75}
+                    strokeWidth={1.75}
+                    strokeOpacity={0.35}
                     strokeLinecap="round"
                   />
                 ))}
               </svg>
-            )}
-
-            {/* Police Case Overview & Top Contacts Bar Chart */}
-            {files.length > 0 && (
-              <div className="mb-4 rounded-lg border border-[#BFD3E6] bg-[#FFFFFF] p-4">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
-                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Files</div>
-                    <div className="text-lg font-bold text-[#0B1F3B]">{files.length}</div>
-                  </div>
-                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
-                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Rows / Events</div>
-                    <div className="text-lg font-bold text-[#0B1F3B]">{events.length.toLocaleString("en-IN")}</div>
-                  </div>
-                  <div className="rounded-md border border-[#991b1b]/30 bg-[#fef2f2] px-3 py-2">
-                    <div className="font-mono text-[10px] font-semibold uppercase text-[#991b1b]">Critical Alerts</div>
-                    <div className="text-lg font-bold text-[#991b1b]">{caseStats.alertCount}</div>
-                  </div>
-                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
-                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">All Entities</div>
-                    <div className="text-lg font-bold text-[#0B1F3B]">{entities.length}</div>
-                  </div>
-                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
-                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Unique IMEIs</div>
-                    <div className="text-lg font-bold text-[#0B1F3B]">{caseStats.imeiCount}</div>
-                  </div>
-                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
-                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Excel Sheets</div>
-                    <div className="text-lg font-bold text-[#0B1F3B]">{caseStats.sheetsCount || "—"}</div>
-                  </div>
-                </div>
-                {caseStats.topContacts.length > 0 && (
-                  <div className="mt-3 border-t border-[#BFD3E6] pt-3">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
-                        Top Active Numbers / Parties (by exact record count)
-                      </span>
-                      <span className="font-mono text-[10px] text-[#455972]">Click any bar to highlight on board</span>
-                    </div>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {caseStats.topContacts.map((c) => {
-                        const pct = Math.max(4, Math.round((c.eventCount / caseStats.maxContactCount) * 100));
-                        const active = focusEntityId === c.id;
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              setFocusFileId(null);
-                              setFocusFindingId(null);
-                              setFocusEntityId(active ? null : c.id);
-                            }}
-                            className={`flex items-center gap-2 rounded border px-2 py-1 text-left transition-colors ${
-                              active ? "border-[#0B1F3B] bg-[#BFD3E6]" : "border-[#BFD3E6]/70 bg-[#F4F1EA]/60 hover:border-[#0B1F3B]"
-                            }`}
-                          >
-                            <span className="w-28 shrink-0 truncate font-mono text-[11px] font-semibold text-[#0B1F3B]">
-                              {c.label}
-                            </span>
-                            <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-[#E5EEF6]">
-                              <div
-                                className="h-full rounded-sm bg-[#0B1F3B]"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                            <span className="w-12 shrink-0 text-right font-mono text-[10px] font-semibold text-[#455972]">
-                              {c.eventCount.toLocaleString("en-IN")}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
             )}
 
             {/* Column 1: Vaulted Evidence Files */}
