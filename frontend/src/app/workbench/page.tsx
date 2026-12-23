@@ -399,7 +399,25 @@ export default function WorkbenchPage() {
         }
         throw new Error(`Could not save review (${detail})`);
       }
-      await loadCase();
+      const saved = (await res.json()) as {
+        decision: ReviewDecision;
+        audit_chain_valid: boolean;
+        reviews: ReviewDecision[];
+      };
+      setData((prev) => {
+        if (!prev) return prev;
+        const nextFindings = prev.findings.map((f) =>
+          f.finding_id === findingId ? { ...f, review_decision: saved.decision } : f
+        );
+        const reviewedCount = nextFindings.filter((f) => f.review_decision).length;
+        return {
+          ...prev,
+          findings: nextFindings,
+          reviews: saved.reviews ?? prev.reviews,
+          audit_chain_valid: saved.audit_chain_valid ?? prev.audit_chain_valid,
+          metrics: { ...prev.metrics, reviewed_count: reviewedCount },
+        };
+      });
       setStatusMessage("Decision saved & sealed in SHA-256 chain.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save review decision.");

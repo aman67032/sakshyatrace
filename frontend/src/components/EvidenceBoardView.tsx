@@ -297,6 +297,7 @@ export function EvidenceBoardView({
       if (f.finding_id.startsWith("FND-WB-SHEETS-") && f.metadata?.cdr_intelligence) {
         return f.metadata.cdr_intelligence as {
           has_duplicate_raw_and_corrected?: boolean;
+          target_number?: string;
           imei_timeline: Array<{
             imei: string;
             imsi: string;
@@ -313,6 +314,7 @@ export function EvidenceBoardView({
             circle: string;
             calls: number;
             duration: string;
+            is_target?: boolean;
           }>;
           circles: Array<{
             circle: string;
@@ -756,49 +758,98 @@ export function EvidenceBoardView({
                   <div className="text-lg font-bold text-[#0B1F3B]">{caseStats.sheetsCount || "—"}</div>
                 </div>
               </div>
-              {caseStats.topContacts.length > 0 && (
-                <div className="mt-3 border-t border-[#BFD3E6] pt-3">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
-                      Top Active Numbers / Parties (by exact record count)
-                    </span>
-                    <span className="font-mono text-[10px] text-[#455972]">Click any bar to highlight on board</span>
+              {(() => {
+                const dedupContacts =
+                  cdrIntel?.top_contacts.filter((c) => !c.is_target).slice(0, 8) ?? [];
+                if (dedupContacts.length > 0) {
+                  const maxC = dedupContacts[0]?.calls || 1;
+                  return (
+                    <div className="mt-3 border-t border-[#BFD3E6] pt-3">
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
+                          Top Contacted Numbers (deduplicated from MaxCall{cdrIntel?.target_number ? `, excluding target ${cdrIntel.target_number}` : ""})
+                        </span>
+                        <span className="font-mono text-[10px] text-[#455972]">Click any bar to highlight on board</span>
+                      </div>
+                      <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+                        {dedupContacts.map((c) => {
+                          const pct = Math.max(4, Math.round((c.calls / maxC) * 100));
+                          const entId = `ACTOR:${c.number}`;
+                          const active = focusEntityId === entId;
+                          return (
+                            <button
+                              key={c.number}
+                              type="button"
+                              onClick={() => {
+                                setFocusFileId(null);
+                                setFocusFindingId(null);
+                                setFocusEntityId(active ? null : entId);
+                              }}
+                              className={`flex items-center gap-2 rounded border px-2 py-1 text-left transition-colors ${
+                                active ? "border-[#0B1F3B] bg-[#BFD3E6]" : "border-[#BFD3E6]/70 bg-[#F4F1EA]/60 hover:border-[#0B1F3B]"
+                              }`}
+                            >
+                              <span className="w-24 shrink-0 truncate font-mono text-[11px] font-semibold text-[#0B1F3B]" title={c.name || c.number}>
+                                {c.number}
+                              </span>
+                              <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-[#E5EEF6]">
+                                <div className="h-full rounded-sm bg-[#0B1F3B]" style={{ width: `${pct}%` }} />
+                              </div>
+                              <span className="w-10 shrink-0 text-right font-mono text-[10px] font-semibold text-[#455972]">
+                                {c.calls.toLocaleString("en-IN")}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                }
+                if (caseStats.topContacts.length === 0) return null;
+                return (
+                  <div className="mt-3 border-t border-[#BFD3E6] pt-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
+                        Top Active Numbers / Parties (by exact record count)
+                      </span>
+                      <span className="font-mono text-[10px] text-[#455972]">Click any bar to highlight on board</span>
+                    </div>
+                    <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+                      {caseStats.topContacts.map((c) => {
+                        const pct = Math.max(4, Math.round((c.eventCount / caseStats.maxContactCount) * 100));
+                        const active = focusEntityId === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setFocusFileId(null);
+                              setFocusFindingId(null);
+                              setFocusEntityId(active ? null : c.id);
+                            }}
+                            className={`flex items-center gap-2 rounded border px-2 py-1 text-left transition-colors ${
+                              active ? "border-[#0B1F3B] bg-[#BFD3E6]" : "border-[#BFD3E6]/70 bg-[#F4F1EA]/60 hover:border-[#0B1F3B]"
+                            }`}
+                          >
+                            <span className="w-24 shrink-0 truncate font-mono text-[11px] font-semibold text-[#0B1F3B]">
+                              {c.label}
+                            </span>
+                            <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-[#E5EEF6]">
+                              <div
+                                className="h-full rounded-sm bg-[#0B1F3B]"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="w-10 shrink-0 text-right font-mono text-[10px] font-semibold text-[#455972]">
+                              {c.eventCount.toLocaleString("en-IN")}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
-                    {caseStats.topContacts.map((c) => {
-                      const pct = Math.max(4, Math.round((c.eventCount / caseStats.maxContactCount) * 100));
-                      const active = focusEntityId === c.id;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setFocusFileId(null);
-                            setFocusFindingId(null);
-                            setFocusEntityId(active ? null : c.id);
-                          }}
-                          className={`flex items-center gap-2 rounded border px-2 py-1 text-left transition-colors ${
-                            active ? "border-[#0B1F3B] bg-[#BFD3E6]" : "border-[#BFD3E6]/70 bg-[#F4F1EA]/60 hover:border-[#0B1F3B]"
-                          }`}
-                        >
-                          <span className="w-24 shrink-0 truncate font-mono text-[11px] font-semibold text-[#0B1F3B]">
-                            {c.label}
-                          </span>
-                          <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-[#E5EEF6]">
-                            <div
-                              className="h-full rounded-sm bg-[#0B1F3B]"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          <span className="w-10 shrink-0 text-right font-mono text-[10px] font-semibold text-[#455972]">
-                            {c.eventCount.toLocaleString("en-IN")}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           )}
 
@@ -842,7 +893,13 @@ export function EvidenceBoardView({
               </div>
 
               {cdrIntelTab === "IMEI" && (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  {cdrIntel.imei_timeline.length > 1 && (
+                    <div className="rounded-md border border-[#991b1b]/30 bg-[#fef2f2] px-3 py-1.5 text-[11px] font-medium text-[#991b1b]">
+                      Handset / SIM switch alert: {cdrIntel.imei_timeline.length} unique IMEIs observed — verify CAF / KYC for both devices and SIM profiles.
+                    </div>
+                  )}
+                  <div className="grid gap-2 sm:grid-cols-2">
                   {cdrIntel.imei_timeline.map((it) => (
                     <div key={it.imei} className="rounded-md border border-[#991b1b]/25 bg-[#fef2f2]/40 p-3">
                       <div className="flex items-center justify-between gap-2">
@@ -863,6 +920,7 @@ export function EvidenceBoardView({
                       )}
                     </div>
                   ))}
+                  </div>
                 </div>
               )}
 
@@ -881,7 +939,14 @@ export function EvidenceBoardView({
                     <tbody>
                       {cdrIntel.top_contacts.map((c) => (
                         <tr key={c.number} className="border-b border-[#BFD3E6]/40 last:border-0">
-                          <td className="py-1.5 pr-3 font-mono font-semibold text-[#0B1F3B]">{c.number}</td>
+                          <td className="py-1.5 pr-3 font-mono font-semibold text-[#0B1F3B]">
+                            {c.number}
+                            {c.is_target && (
+                              <span className="ml-1.5 rounded bg-[#0B1F3B] px-1 py-0.5 font-mono text-[9px] font-bold text-[#F4F1EA]">
+                                TARGET
+                              </span>
+                            )}
+                          </td>
                           <td className="max-w-[240px] truncate py-1.5 pr-3 text-[#223854]">{c.name || "—"}</td>
                           <td className="py-1.5 pr-3 text-[#455972]">{c.circle || "—"}</td>
                           <td className="py-1.5 pr-3 text-right font-mono font-semibold text-[#0B1F3B]">

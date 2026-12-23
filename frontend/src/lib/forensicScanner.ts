@@ -875,12 +875,43 @@ export async function scanArtifactBatch(
     ef.source_type === "CDR_CSV" ||
     ef.source_type === "GRID_LOG";
 
+  function getCol(row: Record<string, string>, keys: string[]): string {
+    for (const k of keys) {
+      const v = row[k] ?? row[k.toLowerCase()];
+      if (v !== undefined && String(v).trim() !== "") return String(v).trim();
+    }
+    return "";
+  }
+
+  function formatMaybeExcelDate(val: string): string {
+    const s = val.trim();
+    if (!s) return "";
+    if (/^\d{5}(\.\d+)?$/.test(s)) {
+      const serial = Number(s);
+      if (Number.isFinite(serial) && serial > 20000 && serial < 70000) {
+        const ms = Math.round((serial - 25569) * 86400 * 1000);
+        const d = new Date(ms);
+        if (!Number.isNaN(d.getTime())) {
+          const dd = String(d.getUTCDate()).padStart(2, "0");
+          const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+          const yy = d.getUTCFullYear();
+          const hh = String(d.getUTCHours()).padStart(2, "0");
+          const mi = String(d.getUTCMinutes()).padStart(2, "0");
+          return `${dd}/${mm}/${yy} ${hh}:${mi}`;
+        }
+      }
+    }
+    return s;
+  }
+
   function extractCdrWorkbookIntelligence(sheets: ParsedSheet[]) {
     const byLower = new Map<string, ParsedSheet>();
     for (const s of sheets) byLower.set(s.sheetName.toLowerCase(), s);
 
     const hasDuplicateRawAndCorrected =
       byLower.has("originalsheet") && byLower.has("corrected");
+
+    let target_number = "";
 
     // 1. IMEI & SIM switch timeline (MaxIMEI + DailyIMEIATracking)
     const imeiById = new Map<
@@ -899,15 +930,15 @@ export async function scanArtifactBatch(
     const maxImeiSheet = byLower.get("maximei");
     if (maxImeiSheet) {
       for (const r of maxImeiSheet.rows) {
-        const imei = (r["IMEIA"] ?? r["IMEI"] ?? "").trim();
+        const imei = getCol(r, ["imeia", "imei"]);
         if (!imei) continue;
         imeiById.set(imei, {
           imei,
           imsi: "",
-          handset: (r["HandsetDetail"] ?? "").trim(),
-          from: (r["FirstCall"] ?? "").trim(),
-          to: (r["LastCall"] ?? "").trim(),
-          calls: Number(String(r["Calls"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          handset: getCol(r, ["handsetdetail", "handset"]),
+          from: formatMaybeExcelDate(getCol(r, ["firstcall", "fromcalldate"])),
+          to: formatMaybeExcelDate(getCol(r, ["lastcall", "tocalldate"])),
+          calls: Number(getCol(r, ["calls", "totalcalls"]).replace(/[^0-9]/g, "")) || 0,
           duration: "",
           first_tower: "",
         });
@@ -916,7 +947,9 @@ export async function scanArtifactBatch(
     const dailyImeiSheet = byLower.get("dailyimeiatracking");
     if (dailyImeiSheet) {
       for (const r of dailyImeiSheet.rows) {
-        const imei = (r["IMEIA"] ?? r["IMEI"] ?? "").trim();
+        const mob = getCol(r, ["mobile", "msisdn"]);
+        if (mob && !target_number) target_number = mob;
+        const imei = getCol(r, ["imeia", "imei"]);
         if (!imei) continue;
         const prev = imeiById.get(imei) ?? {
           imei,
@@ -930,25 +963,27 @@ export async function scanArtifactBatch(
         };
         imeiById.set(imei, {
           imei,
-          imsi: (r["IMSIA"] ?? r["IMSI"] ?? prev.imsi).trim(),
-          handset: (r["HandsetDetail"] ?? prev.handset).trim(),
-          from: (r["FromCallDate"] ?? prev.from).trim(),
-          to: (r["ToCallDate"] ?? prev.to).trim(),
-          calls: Number(String(r["TotalCalls"] ?? prev.calls).replace(/[^0-9]/g, "")) || prev.calls,
-          duration: (r["TotalCallDuration"] ?? prev.duration).trim(),
-          first_tower: (r["FirstCellIDAAddress"] ?? prev.first_tower).trim(),
+          imsi: getCol(r, ["imsia", "imsi"]) || prev.imsi,
+          handset: getCol(r, ["handsetdetail", "handset"]) || prev.handset,
+          from: formatMaybeExcelDate(getCol(r, ["fromcalldate", "firstcall"])) || prev.from,
+          to: formatMaybeExcelDate(getCol(r, ["tocalldate", "lastcall"])) || prev.to,
+          calls: Number(getCol(r, ["totalcalls", "calls"]).replace(/[^0-9]/g, "")) || prev.calls,
+          duration: getCol(r, ["totalcallduration", "duration"]) || prev.duration,
+          first_tower: getCol(r, ["firstcellidaaddress", "address"]) || prev.first_tower,
         });
       }
     }
-    const imei_timeline = Array.from(imeiById.values()).slice(0, 10);
+    const imei_timeline = Array.from(imeiById.values())
+      .sort((a, b) => b.calls - a.calls)
+      .slice(0, 10);
 
     // 2. Top contacts merged from MaxCall + MaxDuration
     const durationByNum = new Map<string, string>();
     const maxDurSheet = byLower.get("maxduration");
     if (maxDurSheet) {
       for (const r of maxDurSheet.rows) {
-        const num = (r["Number"] ?? "").trim();
-        const dur = (r["TotalDuration"] ?? "").trim();
+        const num = getCol(r, ["number", "bparty"]);
+        const dur = getCol(r, ["totalduration", "duration"]);
         if (num && dur) durationByNum.set(num, dur);
       }
     }
@@ -958,18 +993,23 @@ export async function scanArtifactBatch(
       circle: string;
       calls: number;
       duration: string;
+      is_target: boolean;
     }> = [];
     const maxCallSheet = byLower.get("maxcall");
     if (maxCallSheet) {
-      for (const r of maxCallSheet.rows.slice(0, 20)) {
-        const num = (r["Number"] ?? "").trim();
+      for (const r of maxCallSheet.rows.slice(0, 25)) {
+        const num = getCol(r, ["number", "bparty"]);
         if (!num) continue;
+        const foundIn = getCol(r, ["foundin"]).toUpperCase();
+        const isTarget = foundIn === "A" || (Boolean(target_number) && num === target_number);
+        if (isTarget && !target_number) target_number = num;
         top_contacts.push({
           number: num,
-          name: (r["Address"] ?? "").replace(/^-Truecaller:\s*/i, "").trim().slice(0, 60),
-          circle: (r["Circle"] ?? "").trim(),
-          calls: Number(String(r["Calls"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          name: getCol(r, ["address", "name"]).replace(/^-Truecaller:\s*/i, "").trim().slice(0, 60),
+          circle: getCol(r, ["circle", "operator"]),
+          calls: Number(getCol(r, ["calls", "total"]).replace(/[^0-9]/g, "")) || 0,
           duration: durationByNum.get(num) ?? "",
+          is_target: isTarget,
         });
       }
     }
@@ -984,13 +1024,13 @@ export async function scanArtifactBatch(
     const circleSheet = byLower.get("maxcirclecall");
     if (circleSheet) {
       for (const r of circleSheet.rows.slice(0, 12)) {
-        const circle = (r["Circle"] ?? "").trim();
+        const circle = getCol(r, ["circle", "state"]);
         if (!circle) continue;
         circles.push({
           circle,
-          total: Number(String(r["Total"] ?? "0").replace(/[^0-9]/g, "")) || 0,
-          call_in: Number(String(r["CALL-IN"] ?? "0").replace(/[^0-9]/g, "")) || 0,
-          call_out: Number(String(r["CALL-OUT"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          total: Number(getCol(r, ["total", "calls"]).replace(/[^0-9]/g, "")) || 0,
+          call_in: Number(getCol(r, ["call-in", "callin"]).replace(/[^0-9]/g, "")) || 0,
+          call_out: Number(getCol(r, ["call-out", "callout"]).replace(/[^0-9]/g, "")) || 0,
         });
       }
     }
@@ -1006,14 +1046,14 @@ export async function scanArtifactBatch(
     const locSheet = byLower.get("maxlocation");
     if (locSheet) {
       for (const r of locSheet.rows.slice(0, 12)) {
-        const cell_id = (r["FirstCellIDA"] ?? "").trim();
+        const cell_id = getCol(r, ["firstcellida", "cellid", "cgi"]);
         if (!cell_id) continue;
         top_locations.push({
           cell_id,
-          calls: Number(String(r["Calls"] ?? "0").replace(/[^0-9]/g, "")) || 0,
-          address: (r["FirstCellIDAAddress"] ?? "").trim(),
-          lat: (r["Latitude"] ?? "").trim(),
-          lon: (r["Langitude"] ?? r["Longitude"] ?? "").trim(),
+          calls: Number(getCol(r, ["calls", "total"]).replace(/[^0-9]/g, "")) || 0,
+          address: getCol(r, ["firstcellidaaddress", "address"]),
+          lat: getCol(r, ["latitude", "lat"]),
+          lon: getCol(r, ["langitude", "longitude", "lon", "lng"]),
         });
       }
     }
@@ -1028,6 +1068,7 @@ export async function scanArtifactBatch(
     }
     return {
       has_duplicate_raw_and_corrected: hasDuplicateRawAndCorrected,
+      target_number,
       imei_timeline,
       top_contacts,
       circles,
@@ -1189,12 +1230,43 @@ export async function scanArtifactBatch(
     }
   }
 
+  const CDR_SUMMARY_SHEET_NAMES = new Set([
+    "maxcall",
+    "maxcirclecall",
+    "maxduration",
+    "maximei",
+    "dailyimeiatracking",
+    "maxlocation",
+  ]);
+
   // Pass 2: Process ALL remaining sheets (CDR, Chat/SMS, Generic) + non-tabular files
   for (const { input, ef } of prepared) {
     if (isTabularFile(ef)) {
       const sheets = sheetsByFileId.get(ef.file_id) ?? [];
       for (const sheet of sheets) {
         const safeSheet = sheet.sheetName.replace(/\W+/g, "_");
+        if (sheet.role === "CDR_CSV" && CDR_SUMMARY_SHEET_NAMES.has(sheet.sheetName.toLowerCase())) {
+          findings.push({
+            finding_id: `FND-SHEET-SUM-${ef.file_id}-${safeSheet}`,
+            category: "BENIGN_REENCODE_WARNING",
+            is_alert: false,
+            confidence: "INCONCLUSIVE",
+            uncertainty_reason:
+              "Pre-aggregated operator CDR summary sheet extracted into Police CDR Deep Intelligence.",
+            summary: `Summary sheet "${sheet.sheetName}" (${ef.original_name}): ${sheet.rows.length} row(s) extracted into Police CDR Deep Intelligence panel.`,
+            evidence_pointers: [
+              {
+                file_id: ef.file_id,
+                original_name: ef.original_name,
+                sha256: ef.sha256_hash,
+                locator: `sheet:${sheet.sheetName}`,
+                raw_excerpt: `Headers=[${sheet.headers.slice(0, 8).join(", ")}] | Rows=${sheet.rows.length}`,
+              },
+            ],
+            metadata: { sheet_name: sheet.sheetName, row_count: sheet.rows.length, role: "CDR_SUMMARY" },
+          });
+          continue;
+        }
         if (sheet.role === "CDR_CSV") {
           const missingTzRows: Array<{ rowNum: number; tsRaw: string; excerpt: string; loc: string }> = [];
           const contactCounts = new Map<string, number>();

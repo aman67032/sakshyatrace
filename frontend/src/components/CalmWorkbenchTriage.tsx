@@ -99,13 +99,6 @@ export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, o
     ? files.find((f) => f.file_id === selected.evidence_pointers?.[0]?.file_id) ?? files[0]
     : null;
 
-  const formatCategory = (cat: string) =>
-    cat
-      .toLowerCase()
-      .split("_")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-
   const formatDecision = (action: string) => {
     if (action === "CONFIRMED") return "Confirmed";
     if (action === "REJECTED_FALSE_ALARM") return "Rejected";

@@ -325,8 +325,25 @@ export async function findingExists(
   if (caseId === CASE_SEED.case_id && CASE_SEED.findings.some((f) => f.finding_id === findingId)) {
     return true;
   }
-  const uploaded = await fetchUploadedArtifacts(workspaceId);
-  return uploaded.some((u) => u.findings.some((f) => f.finding_id === findingId));
+  await ensureSchema();
+  const sql = getSql();
+  const rows = await sql`
+    SELECT 1
+    FROM uploaded_artifacts
+    WHERE workspace_id = ${workspaceId}
+      AND (
+        finding_json->>'finding_id' = ${findingId}
+        OR EXISTS (
+          SELECT 1
+          FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(findings_json) = 'array' THEN findings_json ELSE '[]'::jsonb END
+          ) AS elem
+          WHERE elem->>'finding_id' = ${findingId}
+        )
+      )
+    LIMIT 1
+  `;
+  return rows.length > 0;
 }
 
 export async function recordReviewDecision(
