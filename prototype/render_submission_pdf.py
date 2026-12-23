@@ -106,7 +106,7 @@ def build_pdf() -> None:
         topMargin=0.85 * inch,
         bottomMargin=0.85 * inch,
         title="SakshyaTrace Technical Submission Documentation",
-        author="Surakshit Bharat Innovation Challenge",
+        author="Team Dev Forge — Surakshit Bharat Innovation Challenge",
     )
 
     content_w = A4[0] - 1.70 * inch
@@ -179,9 +179,13 @@ def build_pdf() -> None:
     S = []
 
     # ---- TITLE PAGE ----
-    S.append(Spacer(1, 0.35 * inch))
+    S.append(Spacer(1, 0.25 * inch))
     S.append(Paragraph("SakshyaTrace: Verifiable Timeline, Tamper, Money-Trail,<br/>and 50 Hz ENF Forensic Triage System", st_title))
     S.append(Paragraph("Surakshit Bharat Innovation Challenge — Technical Submission Documentation", st_author))
+    S.append(Paragraph("<b>Team: Dev Forge</b> &nbsp;|&nbsp; Leader: Ashutosh Yadav", st_author))
+    S.append(Paragraph("Members: Aman Pratap Singh, Rashi Katiyar, Arihant Jain, Shagun Khandal", st_author))
+    S.append(Paragraph("Contact: ashutoshyadav@jklu.edu.in &nbsp;|&nbsp; +91 92590 68512", st_author))
+    S.append(Paragraph("Live Prototype: <font face='Courier' size='9.5'>https://sakshyatrace-7uct.vercel.app</font>", st_author))
     S.append(Paragraph("December 23, 2026", st_date))
 
     S.append(Paragraph("Abstract", st_abs_hdr))
