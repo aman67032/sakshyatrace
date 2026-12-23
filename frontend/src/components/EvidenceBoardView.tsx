@@ -91,6 +91,7 @@ export function EvidenceBoardView({
   const [entityKindFilter, setEntityKindFilter] = useState<"ALL" | MinedEntity["kind"]>("ALL");
   const [showAllEntities, setShowAllEntities] = useState(false);
   const [findingFilter, setFindingFilter] = useState<"ALL" | "ALERTS" | "INFO">("ALL");
+  const [cdrIntelTab, setCdrIntelTab] = useState<"IMEI" | "CONTACTS" | "CIRCLES" | "TOWERS">("IMEI");
   const [briefCopied, setBriefCopied] = useState(false);
   const [edges, setEdges] = useState<BoardEdge[]>([]);
   const [svgSize, setSvgSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
@@ -290,6 +291,47 @@ export function EvidenceBoardView({
 
     return { overviewLine, leadsLine, imeiLine, topAlerts, copyText };
   }, [data.case_id, files.length, events.length, entities.length, caseStats, findings, nextRecommendation]);
+
+  const cdrIntel = useMemo(() => {
+    for (const f of findings) {
+      if (f.finding_id.startsWith("FND-WB-SHEETS-") && f.metadata?.cdr_intelligence) {
+        return f.metadata.cdr_intelligence as {
+          has_duplicate_raw_and_corrected?: boolean;
+          imei_timeline: Array<{
+            imei: string;
+            imsi: string;
+            handset: string;
+            from: string;
+            to: string;
+            calls: number;
+            duration: string;
+            first_tower: string;
+          }>;
+          top_contacts: Array<{
+            number: string;
+            name: string;
+            circle: string;
+            calls: number;
+            duration: string;
+          }>;
+          circles: Array<{
+            circle: string;
+            total: number;
+            call_in: number;
+            call_out: number;
+          }>;
+          top_locations: Array<{
+            cell_id: string;
+            calls: number;
+            address: string;
+            lat: string;
+            lon: string;
+          }>;
+        };
+      }
+    }
+    return null;
+  }, [findings]);
 
   const filteredEntities = useMemo(() => {
     const q = entitySearch.trim().toLowerCase();
@@ -755,6 +797,152 @@ export function EvidenceBoardView({
                       );
                     })}
                   </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Police CDR Deep Intelligence Panel (from multi-sheet Excel workbooks) */}
+          {cdrIntel && (
+            <div className="mb-4 rounded-lg border border-[#BFD3E6] bg-[#FFFFFF] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#BFD3E6] pb-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B1F3B]">
+                    Police CDR Deep Intelligence (Multi-Sheet)
+                  </h3>
+                  {cdrIntel.has_duplicate_raw_and_corrected && (
+                    <p className="mt-0.5 text-[10.5px] text-[#991b1b]">
+                      Note: Workbook contains both OriginalSheet and Corrected — tables below use deduplicated pre-aggregated sheets.
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      ["IMEI", `Handset & SIM (${cdrIntel.imei_timeline.length})`],
+                      ["CONTACTS", `Top Contacts (${cdrIntel.top_contacts.length})`],
+                      ["CIRCLES", `Circles (${cdrIntel.circles.length})`],
+                      ["TOWERS", `Towers & GPS (${cdrIntel.top_locations.length})`],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setCdrIntelTab(key)}
+                      className={`rounded border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors ${
+                        cdrIntelTab === key
+                          ? "border-[#0B1F3B] bg-[#0B1F3B] text-[#F4F1EA]"
+                          : "border-[#BFD3E6] bg-[#F4F1EA] text-[#455972] hover:border-[#0B1F3B]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {cdrIntelTab === "IMEI" && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {cdrIntel.imei_timeline.map((it) => (
+                    <div key={it.imei} className="rounded-md border border-[#991b1b]/25 bg-[#fef2f2]/40 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-[#0B1F3B]">IMEI {it.imei}</span>
+                        <span className="rounded bg-[#0B1F3B] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#F4F1EA]">
+                          {it.calls.toLocaleString("en-IN")} calls
+                        </span>
+                      </div>
+                      {it.handset && <div className="mt-1 text-xs font-semibold text-[#223854]">{it.handset}</div>}
+                      {it.imsi && <div className="mt-0.5 font-mono text-[10.5px] text-[#455972]">IMSI: {it.imsi}</div>}
+                      {(it.from || it.to) && (
+                        <div className="mt-0.5 font-mono text-[10.5px] text-[#455972]">
+                          Window: {it.from || "?"} → {it.to || "?"} {it.duration ? `· ${it.duration}` : ""}
+                        </div>
+                      )}
+                      {it.first_tower && (
+                        <div className="mt-1 text-[10.5px] text-[#455972]">First Tower: {it.first_tower}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {cdrIntelTab === "CONTACTS" && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#BFD3E6] font-mono text-[10px] uppercase text-[#455972]">
+                        <th className="py-1.5 pr-3">Number</th>
+                        <th className="py-1.5 pr-3">Truecaller / Name</th>
+                        <th className="py-1.5 pr-3">Circle / Operator</th>
+                        <th className="py-1.5 pr-3 text-right">Calls</th>
+                        <th className="py-1.5 text-right">Talk Time</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cdrIntel.top_contacts.map((c) => (
+                        <tr key={c.number} className="border-b border-[#BFD3E6]/40 last:border-0">
+                          <td className="py-1.5 pr-3 font-mono font-semibold text-[#0B1F3B]">{c.number}</td>
+                          <td className="max-w-[240px] truncate py-1.5 pr-3 text-[#223854]">{c.name || "—"}</td>
+                          <td className="py-1.5 pr-3 text-[#455972]">{c.circle || "—"}</td>
+                          <td className="py-1.5 pr-3 text-right font-mono font-semibold text-[#0B1F3B]">
+                            {c.calls.toLocaleString("en-IN")}
+                          </td>
+                          <td className="py-1.5 text-right font-mono text-[#455972]">{c.duration || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {cdrIntelTab === "CIRCLES" && (
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {cdrIntel.circles.map((cir) => {
+                    const max = cdrIntel.circles[0]?.total || 1;
+                    const pct = Math.max(4, Math.round((cir.total / max) * 100));
+                    return (
+                      <div key={cir.circle} className="flex items-center gap-2 rounded border border-[#BFD3E6]/70 bg-[#F4F1EA]/50 px-2.5 py-1.5">
+                        <span className="w-36 shrink-0 truncate text-[11px] font-semibold text-[#0B1F3B]">{cir.circle}</span>
+                        <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-[#E5EEF6]">
+                          <div className="h-full rounded-sm bg-[#0B1F3B]" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="w-12 shrink-0 text-right font-mono text-[10px] font-semibold text-[#455972]">
+                          {cir.total.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {cdrIntelTab === "TOWERS" && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {cdrIntel.top_locations.map((loc) => {
+                    const hasGps = loc.lat && loc.lon && !Number.isNaN(Number(loc.lat)) && !Number.isNaN(Number(loc.lon));
+                    return (
+                      <div key={loc.cell_id} className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA]/50 p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-bold text-[#0B1F3B]">Cell {loc.cell_id}</span>
+                          <span className="font-mono text-[10px] font-semibold text-[#0B1F3B]">
+                            {loc.calls.toLocaleString("en-IN")} calls
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[10.5px] leading-snug text-[#455972]">
+                          {loc.address || "Address not listed in operator export"}
+                        </p>
+                        {hasGps && (
+                          <a
+                            href={`https://www.google.com/maps?q=${encodeURIComponent(`${loc.lat},${loc.lon}`)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-block font-mono text-[10px] font-semibold text-[#0F766E] hover:underline"
+                          >
+                            Open GPS ({loc.lat}, {loc.lon}) ↗
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

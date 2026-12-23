@@ -875,6 +875,166 @@ export async function scanArtifactBatch(
     ef.source_type === "CDR_CSV" ||
     ef.source_type === "GRID_LOG";
 
+  function extractCdrWorkbookIntelligence(sheets: ParsedSheet[]) {
+    const byLower = new Map<string, ParsedSheet>();
+    for (const s of sheets) byLower.set(s.sheetName.toLowerCase(), s);
+
+    const hasDuplicateRawAndCorrected =
+      byLower.has("originalsheet") && byLower.has("corrected");
+
+    // 1. IMEI & SIM switch timeline (MaxIMEI + DailyIMEIATracking)
+    const imeiById = new Map<
+      string,
+      {
+        imei: string;
+        imsi: string;
+        handset: string;
+        from: string;
+        to: string;
+        calls: number;
+        duration: string;
+        first_tower: string;
+      }
+    >();
+    const maxImeiSheet = byLower.get("maximei");
+    if (maxImeiSheet) {
+      for (const r of maxImeiSheet.rows) {
+        const imei = (r["IMEIA"] ?? r["IMEI"] ?? "").trim();
+        if (!imei) continue;
+        imeiById.set(imei, {
+          imei,
+          imsi: "",
+          handset: (r["HandsetDetail"] ?? "").trim(),
+          from: (r["FirstCall"] ?? "").trim(),
+          to: (r["LastCall"] ?? "").trim(),
+          calls: Number(String(r["Calls"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          duration: "",
+          first_tower: "",
+        });
+      }
+    }
+    const dailyImeiSheet = byLower.get("dailyimeiatracking");
+    if (dailyImeiSheet) {
+      for (const r of dailyImeiSheet.rows) {
+        const imei = (r["IMEIA"] ?? r["IMEI"] ?? "").trim();
+        if (!imei) continue;
+        const prev = imeiById.get(imei) ?? {
+          imei,
+          imsi: "",
+          handset: "",
+          from: "",
+          to: "",
+          calls: 0,
+          duration: "",
+          first_tower: "",
+        };
+        imeiById.set(imei, {
+          imei,
+          imsi: (r["IMSIA"] ?? r["IMSI"] ?? prev.imsi).trim(),
+          handset: (r["HandsetDetail"] ?? prev.handset).trim(),
+          from: (r["FromCallDate"] ?? prev.from).trim(),
+          to: (r["ToCallDate"] ?? prev.to).trim(),
+          calls: Number(String(r["TotalCalls"] ?? prev.calls).replace(/[^0-9]/g, "")) || prev.calls,
+          duration: (r["TotalCallDuration"] ?? prev.duration).trim(),
+          first_tower: (r["FirstCellIDAAddress"] ?? prev.first_tower).trim(),
+        });
+      }
+    }
+    const imei_timeline = Array.from(imeiById.values()).slice(0, 10);
+
+    // 2. Top contacts merged from MaxCall + MaxDuration
+    const durationByNum = new Map<string, string>();
+    const maxDurSheet = byLower.get("maxduration");
+    if (maxDurSheet) {
+      for (const r of maxDurSheet.rows) {
+        const num = (r["Number"] ?? "").trim();
+        const dur = (r["TotalDuration"] ?? "").trim();
+        if (num && dur) durationByNum.set(num, dur);
+      }
+    }
+    const top_contacts: Array<{
+      number: string;
+      name: string;
+      circle: string;
+      calls: number;
+      duration: string;
+    }> = [];
+    const maxCallSheet = byLower.get("maxcall");
+    if (maxCallSheet) {
+      for (const r of maxCallSheet.rows.slice(0, 20)) {
+        const num = (r["Number"] ?? "").trim();
+        if (!num) continue;
+        top_contacts.push({
+          number: num,
+          name: (r["Address"] ?? "").replace(/^-Truecaller:\s*/i, "").trim().slice(0, 60),
+          circle: (r["Circle"] ?? "").trim(),
+          calls: Number(String(r["Calls"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          duration: durationByNum.get(num) ?? "",
+        });
+      }
+    }
+
+    // 3. State / Circle breakdown (MaxCircleCall)
+    const circles: Array<{
+      circle: string;
+      total: number;
+      call_in: number;
+      call_out: number;
+    }> = [];
+    const circleSheet = byLower.get("maxcirclecall");
+    if (circleSheet) {
+      for (const r of circleSheet.rows.slice(0, 12)) {
+        const circle = (r["Circle"] ?? "").trim();
+        if (!circle) continue;
+        circles.push({
+          circle,
+          total: Number(String(r["Total"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          call_in: Number(String(r["CALL-IN"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          call_out: Number(String(r["CALL-OUT"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+        });
+      }
+    }
+
+    // 4. Top cell towers & GPS (MaxLocation)
+    const top_locations: Array<{
+      cell_id: string;
+      calls: number;
+      address: string;
+      lat: string;
+      lon: string;
+    }> = [];
+    const locSheet = byLower.get("maxlocation");
+    if (locSheet) {
+      for (const r of locSheet.rows.slice(0, 12)) {
+        const cell_id = (r["FirstCellIDA"] ?? "").trim();
+        if (!cell_id) continue;
+        top_locations.push({
+          cell_id,
+          calls: Number(String(r["Calls"] ?? "0").replace(/[^0-9]/g, "")) || 0,
+          address: (r["FirstCellIDAAddress"] ?? "").trim(),
+          lat: (r["Latitude"] ?? "").trim(),
+          lon: (r["Langitude"] ?? r["Longitude"] ?? "").trim(),
+        });
+      }
+    }
+
+    if (
+      imei_timeline.length === 0 &&
+      top_contacts.length === 0 &&
+      circles.length === 0 &&
+      top_locations.length === 0
+    ) {
+      return null;
+    }
+    return {
+      has_duplicate_raw_and_corrected: hasDuplicateRawAndCorrected,
+      imei_timeline,
+      top_contacts,
+      circles,
+      top_locations,
+    };
+  }
+
   for (const { input, ef } of prepared) {
     if (!isTabularFile(ef)) continue;
     const sheets = parseAllSpreadsheetSheets(ef.original_name, input.bytes);
@@ -884,6 +1044,7 @@ export async function scanArtifactBatch(
       const sheetSummary = sheets
         .map((s) => `${s.sheetName} (${s.rows.length} rows → ${s.role})`)
         .join(" · ");
+      const cdrIntelligence = extractCdrWorkbookIntelligence(sheets);
       findings.push({
         finding_id: `FND-WB-SHEETS-${ef.file_id}`,
         category: "BENIGN_REENCODE_WARNING",
@@ -909,6 +1070,7 @@ export async function scanArtifactBatch(
             rows: s.rows.length,
             headers: s.headers.slice(0, 10),
           })),
+          ...(cdrIntelligence ? { cdr_intelligence: cdrIntelligence } : {}),
         },
       });
     }
