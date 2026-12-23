@@ -75,6 +75,13 @@ GPU Forensic Pool & 0.35 & 1.1 & 30k clips/day & --- & 2--4 L4/T4 GPUs; CPU DSP 
 \end{tabularx}
 \end{table}
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_architecture.jpg}
+  \caption{SakshyaTrace National 1930 Cyber-Forensics Architecture across Zero-Upload Edge, Sovereign Cloud, and Immutable WORM/ENF Persistence.}
+  \label{fig:architecture}
+\end{figure}
+
 \section{Core Forensic Modules}
 
 \subsection{Multi-Harmonic Indian 50\,Hz ENF Engine (\texttt{prototype/enf.py})}
@@ -130,6 +137,13 @@ Phone 2 (\texttt{VID20261222151624.mp4}) & 4,794.3 & 3.32\,dB & 22.51\,dB & 18.1
 \end{tabular}
 \end{table}
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_enf_collapse.png}
+  \caption{Two-phone Indian 50\,Hz ENF reference collapse (3,951\,s overlap, Pearson $r = 0.9671$; 105.75\,min continuous series).}
+  \label{fig:enf_collapse}
+\end{figure}
+
 \subsection{Blind 3rd-Phone Timestamp Recovery and Multi-Cut Splice Detection}
 Independent clips recorded on separate phones---including WhatsApp-compressed videos with stripped metadata---were matched blindly (zero metadata read) against the collapsed reference and live Termux stream (Table~\ref{tab:enf_blind}).
 
@@ -149,6 +163,27 @@ WhatsApp 7:38\,PM video (133.5\,s) & 0.8495 & 10.30\,mHz & --- & Matched live Te
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_3phone_proof.png}
+  \caption{Blind 3rd-phone timestamp recovery against the collapsed Indian 50\,Hz reference (zero metadata read; $r = 0.8618$ to $0.9970$).}
+  \label{fig:3phone_proof}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_splice_proof.png}
+  \caption{Multi-cut splice staircase proof on \texttt{Video Project 15.mp4} exposing Cut~\#1 ($+152$\,s deleted) and Cut~\#2 ($+16$\,s deleted; 168\,s total).}
+  \label{fig:splice_proof}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_enf_studio_ui.png}
+  \caption{Live screenshot of the local SakshyaTrace ENF Forensic Studio (port~8765) showing blind timestamp recovery (15:56:09\,IST, $r = 0.8888$, RMSE $= 2.43$\,mHz), per-harmonic SNR bars, and matched ENF overlay.}
+  \label{fig:enf_studio_ui}
+\end{figure}
 
 \subsection{Synthetic ENF Splice Stress Test}
 Controlled 120-second clips ($f_s = 8000$\,Hz, $n=10$ per cell) evaluated detection across SNR levels from 0\,dB to 30\,dB (Table~\ref{tab:enf_synth}). Across all SNR levels, genuine unedited recordings produced a 0.0\% false-positive rate, and no-hum controls were correctly marked inconclusive (100.0\%).

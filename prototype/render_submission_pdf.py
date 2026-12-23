@@ -13,6 +13,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.platypus import (
     HRFlowable,
+    Image as RLImage,
     PageBreak,
     Paragraph,
     Preformatted,
@@ -21,9 +22,11 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+from PIL import Image as PILImage
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation_v2.pdf"
+FIG_DIR = ROOT / "docs" / "submission" / "figures"
+OUT_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation_v3.pdf"
 
 BLACK = colors.black
 GRAY = colors.HexColor("#444444")
@@ -52,6 +55,36 @@ def _booktabs_table(data, col_widths, font_size=8.6) -> Table:
         )
     )
     return tbl
+
+
+def _figure(path: Path, max_w: float, max_h: float, caption: str, cap_style: ParagraphStyle) -> list:
+    if not path.exists():
+        return []
+    with PILImage.open(path) as im:
+        iw, ih = im.size
+    ratio = min(max_w / iw, max_h / ih)
+    img = RLImage(str(path), width=iw * ratio, height=ih * ratio)
+    img.hAlign = "CENTER"
+    return [
+        Spacer(1, 6),
+        Table(
+            [[img]],
+            colWidths=[max_w],
+            style=TableStyle(
+                [
+                    ("BOX", (0, 0), (-1, -1), 0.5, GRAY),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ]
+            ),
+        ),
+        Paragraph(caption, cap_style),
+        Spacer(1, 6),
+    ]
 
 
 def _page_number(canvas, doc) -> None:
@@ -280,6 +313,15 @@ def build_pdf() -> None:
             font_size=8.2,
         )
     )
+    S.extend(
+        _figure(
+            FIG_DIR / "fig1_architecture.jpg",
+            content_w,
+            3.35 * inch,
+            "Figure 1: SakshyaTrace National 1930 Cyber-Forensics Architecture across Zero-Upload Edge, Sovereign Cloud, and Immutable WORM/ENF Persistence.",
+            st_cap,
+        )
+    )
 
     # ---- SECTION 3 ----
     S.append(Paragraph("3 &nbsp; Core Forensic Modules", st_h1))
@@ -394,6 +436,15 @@ def build_pdf() -> None:
             [2.45 * inch, 0.85 * inch, 0.82 * inch, 0.85 * inch, 0.85 * inch, content_w - 5.82 * inch],
         )
     )
+    S.extend(
+        _figure(
+            FIG_DIR / "fig2_enf_collapse.png",
+            content_w,
+            3.35 * inch,
+            "Figure 2: Two-phone Indian 50 Hz ENF reference collapse (3,951 s overlap, Pearson r = 0.9671; 105.75 min continuous series).",
+            st_cap,
+        )
+    )
 
     S.append(Paragraph("4.2 &nbsp; Blind 3rd-Phone Timestamp Recovery and Multi-Cut Splice Detection", st_h2))
     S.append(Paragraph("Table 3: Blind Indian 50 Hz Timestamp Recovery and Splice Validation (zero metadata read)", st_cap))
@@ -409,6 +460,33 @@ def build_pdf() -> None:
             ],
             [2.20 * inch, 0.72 * inch, 0.78 * inch, 0.82 * inch, content_w - 4.52 * inch],
             font_size=8.2,
+        )
+    )
+    S.extend(
+        _figure(
+            FIG_DIR / "fig3_3phone_proof.png",
+            content_w,
+            3.25 * inch,
+            "Figure 3: Blind 3rd-phone timestamp recovery against the collapsed Indian 50 Hz reference (zero metadata read; r = 0.8618 to 0.9970).",
+            st_cap,
+        )
+    )
+    S.extend(
+        _figure(
+            FIG_DIR / "fig4_splice_proof.png",
+            content_w,
+            3.25 * inch,
+            "Figure 4: Multi-cut splice staircase proof on Video Project 15.mp4 exposing Cut #1 (+152 s deleted) and Cut #2 (+16 s deleted; 168 s total).",
+            st_cap,
+        )
+    )
+    S.extend(
+        _figure(
+            FIG_DIR / "fig5_enf_studio_ui.png",
+            content_w,
+            3.15 * inch,
+            "Figure 5: Live screenshot of the local SakshyaTrace ENF Forensic Studio (port 8765) showing blind timestamp recovery (15:56:09 IST, r = 0.8888, RMSE = 2.43 mHz), per-harmonic SNR bars, and matched ENF overlay.",
+            st_cap,
         )
     )
 
