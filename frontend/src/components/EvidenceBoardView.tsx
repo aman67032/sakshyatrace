@@ -395,7 +395,7 @@ export function EvidenceBoardView({
               ref={inputRef}
               type="file"
               multiple
-              accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
+              accept=".csv,.xlsx,.xls,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
               className="hidden"
               onChange={(e) => {
                 if (e.target.files?.length) void onUploadFiles(Array.from(e.target.files));

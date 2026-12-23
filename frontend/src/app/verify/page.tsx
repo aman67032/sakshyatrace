@@ -50,6 +50,8 @@ import {
 
 const ALLOWED_EXTS = [
   ".csv",
+  ".xlsx",
+  ".xls",
   ".txt",
   ".pdf",
   ".jpg",
@@ -187,7 +189,7 @@ export default function CitizenVerifyPage() {
     );
     if (unsupported) {
       setError(
-        `Unsupported file "${unsupported.name}". Please pick CSV, TXT, PDF, JPG, PNG, WAV, MP3, M4A, OGG, FLAC, or MP4/MOV/WebM.`
+        `Unsupported file "${unsupported.name}". Please pick CSV, XLSX, XLS, TXT, PDF, JPG, PNG, WAV, MP3, M4A, OGG, FLAC, or MP4/MOV/WebM.`
       );
       return;
     }
@@ -508,7 +510,7 @@ export default function CitizenVerifyPage() {
         ref={inputRef}
         type="file"
         multiple
-        accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp3,.m4a,.ogg,.flac,.mp4,.mov,.webm"
+        accept=".csv,.xlsx,.xls,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp3,.m4a,.ogg,.flac,.mp4,.mov,.webm"
         onChange={async (e) => {
           if (e.target.files?.length) await handleFilesSelected(e.target.files);
           e.target.value = "";
@@ -720,7 +722,7 @@ export default function CitizenVerifyPage() {
                   Select one or multiple files to inspect locally in this browser tab.
                 </span>
                 <span className="mt-4 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2.5 py-1 font-mono text-[11px] text-[#455972]">
-                  CSV · TXT · PDF · JPG · PNG · WAV · MP4
+                  CSV · XLSX · TXT · PDF · JPG · PNG · WAV · MP4
                 </span>
               </button>
 

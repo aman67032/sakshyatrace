@@ -22,6 +22,8 @@ interface CaseSeedData {
 const CASE_SEED = caseSeedRaw as CaseSeedData;
 const ALLOWED_UPLOAD_EXTS = new Set([
   ".csv",
+  ".xlsx",
+  ".xls",
   ".txt",
   ".pdf",
   ".jpg",

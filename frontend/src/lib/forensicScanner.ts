@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import type { EvidenceFile, EvidencePointer, Finding, TimelineEvent } from "@/lib/types";
 import { runLocalOcrOnImage } from "@/lib/ocrScanner";
 import { classifyHinglishIntent } from "@/lib/semanticAi";
@@ -125,20 +126,48 @@ function decodeLatin1(bytes: Uint8Array, maxBytes?: number): string {
   return new TextDecoder("latin1").decode(slice);
 }
 
+function isExcelFile(fileName: string): boolean {
+  const lower = fileName.toLowerCase();
+  return lower.endsWith(".xlsx") || lower.endsWith(".xls");
+}
+
+function spreadsheetToCsvText(fileName: string, bytes: Uint8Array): string {
+  if (!isExcelFile(fileName)) return decodeUtf8(bytes);
+  try {
+    const wb = XLSX.read(bytes, { type: "array", raw: false });
+    const firstSheetName = wb.SheetNames[0];
+    if (!firstSheetName) return "";
+    return XLSX.utils.sheet_to_csv(wb.Sheets[firstSheetName]);
+  } catch {
+    return "";
+  }
+}
+
 export function classifyArtifact(fileName: string, bytes: Uint8Array): EvidenceFile["source_type"] | null {
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".pdf") || decodeLatin1(bytes, 8).startsWith("%PDF")) return "PDF_DOC";
   if (lower.endsWith(".wav")) return "AUDIO_WAV";
   if (lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".webm")) return "VIDEO_MP4";
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")) return "IMAGE";
-  if (lower.endsWith(".csv")) {
-    const firstLine = (decodeUtf8(bytes, 2048).split(/\r?\n/)[0] ?? "").toLowerCase();
+  if (lower.endsWith(".csv") || isExcelFile(lower)) {
+    const text = isExcelFile(lower) ? spreadsheetToCsvText(fileName, bytes) : decodeUtf8(bytes, 2048);
+    const firstLine = (text.split(/\r?\n/)[0] ?? "").toLowerCase();
     if (firstLine.includes("grid_freq")) return "GRID_LOG";
     if (
+      lower.includes("cdr") ||
       firstLine.includes("calling_party") ||
       firstLine.includes("called_party") ||
+      firstLine.includes("calling_number") ||
+      firstLine.includes("called_number") ||
+      firstLine.includes("target_no") ||
+      firstLine.includes("b_party") ||
+      firstLine.includes("a_party") ||
       firstLine.includes("call_timestamp") ||
-      firstLine.includes("duration_sec")
+      firstLine.includes("duration_sec") ||
+      firstLine.includes("imei") ||
+      firstLine.includes("imsi") ||
+      firstLine.includes("cell_id") ||
+      firstLine.includes("tower")
     ) {
       return "CDR_CSV";
     }
@@ -151,7 +180,7 @@ export function classifyArtifact(fileName: string, bytes: Uint8Array): EvidenceF
     ) {
       return "BANK_CSV";
     }
-    return null;
+    return isExcelFile(lower) ? "BANK_CSV" : null;
   }
   if (lower.endsWith(".txt")) {
     const headLines = decodeUtf8(bytes, 4096).split(/\r?\n/);
@@ -740,7 +769,7 @@ export async function scanArtifactBatch(
   // Pass 1: Index all BANK_CSV rows first so cross-source UTR checks work regardless of drop order
   for (const { input, ef } of prepared) {
     if (ef.source_type !== "BANK_CSV") continue;
-    const rows = parseCsvRows(decodeUtf8(input.bytes));
+    const rows = parseCsvRows(spreadsheetToCsvText(ef.original_name, input.bytes));
     rows.forEach((row, idx) => {
       const rowNum = idx + 2;
       const ts = row.timestamp_utc || row.timestamp || row.date || "";
@@ -785,7 +814,7 @@ export async function scanArtifactBatch(
   let gridLog: { freqs: number[]; timestamps: string[] } | null = null;
   for (const { input, ef } of prepared) {
     if (ef.source_type !== "GRID_LOG") continue;
-    const rows = parseCsvRows(decodeUtf8(input.bytes));
+    const rows = parseCsvRows(spreadsheetToCsvText(ef.original_name, input.bytes));
     const freqs: number[] = [];
     const timestamps: string[] = [];
     for (const row of rows) {
@@ -805,13 +834,21 @@ export async function scanArtifactBatch(
   // Pass 2: CDR, WhatsApp, PDF, Image, Audio WAV, and Video MP4
   for (const { input, ef } of prepared) {
     if (ef.source_type === "CDR_CSV") {
-      const rows = parseCsvRows(decodeUtf8(input.bytes));
+      const rows = parseCsvRows(spreadsheetToCsvText(ef.original_name, input.bytes));
       rows.forEach((row, idx) => {
         const rowNum = idx + 2;
-        const tsRaw = row.call_timestamp || "";
+        const tsRaw =
+          row.call_timestamp ||
+          row.timestamp ||
+          [row.call_date || row.date || "", row.call_time || row.time || ""].filter(Boolean).join(" ").trim();
         const tz = row.timezone || "";
+        const calling =
+          row.calling_party || row.calling_number || row.calling || row.a_party || row.target_no || "";
+        const called =
+          row.called_party || row.called_number || row.called || row.b_party || "";
+        const dur = row.duration_sec || row.duration || row.call_duration || "0";
         if (!tsRaw) return;
-        const excerpt = `${tsRaw} (tz='${tz}') | ${row.calling_party || "?"} -> ${row.called_party || "?"} | ${row.duration_sec || "0"}s`;
+        const excerpt = `${tsRaw} (tz='${tz}') | ${calling || "?"} -> ${called || "?"} | ${dur}s`;
         events.push({
           event_id: `EV-CDR-${ef.file_id}-${rowNum}`,
           file_id: ef.file_id,
@@ -821,9 +858,9 @@ export async function scanArtifactBatch(
           ts_raw: tsRaw,
           ts_utc: tz ? `${tsRaw}${tz}` : null,
           tz_confidence: tz ? "EXACT" : "AMBIGUOUS",
-          actor_from: row.calling_party || null,
-          actor_to: row.called_party || null,
-          event_type: row.call_type || "VOICE",
+          actor_from: calling || null,
+          actor_to: called || null,
+          event_type: row.call_type || row.service_type || "VOICE",
         });
         if (!tz) {
           findings.push({
