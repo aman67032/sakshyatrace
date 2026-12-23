@@ -3248,6 +3248,241 @@ export async function scanArtifactBatch(
     });
   }
 
+  // Pass 4E: Witness / Subject Statement (.txt) vs. CDR Deterministic Cross-Examiner
+  if (allCdrDated.length > 0) {
+    const MONTHS: Record<string, number> = {
+      jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+      apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+      aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+      oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+    };
+    const toIstParts = (ms: number) => {
+      const d = new Date(ms + 5.5 * 3_600_000);
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(d.getUTCDate()).padStart(2, "0");
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mm = String(d.getUTCMinutes()).padStart(2, "0");
+      const ss = String(d.getUTCSeconds()).padStart(2, "0");
+      return { dateStr: `${y}-${m}-${day}`, timeStr: `${hh}:${mm}:${ss}` };
+    };
+
+    // Deduplicate CDR records across OriginalSheet / Corrected by (dateStr + timeStr + peer)
+    const seenCdrKey = new Set<string>();
+    const dedupCdr: Array<typeof allCdrDated[number] & { dateStr: string; timeStr: string; peer10: string }> = [];
+    for (const c of allCdrDated) {
+      const { dateStr, timeStr } = toIstParts(c.ms);
+      const pTo = normalizePhone(c.actorTo) || c.actorTo;
+      const pFrom = normalizePhone(c.actorFrom) || c.actorFrom;
+      const key = `${dateStr}|${timeStr}|${pFrom}|${pTo}`;
+      if (seenCdrKey.has(key)) continue;
+      seenCdrKey.add(key);
+      dedupCdr.push({ ...c, dateStr, timeStr, peer10: pTo });
+    }
+
+    if (dedupCdr.length > 0) {
+      dedupCdr.sort((a, b) => a.ms - b.ms);
+      const minDateStr = dedupCdr[0].dateStr;
+      const maxDateStr = dedupCdr[dedupCdr.length - 1].dateStr;
+
+      const byPhone = new Map<string, typeof dedupCdr>();
+      const byDate = new Map<string, typeof dedupCdr>();
+      for (const c of dedupCdr) {
+        for (const num of [normalizePhone(c.actorTo), normalizePhone(c.actorFrom)]) {
+          if (!num) continue;
+          const arr = byPhone.get(num) ?? [];
+          arr.push(c);
+          byPhone.set(num, arr);
+        }
+        const dArr = byDate.get(c.dateStr) ?? [];
+        dArr.push(c);
+        byDate.set(c.dateStr, dArr);
+      }
+
+      const imeiFindings = findings.filter((f) => f.finding_id.includes("IMEI") || (typeof f.summary === "string" && f.summary.includes("unique IMEI")));
+
+      for (const prep of prepared) {
+        if (!prep.ef.original_name.toLowerCase().endsWith(".txt")) continue;
+        const rawText = decodeTextSmart(prep.input.bytes);
+        const lines = rawText.split(/\r?\n/);
+        // Detect numbered witness/subject statements (e.g. "1. ...", "4. I do not know...")
+        const claims: Array<{ num: number; lineNo: number; text: string }> = [];
+        lines.forEach((ln, idx) => {
+          const m = ln.trim().match(/^(\d{1,2})\.\s+(.{12,})$/);
+          if (m) claims.push({ num: Number(m[1]), lineNo: idx + 1, text: m[2].trim() });
+        });
+        if (claims.length < 2) continue;
+
+        let contraCount = 0;
+        let corrobCount = 0;
+        let scopeCount = 0;
+
+        for (const cl of claims) {
+          const low = cl.text.toLowerCase();
+          const phones = [...new Set((cl.text.match(/\b[6-9]\d{9}\b/g) ?? []))];
+
+          // 1. Denied or minimized contact against a specific 10-digit number
+          const deniesContact = /\b(never spoken|never contacted|do not know|don't know|hardly know|at most|no contact)\b/i.test(low);
+          const mentionsOtt = /\b(whatsapp|telegram|instagram|signal)\b/i.test(low);
+          if (phones.length > 0 && deniesContact) {
+            for (const ph of phones) {
+              const hits = byPhone.get(ph) ?? [];
+              const firstHit = hits[0];
+              const cf = firstHit ? fileById.get(firstHit.fileId) : undefined;
+              if (mentionsOtt) {
+                scopeCount += 1;
+                findings.push({
+                  finding_id: `FND-STMT-SCOPE-${prep.ef.file_id}-C${cl.num}-${ph}`,
+                  category: "BENIGN_REENCODE_WARNING",
+                  is_alert: hits.length > 0,
+                  confidence: "INCONCLUSIVE",
+                  uncertainty_reason:
+                    "Telecom voice/SMS CDRs do NOT log WhatsApp chats or OTT calls — verifying WhatsApp denial requires device extraction or IPDR under BNSS s. 94.",
+                  summary: `Statement Claim #${cl.num} (${prep.ef.original_name}): WhatsApp denial for ${ph} cannot be proven from CDR alone${hits.length > 0 ? ` — however, CDR records ${hits.length} direct cellular call(s) with ${ph} (${hits[0].dateStr} → ${hits[hits.length - 1].dateStr})` : ""}.`,
+                  evidence_pointers: [
+                    { file_id: prep.ef.file_id, original_name: prep.ef.original_name, sha256: prep.ef.sha256_hash, locator: `line:${cl.lineNo}`, raw_excerpt: `Claim #${cl.num}: ${cl.text}` },
+                    ...(firstHit && cf ? [{ file_id: cf.file_id, original_name: cf.original_name, sha256: cf.sha256_hash, locator: firstHit.locator, raw_excerpt: firstHit.excerpt }] : []),
+                  ],
+                  metadata: { claim_num: cl.num, phone: ph, cdr_call_count: hits.length, ott_scope_limit: true },
+                });
+              } else if (hits.length > 0) {
+                const capMatch = low.match(/\b(ten|10|five|5|two|2|three|3)\s+times\b/);
+                const capVal = capMatch ? (capMatch[1] === "ten" ? 10 : capMatch[1] === "five" ? 5 : capMatch[1] === "three" ? 3 : capMatch[1] === "two" ? 2 : Number(capMatch[1])) : 0;
+                if (hits.length > capVal) {
+                  contraCount += 1;
+                  findings.push({
+                    finding_id: `FND-STMT-CONTRA-${prep.ef.file_id}-C${cl.num}-${ph}`,
+                    category: "CONTRADICTION",
+                    is_alert: true,
+                    confidence: "HIGH",
+                    summary: `Statement Contradiction (Claim #${cl.num}): Subject claims "${cl.text.slice(0, 95)}" — CDR records ${hits.length} call/SMS record(s) with ${ph} (${hits[0].dateStr} → ${hits[hits.length - 1].dateStr}).`,
+                    evidence_pointers: [
+                      { file_id: prep.ef.file_id, original_name: prep.ef.original_name, sha256: prep.ef.sha256_hash, locator: `line:${cl.lineNo}`, raw_excerpt: `Claim #${cl.num}: ${cl.text}` },
+                      ...(firstHit && cf ? [{ file_id: cf.file_id, original_name: cf.original_name, sha256: cf.sha256_hash, locator: firstHit.locator, raw_excerpt: `${hits.length} CDR hits with ${ph}. First: ${firstHit.excerpt}` }] : []),
+                    ],
+                    metadata: { claim_num: cl.num, phone: ph, cdr_call_count: hits.length, claimed_max: capVal },
+                  });
+                }
+              }
+            }
+            continue;
+          }
+
+          // 2. Switched-off / no-calls after time on a specific date (e.g. "On 21 March 2024 I switched off my phone at 9 pm")
+          const dateMatch = cl.text.match(/\b(\d{1,2})\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(20\d{2})\b/i);
+          const switchedOff = /\b(switched off|did not speak|no calls|phone off)\b/i.test(low);
+          if (dateMatch && switchedOff) {
+            const dNum = String(Number(dateMatch[1])).padStart(2, "0");
+            const mNum = String(MONTHS[dateMatch[2].toLowerCase()] ?? 1).padStart(2, "0");
+            const targetDate = `${dateMatch[3]}-${mNum}-${dNum}`;
+            const timeMatch = low.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
+            let cutoff = "00:00:00";
+            if (timeMatch) {
+              let hh = Number(timeMatch[1]);
+              const mm = Number(timeMatch[2] || "0");
+              if (timeMatch[3] === "pm" && hh < 12) hh += 12;
+              if (timeMatch[3] === "am" && hh === 12) hh = 0;
+              cutoff = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00`;
+            }
+            const dayHits = (byDate.get(targetDate) ?? []).filter((c) => c.timeStr >= cutoff);
+            if (dayHits.length > 0) {
+              contraCount += 1;
+              const cf = fileById.get(dayHits[0].fileId);
+              const sampleTimes = dayHits.slice(0, 4).map((h) => `${h.timeStr} (${h.peer10})`).join(", ");
+              findings.push({
+                finding_id: `FND-STMT-CONTRA-${prep.ef.file_id}-C${cl.num}-OFF`,
+                category: "CONTRADICTION",
+                is_alert: true,
+                confidence: "HIGH",
+                summary: `Statement Contradiction (Claim #${cl.num}): Subject claims phone was off / silent on ${targetDate} after ${cutoff.slice(0, 5)} IST — CDR logs ${dayHits.length} active call(s): ${sampleTimes}.`,
+                evidence_pointers: [
+                  { file_id: prep.ef.file_id, original_name: prep.ef.original_name, sha256: prep.ef.sha256_hash, locator: `line:${cl.lineNo}`, raw_excerpt: `Claim #${cl.num}: ${cl.text}` },
+                  ...(cf ? [{ file_id: cf.file_id, original_name: cf.original_name, sha256: cf.sha256_hash, locator: dayHits[0].locator, raw_excerpt: dayHits[0].excerpt }] : []),
+                ],
+                metadata: { claim_num: cl.num, date: targetDate, cutoff_ist: cutoff, active_calls_after_cutoff: dayHits.length },
+              });
+            }
+            continue;
+          }
+
+          // 3. Out-of-coverage month/year claim (e.g. "In August 2023 ... made no calls")
+          const monthOnly = cl.text.match(/\bIn\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(20\d{2})\b/i);
+          if (monthOnly) {
+            const mNum = String(MONTHS[monthOnly[1].toLowerCase()] ?? 1).padStart(2, "0");
+            const monthEnd = `${monthOnly[2]}-${mNum}-31`;
+            const monthStart = `${monthOnly[2]}-${mNum}-01`;
+            if (monthEnd < minDateStr || monthStart > maxDateStr) {
+              scopeCount += 1;
+              findings.push({
+                finding_id: `FND-STMT-OOC-${prep.ef.file_id}-C${cl.num}`,
+                category: "BENIGN_REENCODE_WARNING",
+                is_alert: false,
+                confidence: "INCONCLUSIVE",
+                uncertainty_reason: `Claimed period (${monthOnly[1]} ${monthOnly[2]}) lies outside the vaulted CDR window (${minDateStr} → ${maxDateStr}). Absence of rows does NOT prove no calls occurred.`,
+                summary: `Statement Claim #${cl.num} (${monthOnly[1]} ${monthOnly[2]}): Outside CDR coverage (${minDateStr} → ${maxDateStr}) — request extended CDR period under BNSS s. 94.`,
+                evidence_pointers: [
+                  { file_id: prep.ef.file_id, original_name: prep.ef.original_name, sha256: prep.ef.sha256_hash, locator: `line:${cl.lineNo}`, raw_excerpt: `Claim #${cl.num}: ${cl.text}` },
+                ],
+                metadata: { claim_num: cl.num, cdr_min_date: minDateStr, cdr_max_date: maxDateStr },
+              });
+            }
+            continue;
+          }
+
+          // 4. Shared handset / family member claim (The Other Side)
+          if (/\b(family|other members|someone else)\b/i.test(low) && /\b(used my phone|shared|handset)\b/i.test(low)) {
+            scopeCount += 1;
+            findings.push({
+              finding_id: `FND-STMT-OTHER-${prep.ef.file_id}-C${cl.num}`,
+              category: "BENIGN_REENCODE_WARNING",
+              is_alert: false,
+              confidence: "INCONCLUSIVE",
+              uncertainty_reason: "Telecom CDRs prove only SIM/IMEI activity, never who physically held the phone. Corroborate via device biometrics, CCTV, or voice/ENF evidence.",
+              summary: `Statement Claim #${cl.num} (Shared Handset Defense): CDR alone cannot prove physical user attribution — document competing hypothesis ("The Other Side").`,
+              evidence_pointers: [
+                { file_id: prep.ef.file_id, original_name: prep.ef.original_name, sha256: prep.ef.sha256_hash, locator: `line:${cl.lineNo}`, raw_excerpt: `Claim #${cl.num}: ${cl.text}` },
+              ],
+              metadata: { claim_num: cl.num, competing_hypothesis: "shared_handset" },
+            });
+            continue;
+          }
+
+          // 5. Phone / SIM change corroboration
+          if (/\b(changed my phone|changed.*sim|new phone)\b/i.test(low) && imeiFindings.length > 0) {
+            corrobCount += 1;
+            findings.push({
+              finding_id: `FND-STMT-CORROB-${prep.ef.file_id}-C${cl.num}`,
+              category: "BENIGN_REENCODE_WARNING",
+              is_alert: false,
+              confidence: "HIGH",
+              uncertainty_reason: "Statement aligns with observed CDR IMEI/IMSI transition; verify handset purchase/CAF under BNSS s. 94.",
+              summary: `Statement Corroborated (Claim #${cl.num}): Subject's phone/SIM switch aligns with the multi-IMEI / multi-IMSI transition detected in the CDR.`,
+              evidence_pointers: [
+                { file_id: prep.ef.file_id, original_name: prep.ef.original_name, sha256: prep.ef.sha256_hash, locator: `line:${cl.lineNo}`, raw_excerpt: `Claim #${cl.num}: ${cl.text}` },
+                ...imeiFindings[0].evidence_pointers.slice(0, 1),
+              ],
+              metadata: { claim_num: cl.num, corroborated: true },
+            });
+          }
+        }
+
+        if (contraCount > 0 || corrobCount > 0 || scopeCount > 0) {
+          findings.push({
+            finding_id: `FND-STMT-SUMMARY-${prep.ef.file_id}`,
+            category: contraCount > 0 ? "CONTRADICTION" : "BENIGN_REENCODE_WARNING",
+            is_alert: contraCount > 0,
+            confidence: contraCount > 0 ? "HIGH" : "MEDIUM",
+            summary: `Statement vs. CDR Cross-Examination (${prep.ef.original_name}): ${claims.length} numbered claims checked against ${dedupCdr.length.toLocaleString("en-IN")} CDR records (${minDateStr} → ${maxDateStr}) — ${contraCount} direct contradiction(s), ${corrobCount} corroborated, ${scopeCount} outside-CDR / competing-hypothesis boundary note(s).`,
+            evidence_pointers: [
+              { file_id: prep.ef.file_id, original_name: prep.ef.original_name, sha256: prep.ef.sha256_hash, locator: `lines:1-${lines.length}`, raw_excerpt: `Contradictions=${contraCount} | Corroborated=${corrobCount} | Scope/OtherSide=${scopeCount}` },
+            ],
+            metadata: { total_claims: claims.length, contradictions: contraCount, corroborated: corrobCount, scope_notes: scopeCount },
+          });
+        }
+      }
+    }
+  }
+
   // Stamp parent ZIP custody provenance onto any findings owned by unpacked archive members
   const parentZipByFileId = new Map(
     prepared.filter((p) => p.parentZip).map((p) => [p.ef.file_id, p.parentZip!])
