@@ -16,7 +16,9 @@ import fitz  # PyMuPDF
 from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 
-from enf import detect_enf_splices, extract_enf_trace, match_enf_to_grid
+from claim_ledger import build_model_card, build_other_side
+from enf import assess_enf, detect_enf_splices, extract_enf_trace, grid_match_significance, match_enf_to_grid
+from firewall import inspect_pdf_firewall, scan_text_for_attacks
 from jpeg_forensics import analyze_jpeg_forensics
 from mp4_forensics import inspect_mp4_forensics
 
@@ -222,7 +224,7 @@ def _classify_source(path: Path) -> Optional[str]:
             return "CDR_CSV"
         if any(k in first_line for k in ("utr", "amount", "txn", "debit", "credit", "counterparty", "balance")):
             return "BANK_CSV"
-        return "BANK_CSV"
+        return None
     if ext == ".txt":
         try:
             sample = path.read_text(encoding="utf-8", errors="ignore")[:4096]
@@ -312,9 +314,11 @@ def run_case_analysis(
     input_dir: Path,
     vault_root: Path,
     db_path: Path,
+    *,
+    preserve_reviews: bool = False,
 ) -> Dict[str, Any]:
     """Execute full 4-stage SakshyaTrace pipeline on a case directory."""
-    if db_path.exists():
+    if db_path.exists() and not preserve_reviews:
         db_path.unlink()
     case_vault = vault_root / case_id
     if case_vault.exists():
@@ -322,6 +326,11 @@ def run_case_analysis(
     case_vault.mkdir(parents=True, exist_ok=True)
 
     conn = _init_db(db_path)
+    if preserve_reviews:
+        conn.execute("DELETE FROM evidence_files")
+        conn.execute("DELETE FROM timeline_events")
+        conn.execute("DELETE FROM findings")
+        conn.commit()
     try:
         # Stage 1: Immutable Forensic Intake
         evidence_map: Dict[str, EvidenceFile] = {}
@@ -494,6 +503,26 @@ def run_case_analysis(
         for w_idx, ef in enumerate(wa_efs):
             wa_prefix = "EV-WA" if w_idx == 0 and ef.original_name == "whatsapp_chat.txt" else f"EV-WA-{ef.file_id}"
             lines = Path(ef.vault_copy_path).read_text(encoding="utf-8", errors="ignore").splitlines()
+            for fw_idx, fw in enumerate(scan_text_for_attacks("\n".join(lines), source_locator="whatsapp:text"), start=1):
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-FW-{ef.file_id}-{fw_idx}",
+                        category="EVIDENCE_FIREWALL_ALERT",
+                        is_alert=True,
+                        confidence="HIGH",
+                        summary=f"{fw['attack_type']} in {ef.original_name}: {fw['explanation']}",
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator=str(fw.get("locator", "whatsapp:text")),
+                                raw_excerpt=str(fw.get("raw_excerpt", fw["attack_type"])),
+                            )
+                        ],
+                        metadata={"attack_type": fw["attack_type"], "severity": fw.get("severity", "HIGH")},
+                    )
+                )
             for line_num, raw_line in enumerate(lines, start=1):
                 m = WA_LINE_RE.match(raw_line.strip())
                 if not m:
@@ -692,6 +721,28 @@ def run_case_analysis(
             )
             has_courier_overlay = any("courier" in f.lower() for f in fonts) and len(fonts) >= 2
 
+            fw_pdf = inspect_pdf_firewall(ef.vault_copy_path)
+            for fw_idx, fw in enumerate(fw_pdf.get("alerts", []), start=1):
+                findings.append(
+                    Finding(
+                        finding_id=f"FND-FW-{ef.file_id}-{fw_idx}",
+                        category="EVIDENCE_FIREWALL_ALERT",
+                        is_alert=True,
+                        confidence="HIGH",
+                        summary=f"{fw['attack_type']} in {ef.original_name}: {fw['explanation']}",
+                        evidence_pointers=[
+                            EvidencePointer(
+                                file_id=ef.file_id,
+                                original_name=ef.original_name,
+                                sha256=ef.sha256_hash,
+                                locator=str(fw.get("locator", "pdf:stream")),
+                                raw_excerpt=str(fw.get("raw_excerpt", fw["attack_type"])),
+                            )
+                        ],
+                        metadata={"attack_type": fw["attack_type"], "severity": fw.get("severity", "HIGH")},
+                    )
+                )
+
             if suspicious_prod or (delta_hrs is not None and delta_hrs > 1.0) or has_courier_overlay:
                 ptrs = [
                     EvidencePointer(
@@ -727,6 +778,62 @@ def run_case_analysis(
                         metadata={"producer": producer, "mod_delta_hours": delta_hrs, "fonts": sorted(fonts)},
                     )
                 )
+            elif pdf_utr and bank_by_utr:
+                if pdf_utr not in bank_by_utr:
+                    findings.append(
+                        Finding(
+                            finding_id=f"FND-UNV-UTR-{ef.file_id}-{pdf_utr}",
+                            category="UNVERIFIED_UTR",
+                            is_alert=True,
+                            confidence="HIGH",
+                            summary=(
+                                f"Unverified UTR {pdf_utr}: extracted from {ef.original_name}, "
+                                f"but absent from bank ledger ({len(bank_by_utr)} UTRs checked)."
+                            ),
+                            evidence_pointers=[
+                                EvidencePointer(
+                                    file_id=ef.file_id,
+                                    original_name=ef.original_name,
+                                    sha256=ef.sha256_hash,
+                                    locator="page:1,text",
+                                    raw_excerpt=f"Claimed UTR={pdf_utr}, Amount=INR {pdf_amt}",
+                                )
+                            ],
+                            metadata={"utr_ref": pdf_utr, "claimed_inr": pdf_amt},
+                        )
+                    )
+                elif pdf_amt is not None:
+                    b_amt, b_ev, b_ef = bank_by_utr[pdf_utr]
+                    if abs(b_amt - pdf_amt) > 1.0:
+                        findings.append(
+                            Finding(
+                                finding_id=f"FND-PDF-CONTRA-{ef.file_id}-{pdf_utr}",
+                                category="CONTRADICTION",
+                                is_alert=True,
+                                confidence="HIGH",
+                                summary=(
+                                    f"Amount contradiction for {pdf_utr}: PDF {ef.original_name} claims INR {pdf_amt:,.2f}, "
+                                    f"while bank ledger {b_ev.source_locator} records INR {b_amt:,.2f}."
+                                ),
+                                evidence_pointers=[
+                                    EvidencePointer(
+                                        file_id=ef.file_id,
+                                        original_name=ef.original_name,
+                                        sha256=ef.sha256_hash,
+                                        locator="page:1,text",
+                                        raw_excerpt=f"PDF {ef.original_name}: {pdf_utr} / INR {pdf_amt:,.2f}",
+                                    ),
+                                    EvidencePointer(
+                                        file_id=b_ef.file_id,
+                                        original_name=b_ef.original_name,
+                                        sha256=b_ef.sha256_hash,
+                                        locator=b_ev.source_locator,
+                                        raw_excerpt=b_ev.raw_excerpt,
+                                    ),
+                                ],
+                                metadata={"utr_ref": pdf_utr, "claimed_inr": pdf_amt, "ledger_inr": b_amt},
+                            )
+                        )
 
         # Stage 2F: Image EXIF, JFIF/DQT/Subsampling Spoof Audit & Pre-WhatsApp DJPEG Laundering Forensics
         for ef in evidence_map.values():
@@ -934,11 +1041,18 @@ def run_case_analysis(
                 if grid_freqs
                 else None
             )
+            sig = (
+                grid_match_significance(trace.freqs_hz, grid_freqs, 2, seg_end)
+                if grid_freqs
+                else {}
+            )
+            assessment = assess_enf(trace, splices)
 
             enf_details[ef.original_name] = {
                 "snr_db_median": trace.snr_db_median,
                 "harmonic_used_hz": trace.harmonic_used_hz,
                 "reliable": True,
+                "assessment_verdict": assessment.get("verdict"),
                 "times_sec": trace.times_sec,
                 "freqs_hz": trace.freqs_hz,
                 "splices": [{"cut_sec": s.cut_sec, "delta_hz": s.delta_hz} for s in splices],
@@ -947,6 +1061,9 @@ def run_case_analysis(
                     "matched_start_iso": match.matched_start_iso if match else None,
                     "correlation_r": match.correlation_r if match else 0.0,
                     "offset_sec": match.offset_sec if match else None,
+                    "p_value": sig.get("p_value"),
+                    "z_score": sig.get("z"),
+                    "n_windows": sig.get("n_windows"),
                 },
             }
 
@@ -1094,6 +1211,13 @@ def run_case_analysis(
                 )
             )
 
+        # Enrich every finding with balanced competing hypotheses ("The Other Side") & model card
+        for fnd in findings:
+            if "other_side" not in fnd.metadata:
+                fnd.metadata["other_side"] = build_other_side(fnd.category, fnd.metadata)
+            if "model_card" not in fnd.metadata:
+                fnd.metadata["model_card"] = build_model_card(fnd.category)
+
         # Persist timeline & findings
         for ev in events:
             conn.execute(
@@ -1149,6 +1273,9 @@ def record_review_decision(
     note: str,
 ) -> ReviewDecision:
     """Append a SHA-256 hash-chained human verification decision to SQLite."""
+    for field_name, val in (("finding_id", finding_id), ("reviewer_id", reviewer_id), ("note", note)):
+        if "|" in val:
+            raise ValueError(f"{field_name} cannot contain reserved hash-chain delimiter '|'")
     conn = sqlite3.connect(str(db_path), timeout=10.0)
     try:
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_review_prev_hash ON review_decisions(prev_hash)")

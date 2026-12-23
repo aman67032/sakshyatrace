@@ -1,34 +1,16 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireWorkspaceAuth } from "@/lib/auth";
+import { computeBundleAnchorHex } from "@/lib/intelligence";
 import { composeCasePayload } from "@/lib/neon";
 
 export const dynamic = "force-dynamic";
-
-function computeBundleAnchor(payload: Awaited<ReturnType<typeof composeCasePayload>>): string {
-  const tipHash =
-    payload.reviews.length > 0
-      ? payload.reviews[payload.reviews.length - 1].entry_hash
-      : "GENESIS_00000000";
-  const evidenceHashes = payload.evidence_files
-    .map((ef) => `${ef.file_id}:${ef.sha256_hash}`)
-    .sort();
-  const canonical = JSON.stringify({
-    case_id: payload.case_id,
-    chain_tip_hash: tipHash,
-    evidence_hashes: evidenceHashes,
-    findings_count: payload.findings.length,
-    reviews_count: payload.reviews.length,
-  });
-  return createHash("sha256").update(canonical, "utf8").digest("hex");
-}
 
 export async function GET(req: Request) {
   const { auth, error } = requireWorkspaceAuth(req);
   if (error) return error;
   try {
     const payload = await composeCasePayload(auth.workspaceId, auth.caseId);
-    const anchor = computeBundleAnchor(payload);
+    const anchor = computeBundleAnchorHex(payload);
     const dossier = {
       report_type: "SakshyaTrace BSA-2023 Sec. 63 Verification Dossier",
       exported_at_utc: new Date().toISOString(),

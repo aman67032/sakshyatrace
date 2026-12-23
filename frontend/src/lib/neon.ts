@@ -104,6 +104,7 @@ export async function ensureSchema(): Promise<void> {
       await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS case_id TEXT NOT NULL DEFAULT 'CASE-SYN-001'`;
       await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS findings_json JSONB`;
       await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS events_json JSONB`;
+      await sql`ALTER TABLE uploaded_artifacts ADD COLUMN IF NOT EXISTS raw_bytes BYTEA`;
       await sql`ALTER TABLE uploaded_artifacts DROP CONSTRAINT IF EXISTS uploaded_artifacts_file_id_key`;
       await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_uploaded_workspace_file ON uploaded_artifacts (workspace_id, file_id)`;
     })().catch((err) => {
@@ -177,7 +178,7 @@ async function fetchUploadedArtifacts(workspaceId: string): Promise<UploadedRow[
       file: {
         file_id: String(r.file_id),
         original_name: String(r.original_name),
-        vault_copy_path: `/case_data/${encodeURIComponent(String(r.original_name))}`,
+        vault_copy_path: `/api/files/${encodeURIComponent(String(r.file_id))}/raw`,
         sha256_hash: String(r.sha256_hash),
         source_type: r.source_type as EvidenceFile["source_type"],
       },
@@ -275,6 +276,9 @@ export async function recordReviewDecision(
   await ensureSchema();
   const sql = getSql();
   const cleanNote = note.trim() || `${action} via Workbench UI`;
+  if (findingId.includes("|") || reviewerId.includes("|") || cleanNote.includes("|")) {
+    throw new Error("Pipe character '|' is reserved in the SHA-256 hash-chain ledger.");
+  }
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const latest = await sql`
@@ -421,21 +425,68 @@ export async function saveUploadedArtifact(
 
   await sql`
     INSERT INTO uploaded_artifacts (
-      workspace_id, case_id, file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json, findings_json, events_json
+      workspace_id, case_id, file_id, original_name, source_type, sha256_hash, size_bytes, uploaded_at_utc, finding_json, findings_json, events_json, raw_bytes
     )
     VALUES (
       ${workspaceId}, ${caseId}, ${ef.file_id}, ${safeName}, ${ef.source_type}, ${ef.sha256_hash}, ${bytes.length}, ${uploadedAt},
       ${primaryFinding ? JSON.stringify(primaryFinding) : null}::jsonb,
       ${JSON.stringify(findingsList)}::jsonb,
-      ${JSON.stringify(batch.events)}::jsonb
+      ${JSON.stringify(batch.events)}::jsonb,
+      ${bytes}
     )
     ON CONFLICT (workspace_id, file_id) DO UPDATE SET
       finding_json = EXCLUDED.finding_json,
       findings_json = EXCLUDED.findings_json,
-      events_json = EXCLUDED.events_json
+      events_json = EXCLUDED.events_json,
+      raw_bytes = EXCLUDED.raw_bytes
   `;
 
   return composeCasePayload(workspaceId, caseId);
+}
+
+export async function fetchUploadedRawFile(
+  workspaceId: string,
+  fileId: string
+): Promise<{ original_name: string; raw_bytes: Buffer } | null> {
+  await ensureSchema();
+  const sql = getSql();
+  const rows = await sql`
+    SELECT original_name, raw_bytes
+    FROM uploaded_artifacts
+    WHERE workspace_id = ${workspaceId} AND file_id = ${fileId}
+    LIMIT 1
+  `;
+  if (rows.length === 0 || !rows[0].raw_bytes) return null;
+  const raw = rows[0].raw_bytes;
+  let buf: Buffer;
+  if (Buffer.isBuffer(raw)) {
+    buf = raw;
+  } else if (raw instanceof Uint8Array) {
+    buf = Buffer.from(raw);
+  } else if (typeof raw === "string" && raw.startsWith("\\x")) {
+    buf = Buffer.from(raw.slice(2), "hex");
+  } else {
+    return null;
+  }
+  return { original_name: String(rows[0].original_name), raw_bytes: buf };
+}
+
+export async function purgeExpiredSandboxes(maxAgeHours = 24): Promise<void> {
+  try {
+    await ensureSchema();
+    const sql = getSql();
+    const cutoff = new Date(Date.now() - maxAgeHours * 3600_000).toISOString();
+    await sql`
+      DELETE FROM uploaded_artifacts
+      WHERE workspace_id LIKE 'sandbox:%' AND uploaded_at_utc < ${cutoff}
+    `;
+    await sql`
+      DELETE FROM review_decisions
+      WHERE workspace_id LIKE 'sandbox:%' AND decided_at_utc < ${cutoff}
+    `;
+  } catch {
+    // Best-effort cleanup; never block session creation
+  }
 }
 
 export function getSeedFileById(fileId: string): EvidenceFile | undefined {

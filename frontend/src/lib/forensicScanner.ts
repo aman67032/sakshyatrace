@@ -324,7 +324,8 @@ export function matchEnfToGridTs(
   traceFreqs: number[],
   gridFreqs: number[],
   gridTimestamps: string[],
-  minCorrR = 0.75
+  minCorrR = 0.75,
+  segmentStartSec = 0
 ): {
   matched: boolean;
   matchedStartIso: string | null;
@@ -388,9 +389,17 @@ export function matchEnfToGridTs(
   if (bestR < minCorrR) {
     return { matched: false, matchedStartIso: null, correlationR: roundedR, offsetSec: null, zScore };
   }
+  const rawMatchTs = gridTimestamps[bestIdx] ?? null;
+  let adjustedIso = rawMatchTs;
+  if (rawMatchTs && segmentStartSec > 0) {
+    const ms = Date.parse(rawMatchTs);
+    if (Number.isFinite(ms)) {
+      adjustedIso = new Date(ms - segmentStartSec * 1000).toISOString();
+    }
+  }
   return {
     matched: true,
-    matchedStartIso: gridTimestamps[bestIdx] ?? null,
+    matchedStartIso: adjustedIso,
     correlationR: roundedR,
     offsetSec: bestIdx,
     zScore,
@@ -439,6 +448,7 @@ export function analyzePcmSamples(samples: Float32Array, sampleRate: number): Pc
     { family: 50, harmonic: 50, mult: 1 },
     { family: 50, harmonic: 100, mult: 2 },
     { family: 50, harmonic: 150, mult: 3 },
+    { family: 50, harmonic: 200, mult: 4 },
     { family: 60, harmonic: 60, mult: 1 },
     { family: 60, harmonic: 120, mult: 2 },
   ];
@@ -450,7 +460,7 @@ export function analyzePcmSamples(samples: Float32Array, sampleRate: number): Pc
   let bestFreqsNormalized: number[] = [];
   let bestWindowSnrs: number[] = [];
 
-  const maxFrames = Math.min(220, Math.floor((samples.length - winLen) / stepLen) + 1);
+  const maxFrames = Math.min(900, Math.floor((samples.length - winLen) / stepLen) + 1);
   const hann = new Float32Array(winLen);
   for (let i = 0; i < winLen; i++) {
     hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (winLen - 1)));
@@ -751,7 +761,7 @@ export async function scanArtifactBatch(
     const timestamps: string[] = [];
     for (const row of rows) {
       const f = Number(row.grid_freq_hz ?? row.freq_hz ?? row.frequency ?? "");
-      const ts = row.timestamp_utc ?? row.timestamp ?? row.ts_utc ?? "";
+      const ts = row.timestamp_ist ?? row.timestamp_utc ?? row.timestamp ?? row.ts_utc ?? "";
       if (Number.isFinite(f) && f > 40 && f < 70 && ts) {
         freqs.push(f);
         timestamps.push(ts);
@@ -832,13 +842,22 @@ export async function scanArtifactBatch(
             if (!dm || !tm) return null;
             let yr = Number(dm[3]);
             if (yr < 100) yr += 2000;
+            let day = Number(dm[1]);
+            let month = Number(dm[2]);
+            if (month > 12 && day <= 12) {
+              // US-locale MM/DD/YYYY export
+              const tmp = day;
+              day = month;
+              month = tmp;
+            }
+            if (month < 1 || month > 12 || day < 1 || day > 31) return null;
             let hr = Number(tm[1]);
             const mn = Number(tm[2]);
             const sc = Number(tm[3] ?? 0);
             const ap = (tm[4] ?? "").toLowerCase();
             if (ap === "pm" && hr < 12) hr += 12;
             if (ap === "am" && hr === 12) hr = 0;
-            const istMs = Date.UTC(yr, Number(dm[2]) - 1, Number(dm[1]), hr, mn, sc) - 5.5 * 3600_000;
+            const istMs = Date.UTC(yr, month - 1, day, hr, mn, sc) - 5.5 * 3600_000;
             return Number.isNaN(istMs) ? null : new Date(istMs).toISOString();
           })(),
           tz_confidence: "IST_ASSUMED",
@@ -1090,35 +1109,43 @@ export async function scanArtifactBatch(
           metadata: { snr_db_median: enf.snrDbMedian, harmonic_used_hz: enf.harmonicUsedHz },
         });
       } else if (enf.splices.length > 0) {
-        const sp = enf.splices[0];
-        findings.push({
-          finding_id: `FND-ENF-CUT-${ef.file_id}`,
-          category: "ENF_SPLICE_DETECTED",
-          is_alert: true,
-          confidence: "MEDIUM",
-          uncertainty_reason:
-            "ENF discontinuity may indicate a splice/cut, recorder pause-resume, or codec packet drop; corroborate with waveform & container.",
-          summary: `Candidate ENF discontinuity in ${ef.original_name} near ${sp.cutSec}s (${enf.gridFamilyHz} Hz grid jump Δf=${sp.deltaHz} Hz; corroborate with waveform).`,
-          evidence_pointers: [
-            {
-              file_id: ef.file_id,
-              original_name: ef.original_name,
-              sha256: ef.sha256_hash,
-              locator: `audio:sec_${sp.cutSec}`,
-              raw_excerpt: `Grid=${enf.gridFamilyHz}Hz (${enf.harmonicUsedHz}Hz harmonic), Cut=${sp.cutSec}s, ${sp.beforeHz}Hz -> ${sp.afterHz}Hz`,
+        for (let spIdx = 0; spIdx < enf.splices.length; spIdx++) {
+          const sp = enf.splices[spIdx];
+          findings.push({
+            finding_id: spIdx === 0 ? `FND-ENF-CUT-${ef.file_id}` : `FND-ENF-CUT-${ef.file_id}-${spIdx + 1}`,
+            category: "ENF_SPLICE_DETECTED",
+            is_alert: true,
+            confidence: "MEDIUM",
+            uncertainty_reason:
+              "ENF discontinuity may indicate a splice/cut, recorder pause-resume, or codec packet drop; corroborate with waveform & container.",
+            summary: `Candidate ENF discontinuity in ${ef.original_name} near ${sp.cutSec}s (${enf.gridFamilyHz} Hz grid jump Δf=${sp.deltaHz} Hz; corroborate with waveform).`,
+            evidence_pointers: [
+              {
+                file_id: ef.file_id,
+                original_name: ef.original_name,
+                sha256: ef.sha256_hash,
+                locator: `audio:sec_${sp.cutSec}`,
+                raw_excerpt: `Grid=${enf.gridFamilyHz}Hz (${enf.harmonicUsedHz}Hz harmonic), Cut=${sp.cutSec}s, ${sp.beforeHz}Hz -> ${sp.afterHz}Hz`,
+              },
+            ],
+            metadata: {
+              cut_sec: sp.cutSec,
+              delta_hz: sp.deltaHz,
+              grid_family_hz: enf.gridFamilyHz,
+              snr_db_median: enf.snrDbMedian,
             },
-          ],
-          metadata: {
-            cut_sec: sp.cutSec,
-            delta_hz: sp.deltaHz,
-            grid_family_hz: enf.gridFamilyHz,
-            snr_db_median: enf.snrDbMedian,
-          },
-        });
+          });
+        }
       } else {
         const gridMatch =
           gridLog && enf.gridFamilyHz === 50 && enf.freqsHz50Scale.length >= 15
-            ? matchEnfToGridTs(enf.freqsHz50Scale.slice(2, -2), gridLog.freqs, gridLog.timestamps)
+            ? matchEnfToGridTs(
+                enf.freqsHz50Scale.slice(2, -2),
+                gridLog.freqs,
+                gridLog.timestamps,
+                0.75,
+                enf.timesSec[2] ?? 0
+              )
             : null;
         findings.push({
           finding_id: `FND-ENF-OK-${ef.file_id}`,
@@ -1204,6 +1231,144 @@ export async function scanArtifactBatch(
           double_gop_z: bs?.doubleGopZ ?? 0,
         },
       });
+
+      // Automatic in-browser audio-track 50/100/150/200 Hz ENF cut/splice check for uploaded videos
+      if (typeof window !== "undefined") {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          try {
+            const ctx = new AudioCtx();
+            try {
+              const copy = input.bytes.buffer.slice(
+                input.bytes.byteOffset,
+                input.bytes.byteOffset + input.bytes.byteLength
+              ) as ArrayBuffer;
+              const audioBuf = await ctx.decodeAudioData(copy);
+              const sr = audioBuf.sampleRate;
+              const len = audioBuf.length;
+              const mono = new Float32Array(len);
+              const nCh = audioBuf.numberOfChannels;
+              for (let c = 0; c < nCh; c++) {
+                const ch = audioBuf.getChannelData(c);
+                for (let i = 0; i < len; i++) mono[i] += ch[i] / nCh;
+              }
+              const decim = sr > 2000 ? Math.max(1, Math.floor(sr / 1000)) : 1;
+              let filtered = mono;
+              if (decim > 1 && sr > 600) {
+                const fc = 260;
+                const k = Math.tan((Math.PI * fc) / sr);
+                const k2 = k * k;
+                const cur = new Float32Array(mono);
+                for (const invQ of [1 / 0.5411961, 1 / 1.306563]) {
+                  const norm = 1 / (1 + k * invQ + k2);
+                  const b0 = k2 * norm;
+                  const b1 = 2 * b0;
+                  const b2 = b0;
+                  const a1 = 2 * (k2 - 1) * norm;
+                  const a2 = (1 - k * invQ + k2) * norm;
+                  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+                  for (let i = 0; i < cur.length; i++) {
+                    const x0 = cur[i];
+                    const y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+                    x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+                    cur[i] = y0;
+                  }
+                }
+                filtered = cur;
+              }
+              const decimated = new Float32Array(Math.floor(filtered.length / decim));
+              for (let i = 0; i < decimated.length; i++) decimated[i] = filtered[i * decim];
+
+              const vidEnf = analyzePcmSamples(decimated, sr / decim);
+              enfTracesByFileId[ef.file_id] = vidEnf;
+
+              if (!vidEnf.reliable) {
+                findings.push({
+                  finding_id: `FND-VID-ENF-LOW-${ef.file_id}`,
+                  category: "ENF_LOW_SNR_INCONCLUSIVE",
+                  is_alert: false,
+                  confidence: "INCONCLUSIVE",
+                  uncertainty_reason:
+                    "Video audio track lacks reliable 50/60 Hz mains hum (< 6.5 dB SNR); normal for outdoor scenes or heavy compression.",
+                  summary: `${ef.original_name}: Video audio ENF hum below threshold (SNR=${vidEnf.snrDbMedian.toFixed(1)} dB < 6.5 dB). Marked inconclusive.`,
+                  evidence_pointers: [
+                    {
+                      file_id: ef.file_id,
+                      original_name: ef.original_name,
+                      sha256: ef.sha256_hash,
+                      locator: "video:audio_track_0s-end",
+                      raw_excerpt: `BestHarmonic=${vidEnf.harmonicUsedHz}Hz, MedianSNR=${vidEnf.snrDbMedian.toFixed(2)}dB (<6.5dB)`,
+                    },
+                  ],
+                  metadata: { snr_db_median: vidEnf.snrDbMedian, harmonic_used_hz: vidEnf.harmonicUsedHz },
+                });
+              } else if (vidEnf.splices.length > 0) {
+                for (let spIdx = 0; spIdx < vidEnf.splices.length; spIdx++) {
+                  const sp = vidEnf.splices[spIdx];
+                  findings.push({
+                    finding_id:
+                      spIdx === 0
+                        ? `FND-VID-ENF-CUT-${ef.file_id}`
+                        : `FND-VID-ENF-CUT-${ef.file_id}-${spIdx + 1}`,
+                    category: "ENF_SPLICE_DETECTED",
+                    is_alert: true,
+                    confidence: "MEDIUM",
+                    uncertainty_reason:
+                      "Sudden 50/60 Hz frequency jump in the video's audio track indicates a likely cut, splice, or recording pause; inspect the highlighted curve.",
+                    summary: `Candidate video edit/cut in ${ef.original_name} near ${sp.cutSec}s (${vidEnf.gridFamilyHz} Hz grid jump Δf=${sp.deltaHz} Hz: ${sp.beforeHz} → ${sp.afterHz} Hz).`,
+                    evidence_pointers: [
+                      {
+                        file_id: ef.file_id,
+                        original_name: ef.original_name,
+                        sha256: ef.sha256_hash,
+                        locator: `video:audio_sec_${sp.cutSec}`,
+                        raw_excerpt: `Grid=${vidEnf.gridFamilyHz}Hz (${vidEnf.harmonicUsedHz}Hz), Cut=${sp.cutSec}s, ${sp.beforeHz}Hz -> ${sp.afterHz}Hz (Δ${sp.deltaHz}Hz)`,
+                      },
+                    ],
+                    metadata: {
+                      cut_sec: sp.cutSec,
+                      delta_hz: sp.deltaHz,
+                      grid_family_hz: vidEnf.gridFamilyHz,
+                      harmonic_used_hz: vidEnf.harmonicUsedHz,
+                      snr_db_median: vidEnf.snrDbMedian,
+                    },
+                  });
+                }
+              } else {
+                findings.push({
+                  finding_id: `FND-VID-ENF-OK-${ef.file_id}`,
+                  category: "ENF_TIMESTAMP_RECOVERED",
+                  is_alert: false,
+                  confidence: "MEDIUM",
+                  uncertainty_reason:
+                    "Continuous power-grid frequency detected with 0 sudden jumps; open the 50 Hz ENF Lab to match exact IST timestamp.",
+                  summary: `${ef.original_name}: Continuous ${vidEnf.gridFamilyHz} Hz indoor power-grid hum detected (${vidEnf.harmonicUsedHz} Hz harmonic, SNR ${vidEnf.snrDbMedian.toFixed(1)} dB, 0 sudden cuts).`,
+                  evidence_pointers: [
+                    {
+                      file_id: ef.file_id,
+                      original_name: ef.original_name,
+                      sha256: ef.sha256_hash,
+                      locator: "video:audio_track_0s-end",
+                      raw_excerpt: `Continuous ${vidEnf.gridFamilyHz}Hz grid lock (${vidEnf.harmonicUsedHz}Hz), SNR=${vidEnf.snrDbMedian.toFixed(1)}dB, Splices=0`,
+                    },
+                  ],
+                  metadata: {
+                    grid_family_hz: vidEnf.gridFamilyHz,
+                    harmonic_used_hz: vidEnf.harmonicUsedHz,
+                    snr_db_median: vidEnf.snrDbMedian,
+                  },
+                });
+              }
+            } finally {
+              await ctx.close().catch(() => {});
+            }
+          } catch {
+            // Video has no decodable audio track; container audit finding already emitted
+          }
+        }
+      }
     } else if (ef.source_type === "IMAGE") {
       const headLatin = decodeLatin1(input.bytes, Math.min(input.bytes.length, 65536));
       const jrep = inspectJpegBitstream(input.bytes, ef.original_name);
@@ -1456,6 +1621,75 @@ export async function scanArtifactBatch(
         }
       }
     }
+  }
+
+  // Pass 3: Cross-source TIMELINE_GAP detection (>= 3h WhatsApp silence spanning CDR calls or >= INR 10k bank txns)
+  const fileById = new Map(files.map((f) => [f.file_id, f]));
+  const waDated = events
+    .filter((e) => e.source_type === "WHATSAPP_TXT" && e.ts_utc && Number.isFinite(Date.parse(e.ts_utc)))
+    .map((e) => ({ ev: e, ms: Date.parse(e.ts_utc!) }))
+    .sort((a, b) => a.ms - b.ms);
+  const cdrDated = events
+    .filter((e) => e.source_type === "CDR_CSV" && e.ts_utc && Number.isFinite(Date.parse(e.ts_utc)))
+    .map((e) => ({ ev: e, ms: Date.parse(e.ts_utc!) }));
+  const highBankDated = events
+    .filter((e) => e.source_type === "BANK_CSV" && e.ts_utc && Number.isFinite(Date.parse(e.ts_utc)) && (e.amount_inr ?? 0) >= 10_000)
+    .map((e) => ({ ev: e, ms: Date.parse(e.ts_utc!) }));
+
+  for (let i = 0; i < waDated.length - 1; i++) {
+    const a = waDated[i];
+    const b = waDated[i + 1];
+    if (a.ev.file_id !== b.ev.file_id) continue;
+    const gapHours = (b.ms - a.ms) / 3_600_000;
+    if (gapHours < 3.0) continue;
+    const hiddenCalls = cdrDated.filter((c) => c.ms > a.ms && c.ms < b.ms);
+    const hiddenTxns = highBankDated.filter((t) => t.ms > a.ms && t.ms < b.ms);
+    if (hiddenCalls.length === 0 && hiddenTxns.length === 0) continue;
+    const waFile = fileById.get(a.ev.file_id);
+    if (!waFile) continue;
+    const ptrs: EvidencePointer[] = [
+      {
+        file_id: waFile.file_id,
+        original_name: waFile.original_name,
+        sha256: waFile.sha256_hash,
+        locator: `${a.ev.source_locator}-${b.ev.source_locator}`,
+        raw_excerpt: `${a.ev.raw_excerpt} [...] ${b.ev.raw_excerpt}`,
+      },
+    ];
+    for (const c of hiddenCalls.slice(0, 2)) {
+      const cf = fileById.get(c.ev.file_id);
+      if (cf) {
+        ptrs.push({
+          file_id: cf.file_id,
+          original_name: cf.original_name,
+          sha256: cf.sha256_hash,
+          locator: c.ev.source_locator,
+          raw_excerpt: c.ev.raw_excerpt,
+        });
+      }
+    }
+    for (const tx of hiddenTxns.slice(0, 1)) {
+      const bf = fileById.get(tx.ev.file_id);
+      if (bf) {
+        ptrs.push({
+          file_id: bf.file_id,
+          original_name: bf.original_name,
+          sha256: bf.sha256_hash,
+          locator: tx.ev.source_locator,
+          raw_excerpt: tx.ev.raw_excerpt,
+        });
+      }
+    }
+    findings.push({
+      finding_id: `FND-GAP-${waFile.file_id}-${a.ev.source_locator.replace("line:", "")}-${b.ev.source_locator.replace("line:", "")}`,
+      category: "TIMELINE_GAP",
+      is_alert: true,
+      confidence: "MEDIUM",
+      uncertainty_reason: "Chat gap may reflect deleted messages or off-app voice coordination; requires review.",
+      summary: `${gapHours.toFixed(1)}-hour WhatsApp silence (${a.ev.source_locator} to ${b.ev.source_locator}) spans ${hiddenCalls.length} voice CDR call(s) and ${hiddenTxns.length} high-value bank transfer(s).`,
+      evidence_pointers: ptrs,
+      metadata: { gap_hours: Number(gapHours.toFixed(2)), hidden_cdr_count: hiddenCalls.length },
+    });
   }
 
   return { files, events, findings, enfTracesByFileId, videoReportsByFileId };

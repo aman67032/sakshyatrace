@@ -42,7 +42,6 @@ interface AsrResponse {
 export function LocalWhisperPanel() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [asrAvailable, setAsrAvailable] = useState(false);
-  const [apiBase, setApiBase] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<AsrResponse | null>(null);
@@ -51,10 +50,9 @@ export function LocalWhisperPanel() {
     let active = true;
     fetch("/api/health", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((json: { asr_available?: boolean; python_api_url?: string | null } | null) => {
+      .then((json: { asr_available?: boolean } | null) => {
         if (active && json?.asr_available === true) {
           setAsrAvailable(true);
-          if (json.python_api_url) setApiBase(json.python_api_url);
         }
       })
       .catch(() => {});
@@ -71,8 +69,7 @@ export function LocalWhisperPanel() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const endpoint = apiBase ? `${apiBase}/api/audio/scan` : "/api/audio/scan";
-      const res = await fetch(endpoint, { method: "POST", body: form });
+      const res = await fetch("/api/audio/scan", { method: "POST", body: form });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { detail?: string };
         throw new Error(body.detail || `HTTP ${res.status}`);

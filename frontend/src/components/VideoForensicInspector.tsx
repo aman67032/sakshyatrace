@@ -82,10 +82,10 @@ interface RiskMarker {
   sec: number;
 }
 
-/** 2-stage (4th-order) Butterworth low-pass filter at 200 Hz before downsampling to prevent speech aliasing into 50/100/150 Hz bins. */
+/** 2-stage (4th-order) Butterworth low-pass filter at 260 Hz before downsampling so 50/100/150/200 Hz harmonics pass cleanly. */
 function lowPass200Hz(input: Float32Array, sr: number): Float32Array {
-  if (sr <= 450) return input;
-  const fc = 200;
+  if (sr <= 600) return input;
+  const fc = 260;
   const k = Math.tan((Math.PI * fc) / sr);
   const k2 = k * k;
   const stages = [1 / 0.5411961, 1 / 1.306563];

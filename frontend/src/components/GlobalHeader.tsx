@@ -55,6 +55,17 @@ export function GlobalHeader() {
           </Link>
 
           <Link
+            href="/enf-lab"
+            className={`text-sm transition-colors ${
+              pathname === "/enf-lab"
+                ? "font-semibold text-[#0B1F3B] underline decoration-[#0B1F3B] underline-offset-4"
+                : "font-medium text-[#223854] hover:text-[#0B1F3B]"
+            }`}
+          >
+            {locale === "hi" ? "50 Hz ENF लैब" : "50 Hz ENF Lab"}
+          </Link>
+
+          <Link
             href="/#about"
             onClick={(e) => {
               if (pathname === "/") {

@@ -12,7 +12,6 @@
     "@gsap/react": "^2.1.2",
     "@neondatabase/serverless": "^1.2.2",
     "@types/three": "^0.187.0",
-    "animejs": "^5.1.0",
     "gsap": "^3.15.1",
     "lucide-react": "^0.475.0",
     "motion": "^15.0.2",

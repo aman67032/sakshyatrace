@@ -1,8 +1,27 @@
 import { NextResponse } from "next/server";
 import { requireWorkspaceAuth } from "@/lib/auth";
-import { getSeedFileById } from "@/lib/neon";
+import { fetchUploadedRawFile, getSeedFileById } from "@/lib/neon";
 
 export const dynamic = "force-dynamic";
+
+const MIME_BY_EXT: Record<string, string> = {
+  ".csv": "text/csv; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".pdf": "application/pdf",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".wav": "audio/wav",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+};
+
+function mimeForName(name: string): string {
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) return "application/octet-stream";
+  return MIME_BY_EXT[name.slice(dot).toLowerCase()] ?? "application/octet-stream";
+}
 
 export async function GET(
   req: Request,
@@ -12,12 +31,25 @@ export async function GET(
   if (error) return error;
   const { fileId } = await context.params;
   const match = auth.caseId === "CASE-SYN-001" ? getSeedFileById(fileId) : undefined;
-  if (!match) {
-    return NextResponse.json(
-      { detail: `Evidence file ${fileId} not found in workspace.` },
-      { status: 404 }
-    );
+  if (match) {
+    const dest = new URL(`/case_data/${encodeURIComponent(match.original_name)}`, req.url);
+    return NextResponse.redirect(dest, 307);
   }
-  const dest = new URL(`/case_data/${encodeURIComponent(match.original_name)}`, req.url);
-  return NextResponse.redirect(dest, 307);
+
+  const uploaded = await fetchUploadedRawFile(auth.workspaceId, fileId);
+  if (uploaded) {
+    return new NextResponse(new Uint8Array(uploaded.raw_bytes), {
+      status: 200,
+      headers: {
+        "Content-Type": mimeForName(uploaded.original_name),
+        "Content-Disposition": `inline; filename="${uploaded.original_name.replace(/"/g, "_")}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+
+  return NextResponse.json(
+    { detail: `Evidence file ${fileId} not found in workspace.` },
+    { status: 404 }
+  );
 }

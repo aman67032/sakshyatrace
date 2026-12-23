@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { animate, createScope } from "animejs";
+import gsap from "gsap";
 
 interface ScanFolderIconProps {
   className?: string;
@@ -22,7 +22,7 @@ const FOLDERS = {
 } as const;
 
 /**
- * Clean, realistic evidence folder button driven by Anime.js:
+ * Clean, realistic evidence folder button driven by GSAP:
  * - No scanning lasers, brackets, ticks, or synthetic overlays
  * - Tactile desk-lift + subtle angle tilt + grounded shadow response on hover
  * - Honors prefers-reduced-motion
@@ -48,54 +48,60 @@ export function ScanFolderIcon({
 
     if (prefersReduced) return;
 
-    const scope = createScope({ root }).add(() => {
+    const ctx = gsap.context(() => {
       const onEnter = () => {
-        animate(img, {
-          translateY: -10,
+        gsap.to(img, {
+          y: -10,
           scale: 1.04,
-          rotate: folder.hoverRotate,
-          duration: 320,
-          ease: "out(3)",
+          rotation: folder.hoverRotate,
+          duration: 0.32,
+          ease: "power3.out",
+          overwrite: "auto",
         });
-        animate(shadow, {
+        gsap.to(shadow, {
           scaleX: 0.9,
           opacity: 0.16,
-          duration: 320,
-          ease: "out(3)",
+          duration: 0.32,
+          ease: "power3.out",
+          overwrite: "auto",
         });
       };
 
       const onLeave = () => {
-        animate(img, {
-          translateY: 0,
+        gsap.to(img, {
+          y: 0,
           scale: 1,
-          rotate: 0,
-          duration: 360,
-          ease: "out(3)",
+          rotation: 0,
+          duration: 0.36,
+          ease: "power3.out",
+          overwrite: "auto",
         });
-        animate(shadow, {
+        gsap.to(shadow, {
           scaleX: 1,
           opacity: 0.24,
-          duration: 360,
-          ease: "out(3)",
+          duration: 0.36,
+          ease: "power3.out",
+          overwrite: "auto",
         });
       };
 
       const onDown = () => {
-        animate(img, {
-          translateY: -4,
+        gsap.to(img, {
+          y: -4,
           scale: 0.985,
-          duration: 120,
-          ease: "out(2)",
+          duration: 0.12,
+          ease: "power2.out",
+          overwrite: "auto",
         });
       };
 
       const onUp = () => {
-        animate(img, {
-          translateY: -10,
+        gsap.to(img, {
+          y: -10,
           scale: 1.04,
-          duration: 180,
-          ease: "out(3)",
+          duration: 0.18,
+          ease: "power3.out",
+          overwrite: "auto",
         });
       };
 
@@ -110,10 +116,10 @@ export function ScanFolderIcon({
         root.removeEventListener("pointerdown", onDown);
         root.removeEventListener("pointerup", onUp);
       };
-    });
+    }, root);
 
     return () => {
-      scope.revert();
+      ctx.revert();
     };
   }, [folder.hoverRotate]);
 

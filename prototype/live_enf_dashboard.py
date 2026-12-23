@@ -95,8 +95,8 @@ def _record_live_point(device: str, data: Dict[str, Any]) -> None:
         "snr_db": round(float(data.get("snr_db", 0.0)), 2),
         "dominant_harmonic_hz": int(data.get("dominant_harmonic_hz", 100)),
     }
-    _append_device_csv(device, pt)
     with LOCK:
+        _append_device_csv(device, pt)
         if device not in LIVE_HISTORY:
             LIVE_HISTORY[device] = deque(maxlen=300)
         LIVE_HISTORY[device].append(pt)

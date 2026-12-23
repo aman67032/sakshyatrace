@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { ensureSchema } from "@/lib/neon";
+import { getSql } from "@/lib/neon";
 
 export const dynamic = "force-dynamic";
 
 async function probePythonCapabilities(): Promise<{
   python_backend_connected: boolean;
-  python_api_url: string | null;
   asr_available: boolean;
   ocr_available: boolean;
 }> {
-  const pyUrl = process.env.PYTHON_API_URL?.trim().replace(/\/$/, "");
+  const pyUrl =
+    process.env.PYTHON_API_URL?.trim().replace(/\/$/, "") ||
+    (process.env.USE_LOCAL_PYTHON_API === "true" ? "http://127.0.0.1:8000" : "");
   if (!pyUrl) {
     return {
       python_backend_connected: false,
-      python_api_url: null,
       asr_available: false,
       ocr_available: false,
     };
@@ -29,7 +29,6 @@ async function probePythonCapabilities(): Promise<{
     if (!res.ok) {
       return {
         python_backend_connected: false,
-        python_api_url: null,
         asr_available: false,
         ocr_available: false,
       };
@@ -40,14 +39,12 @@ async function probePythonCapabilities(): Promise<{
     };
     return {
       python_backend_connected: true,
-      python_api_url: pyUrl,
       asr_available: data.asr_available === true,
       ocr_available: data.ocr_available === true,
     };
   } catch {
     return {
       python_backend_connected: false,
-      python_api_url: null,
       asr_available: false,
       ocr_available: false,
     };
@@ -56,7 +53,8 @@ async function probePythonCapabilities(): Promise<{
 
 export async function GET() {
   try {
-    await ensureSchema();
+    const sql = getSql();
+    await sql`SELECT 1`;
     const py = await probePythonCapabilities();
     return NextResponse.json({
       status: "ok",

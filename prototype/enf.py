@@ -40,20 +40,54 @@ class ENFGridMatchResult:
 
 
 def _read_wav_mono_float(wav_path: Path) -> Tuple[int, np.ndarray]:
-    with wave.open(str(wav_path), "rb") as wf:
-        n_channels = wf.getnchannels()
-        sampwidth = wf.getsampwidth()
-        framerate = wf.getframerate()
-        n_frames = wf.getnframes()
-        raw = wf.readframes(n_frames)
+    """Read 8/16/24/32-bit WAV (or fall back to FFmpeg for compressed/float WAVs) as mono float64."""
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            n_channels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            framerate = wf.getframerate()
+            n_frames = wf.getnframes()
+            raw = wf.readframes(n_frames)
+    except wave.Error:
+        raw = b""
+        sampwidth = -1
+        n_channels = 1
+        framerate = 8000
 
-    if sampwidth != 2:
-        raise ValueError(f"Expected 16-bit PCM WAV, got sampwidth={sampwidth}")
+    if sampwidth == 2:
+        samples = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+    elif sampwidth == 1:
+        samples = (np.frombuffer(raw, dtype=np.uint8).astype(np.float64) - 128.0) / 128.0
+    elif sampwidth == 3:
+        arr = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3)
+        signed = (
+            arr[:, 0].astype(np.int32)
+            | (arr[:, 1].astype(np.int32) << 8)
+            | (arr[:, 2].astype(np.int32) << 16)
+        )
+        signed = np.where(signed >= 0x800000, signed - 0x1000000, signed)
+        samples = signed.astype(np.float64) / 8388608.0
+    elif sampwidth == 4:
+        samples = np.frombuffer(raw, dtype=np.int32).astype(np.float64) / 2147483648.0
+    else:
+        import shutil
+        import subprocess
+        import tempfile
 
-    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float64)
+        if not shutil.which("ffmpeg"):
+            raise ValueError(f"Unsupported WAV format (sampwidth={sampwidth}) and ffmpeg not installed")
+        with tempfile.TemporaryDirectory() as td:
+            out_wav = Path(td) / "decoded.wav"
+            proc = subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav_path), "-ac", "1", "-ar", "8000", "-sample_fmt", "s16", str(out_wav)],
+                capture_output=True,
+            )
+            if proc.returncode != 0 or not out_wav.exists():
+                raise ValueError(f"Failed to decode audio via ffmpeg: {proc.stderr.decode(errors='ignore')[:200]}")
+            return _read_wav_mono_float(out_wav)
+
     if n_channels > 1:
         samples = samples.reshape(-1, n_channels).mean(axis=1)
-    samples = samples / 32768.0
     return framerate, samples
 
 

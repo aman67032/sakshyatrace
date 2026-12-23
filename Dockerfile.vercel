@@ -26,9 +26,12 @@ COPY prototype ./prototype
 COPY frontend/src/data/hinglish_semantic_model.json ./frontend/src/data/hinglish_semantic_model.json
 
 # Pre-download faster-whisper 'small' (int8, beam_size=1) for self-hosted Indian Hindi/Hinglish accuracy
-RUN python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root='/app/prototype/models/faster_whisper')" \
-    && mkdir -p /app/prototype/results /app/prototype/vault /app/prototype/models/faster_whisper \
-    && chmod -R 777 /app/prototype/results /app/prototype/vault /app/prototype/models
+RUN useradd --create-home --shell /bin/sh sakshya \
+    && python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root='/app/prototype/models/faster_whisper')" \
+    && mkdir -p /app/prototype/results /app/prototype/vault /app/prototype/models/faster_whisper /tmp/sakshya_data /tmp/sakshya_vault /tmp/sakshya_results \
+    && chown -R sakshya:sakshya /app /tmp/sakshya_data /tmp/sakshya_vault /tmp/sakshya_results
+
+USER sakshya
 
 # Port 80 default for Vercel Container Runtime (Fluid Compute); Render/Railway inject $PORT automatically
 EXPOSE 80 8000

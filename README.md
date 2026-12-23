@@ -5,7 +5,7 @@
 SakshyaTrace is an offline-first digital forensics triage workbench for cybercrime investigations. It isolates read-only SHA-256 evidence copies, normalizes UTC and IST clocks across heterogeneous case artifacts (bank CSVs, telecom CDRs, Hinglish WhatsApp exports, PDFs, images, and audio), detects cross-source contradictions and document tampering, recovers missing timestamps and splice cuts via **50/100/150 Hz Electric Network Frequency (ENF)** analysis, and records every human verification decision in a tamper-evident **BSA 2023 Sec. 63** SHA-256 hash chain.
 
 ## Measured Results (`CASE-SYN-001` + `ENF-WHU-Dataset`)
-- **8 files ingested**, **37 timeline events**, **8 findings** (`6` alerts, `2` benign/inconclusive controls) in **410.01 ms** local CPU time
+- **8 files ingested**, **37 timeline events**, **9 findings** (`7` alerts, `2` benign/inconclusive controls) in **410.01 ms** local CPU time
 - **100%** source linkage (every finding cites SHA-256 vault file + exact row, line, or audio second)
 - **Real `ENF-WHU-Dataset` (`H1/003.wav` vs `H1_ref/003_ref.wav`):** 100 Hz harmonic match **`r = 0.9489`** (`0.0s` offset error) and exact splice detection at **`91.0s`** (`0.0766 Hz` grid jump)
 - **0 false positives** on stripped-EXIF WhatsApp screenshots (`IMG-20261014-WA0004.jpg`) and noisy outdoor audio (`H0/01.wav`, SNR `4.23 dB < 6.5 dB` gate)

@@ -29,8 +29,16 @@ export default function WorkbenchPage() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [reviewerId, setReviewerId] = useState("IO_ANALYST_01");
   const [editingBadge, setEditingBadge] = useState(false);
-  const [localPrivacyMode] = useState(false);
+  const [localPrivacyMode, setLocalPrivacyMode] = useState(false);
   const [localFindingIds, setLocalFindingIds] = useState<Set<string>>(new Set());
+  const localObjectUrlsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const u of localObjectUrlsRef.current) URL.revokeObjectURL(u);
+      localObjectUrlsRef.current = [];
+    };
+  }, []);
   const [authRequired, setAuthRequired] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -210,11 +218,15 @@ export default function WorkbenchPage() {
         }
 
         const rawInputs = await Promise.all(
-          filesToUpload.map(async (f) => ({
-            name: f.name,
-            bytes: new Uint8Array(await f.arrayBuffer()),
-            objectUrl: URL.createObjectURL(f),
-          }))
+          filesToUpload.map(async (f) => {
+            const objectUrl = URL.createObjectURL(f);
+            localObjectUrlsRef.current.push(objectUrl);
+            return {
+              name: f.name,
+              bytes: new Uint8Array(await f.arrayBuffer()),
+              objectUrl,
+            };
+          })
         );
         const batch = await scanArtifactBatch(rawInputs, existingBank);
         const newIds = new Set(localFindingIds);
@@ -354,6 +366,18 @@ export default function WorkbenchPage() {
                   className="pressable min-h-[34px] rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-2.5 text-xs font-medium text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
                 >
                   Switch Case
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLocalPrivacyMode((v) => !v)}
+                  title="Scan new files locally in browser RAM without uploading bytes to server"
+                  className={`pressable min-h-[34px] rounded-md border px-2.5 text-xs font-medium ${
+                    localPrivacyMode
+                      ? "border-[#0B1F3B] bg-[#0B1F3B] text-[#F4F1EA]"
+                      : "border-[#BFD3E6] bg-[#F4F1EA] text-[#223854] hover:bg-[#E5EEF6] hover:text-[#0B1F3B]"
+                  }`}
+                >
+                  {localPrivacyMode ? "Zero-PII Local: ON" : "Zero-PII Local: OFF"}
                 </button>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${

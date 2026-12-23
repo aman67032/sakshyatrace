@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ScanFolderIcon } from "@/components/ScanFolderIcon";
+import { HomeEnfSection } from "@/components/HomeEnfSection";
 import { HomeAboutSection } from "@/components/HomeAboutSection";
 import { useLanguage } from "@/lib/i18n";
 
@@ -85,6 +86,7 @@ export function TwoDoorHome() {
         </div>
       </div>
       </div>
+      <HomeEnfSection />
       <HomeAboutSection />
     </div>
   );

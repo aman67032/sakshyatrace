@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import mimetypes
 import os
 import re
 import sqlite3
 import sys
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +34,7 @@ from verify_bundle import compute_bundle_anchor
 
 CASE_ID = "CASE-SYN-001"
 ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav", ".mp4", ".mov", ".webm"}
+_STATE_LOCK = threading.Lock()
 
 
 def _paths() -> Dict[str, Path]:
@@ -95,18 +98,25 @@ def _build_enf_plot(data_dir: Path, state: Dict[str, Any]) -> Optional[Dict[str,
     }
 
 
-def _ensure_initialized(force_reanalyze: bool = False) -> Dict[str, Any]:
-    p = _paths()
-    p["results_dir"].mkdir(parents=True, exist_ok=True)
-    if not (p["data_dir"] / "bank_statement.csv").exists():
-        generate_case(p["data_dir"])
+def _ensure_initialized(force_reanalyze: bool = False, preserve_reviews: bool = False) -> Dict[str, Any]:
+    with _STATE_LOCK:
+        p = _paths()
+        p["results_dir"].mkdir(parents=True, exist_ok=True)
+        if not (p["data_dir"] / "bank_statement.csv").exists():
+            generate_case(p["data_dir"])
 
-    if force_reanalyze or not p["db_path"].exists() or not p["state_path"].exists():
-        output = run_case_analysis(CASE_ID, p["data_dir"], p["vault_dir"], p["db_path"])
-        p["state_path"].write_text(json.dumps(output, indent=2), encoding="utf-8")
-        return output
+        if force_reanalyze or not p["db_path"].exists() or not p["state_path"].exists():
+            output = run_case_analysis(
+                CASE_ID,
+                p["data_dir"],
+                p["vault_dir"],
+                p["db_path"],
+                preserve_reviews=preserve_reviews,
+            )
+            p["state_path"].write_text(json.dumps(output, indent=2), encoding="utf-8")
+            return output
 
-    return json.loads(p["state_path"].read_text(encoding="utf-8"))
+        return json.loads(p["state_path"].read_text(encoding="utf-8"))
 
 
 def _fetch_reviews(db_path: Path) -> List[Dict[str, Any]]:
@@ -196,12 +206,16 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="SakshyaTrace Forensic Workbench API", version="1.0.0", lifespan=lifespan)
 
+_extra_origins = [
+    o.strip() for o in os.environ.get("SAKSHYA_CORS_ORIGINS", "").split(",") if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "https://sakshyatrace.vercel.app",
+        *_extra_origins,
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -286,17 +300,27 @@ async def upload_evidence(file: UploadFile = File(...)) -> Dict[str, Any]:
             )
         chunks.append(chunk)
 
+    raw_bytes = b"".join(chunks)
     p = _paths()
     p["data_dir"].mkdir(parents=True, exist_ok=True)
     dest = p["data_dir"] / safe_name
-    dest.write_bytes(b"".join(chunks))
+    if dest.exists():
+        short_sha = hashlib.sha256(raw_bytes).hexdigest()[:8]
+        stem = Path(safe_name).stem
+        dest = p["data_dir"] / f"{stem}_{short_sha}{ext}"
+    dest.write_bytes(raw_bytes)
 
-    state = _ensure_initialized(force_reanalyze=True)
+    state = _ensure_initialized(force_reanalyze=True, preserve_reviews=True)
     return _compose_case_payload(state)
 
 
 @app.post("/api/findings/{finding_id}/review", dependencies=[Depends(_require_optional_token)])
 def submit_review(finding_id: str, body: ReviewRequest) -> Dict[str, Any]:
+    if "|" in body.reviewer_id or "|" in body.note or "|" in finding_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Pipe character '|' is reserved in the SHA-256 hash-chain ledger.",
+        )
     state = _ensure_initialized(force_reanalyze=False)
     valid_ids = {f["finding_id"] for f in state.get("findings", [])}
     if finding_id not in valid_ids:
@@ -318,7 +342,7 @@ def submit_review(finding_id: str, body: ReviewRequest) -> Dict[str, Any]:
     }
 
 
-@app.get("/api/files/{file_id}/raw")
+@app.get("/api/files/{file_id}/raw", dependencies=[Depends(_require_optional_token)])
 def get_raw_vault_file(file_id: str) -> FileResponse:
     state = _ensure_initialized(force_reanalyze=False)
     match = next((f for f in state.get("evidence_files", []) if f["file_id"] == file_id), None)
@@ -427,7 +451,7 @@ async def scan_audio_speech(file: UploadFile = File(...)) -> Dict[str, Any]:
             tmp_path.unlink(missing_ok=True)
 
 
-@app.get("/api/audit/export")
+@app.get("/api/audit/export", dependencies=[Depends(_require_optional_token)])
 def export_audit() -> JSONResponse:
     state = _ensure_initialized(force_reanalyze=False)
     payload = _compose_case_payload(state)

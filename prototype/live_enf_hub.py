@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,6 +22,7 @@ from typing import Dict
 IST = timezone(timedelta(hours=5, minutes=30))
 OUT_DIR = Path(__file__).resolve().parent / "data" / "live_enf"
 LATEST: Dict[str, dict] = {}
+LOCK = threading.Lock()
 
 
 def _append_device_row(device: str, row: dict) -> Path:
@@ -55,7 +57,8 @@ class EnfHubHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/latest":
-            body = json.dumps(LATEST, indent=2).encode("utf-8")
+            with LOCK:
+                body = json.dumps(LATEST, indent=2).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -80,15 +83,16 @@ class EnfHubHandler(BaseHTTPRequestHandler):
             snr = float(data.get("snr_db", 0.0))
             dom = int(data.get("dominant_harmonic_hz", 100))
             ts_ist = str(data.get("timestamp_ist", datetime.now(IST).isoformat()))
-            _append_device_row(device, data)
-            LATEST[device] = {"grid_freq_hz": f_hz, "snr_db": snr, "dominant_harmonic_hz": dom, "timestamp_ist": ts_ist}
+            with LOCK:
+                _append_device_row(device, data)
+                LATEST[device] = {"grid_freq_hz": f_hz, "snr_db": snr, "dominant_harmonic_hz": dom, "timestamp_ist": ts_ist}
 
-            # Print live comparison delta if >= 2 devices are streaming
-            delta_str = ""
-            if len(LATEST) >= 2:
-                vals = [v["grid_freq_hz"] for v in LATEST.values()]
-                spread_mhz = (max(vals) - min(vals)) * 1000.0
-                delta_str = f" | multi-device spread={spread_mhz:.1f} mHz"
+                # Print live comparison delta if >= 2 devices are streaming
+                delta_str = ""
+                if len(LATEST) >= 2:
+                    vals = [v["grid_freq_hz"] for v in LATEST.values()]
+                    spread_mhz = (max(vals) - min(vals)) * 1000.0
+                    delta_str = f" | multi-device spread={spread_mhz:.1f} mHz"
 
             print(
                 f"[{ts_ist[11:19]} IST] [{device:<10}] {f_hz:.5f} Hz | SNR {snr:5.2f} dB | Dom {dom} Hz{delta_str}",

@@ -3,7 +3,11 @@
 import React, { useMemo, useState } from "react";
 import { Check, Copy, MessageSquareText } from "lucide-react";
 import type { Finding } from "@/lib/types";
-import type { WhisperScanReport } from "@/lib/whisperClient";
+
+interface SpeechSummaryReport {
+  disclosures: Array<{ label: string; digit_count: number }>;
+  intent_leads: Array<{ predicted_class: string }>;
+}
 
 function findingToPlainSentence(f: Finding): string {
   switch (f.category) {
@@ -43,13 +47,13 @@ export function PlainEnglishSummary({
   flaggedCount,
   reviewCount,
   findings,
-  whisperReports,
+  whisperReports = [],
 }: {
   filesCount: number;
   flaggedCount: number;
   reviewCount: number;
   findings: Finding[];
-  whisperReports: WhisperScanReport[];
+  whisperReports?: SpeechSummaryReport[];
 }) {
   const [copied, setCopied] = useState(false);
 

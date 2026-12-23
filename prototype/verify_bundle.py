@@ -50,6 +50,29 @@ def _extract_bundle_lists(bundle: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
     return files, findings, reviews
 
 
+def _compute_findings_digest(findings: List[Dict[str, Any]]) -> str:
+    """Deterministic SHA-256 digest of all findings & evidence pointers."""
+    records = sorted(
+        (
+            {
+                "finding_id": str(f.get("finding_id", "")),
+                "category": str(f.get("category", "")),
+                "is_alert": bool(f.get("is_alert", False)),
+                "confidence": str(f.get("confidence", "")),
+                "summary": str(f.get("summary", "")),
+                "pointers": sorted(
+                    f"{p.get('file_id', '')}|{p.get('sha256', '')}|{p.get('locator', '')}"
+                    for p in (f.get("evidence_pointers") or [])
+                ),
+            }
+            for f in findings
+        ),
+        key=lambda item: item["finding_id"],
+    )
+    canonical = json.dumps(records, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def compute_bundle_anchor(bundle: Dict[str, Any]) -> str:
     """Deterministic SHA-256 anchor digest suitable for Case Diary / external timestamping."""
     files, findings, reviews = _extract_bundle_lists(bundle)
@@ -64,6 +87,7 @@ def compute_bundle_anchor(bundle: Dict[str, Any]) -> str:
             "chain_tip_hash": tip_hash,
             "evidence_hashes": evidence_hashes,
             "findings_count": len(findings),
+            "findings_digest_sha256": _compute_findings_digest(findings),
             "reviews_count": len(reviews),
         },
         sort_keys=True,

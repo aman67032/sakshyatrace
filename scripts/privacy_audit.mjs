@@ -37,15 +37,10 @@ const rules = [
   ["FETCH_POST", /fetch\([^)]*\)[\s\S]{0,120}method\s*:\s*["'](POST|PUT|PATCH)["']/g],
   ["FORMDATA_UPLOAD", /new\s+FormData\s*\(/g],
 ];
-const EXEMPT_OPT_IN_FILES = new Set([
-  "frontend/src/components/LocalWhisperPanel.tsx",
-  "frontend/src/lib/whisperClient.ts",
-]);
 const fetchTargets = [];
 const findings = [];
 for (const f of seen) {
   const rel = path.relative(process.cwd(), f).replaceAll("\\", "/");
-  if (EXEMPT_OPT_IN_FILES.has(rel)) continue;
   const s = fs.readFileSync(f, "utf8");
   for (const [name, re] of rules) for (const m of s.matchAll(re)) findings.push({ rule: name, file: rel, hit: m[0].slice(0, 90) });
   for (const m of s.matchAll(/fetch\(\s*([`"'][^`"']*)/g)) fetchTargets.push({ file: rel, target: m[1] });
@@ -54,7 +49,13 @@ for (const f of seen) {
 const layout = fs.readFileSync(path.join(SRC, "app/layout.tsx"), "utf8");
 const layoutScripts = [...layout.matchAll(/<(Script|script)[^>]*>/g)].map((m) => m[0]);
 const cfg = fs.readFileSync("frontend/next.config.ts", "utf8");
-const csp = /connect-src 'self'/.test(cfg) && /form-action 'none'/.test(cfg) && !/'unsafe-eval'/.test(cfg);
+const vercelCfg = fs.readFileSync("frontend/vercel.json", "utf8");
+const strictCspRe = /connect-src 'self'(?:\s+blob:)?;/;
+const csp =
+  strictCspRe.test(cfg) &&
+  strictCspRe.test(vercelCfg) &&
+  /form-action 'none'/.test(cfg) &&
+  !/'unsafe-eval'/.test(cfg);
 const pkg = JSON.parse(fs.readFileSync("frontend/package.json", "utf8"));
 const analyticsDeps = Object.keys({ ...pkg.dependencies }).filter((d) => /analytics|sentry|segment|posthog|mixpanel|datadog|speed-insights/.test(d));
 

@@ -99,42 +99,52 @@ export function parseOcrFinancials(
   };
 }
 
+let sharedWorkerPromise: Promise<Awaited<ReturnType<typeof import("tesseract.js")["createWorker"]>>> | null = null;
+
+async function getSharedOcrWorker() {
+  if (!sharedWorkerPromise) {
+    sharedWorkerPromise = (async () => {
+      const { createWorker } = await import("tesseract.js");
+      return createWorker("eng", 1, {
+        workerPath: "/ocr/worker.min.js",
+        corePath: "/ocr",
+        langPath: "/ocr",
+        gzip: true,
+      });
+    })().catch((err) => {
+      sharedWorkerPromise = null;
+      throw err;
+    });
+  }
+  return sharedWorkerPromise;
+}
+
 export async function runLocalOcrOnImage(imageUrl: string): Promise<OcrScanResult | null> {
   if (typeof window === "undefined") return null;
-  const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("eng", 1, {
-    workerPath: "/ocr/worker.min.js",
-    corePath: "/ocr",
-    langPath: "/ocr",
-    gzip: true,
-  });
-  try {
-    const { data } = await worker.recognize(imageUrl);
-    const text = data.text ?? "";
-    const parsed = parseOcrFinancials(text);
-    const highlights: OcrHighlightBox[] = [];
-    const lines = (data as unknown as { lines?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }).lines ?? [];
-    for (const ln of lines) {
-      const lt = ln.text ?? "";
-      if (ln.bbox && (/(utr|upi|ref|txn|total|amount|rs\.?|inr|₹)/i.test(lt) || (parsed.utr && lt.toUpperCase().includes(parsed.utr)))) {
-        highlights.push({
-          text: lt.trim().slice(0, 80),
-          x0: ln.bbox.x0,
-          y0: ln.bbox.y0,
-          x1: ln.bbox.x1,
-          y1: ln.bbox.y1,
-          confidence: Number((ln.confidence ?? 0).toFixed(1)),
-        });
-      }
+  const worker = await getSharedOcrWorker();
+  const { data } = await worker.recognize(imageUrl);
+  const text = data.text ?? "";
+  const parsed = parseOcrFinancials(text);
+  const highlights: OcrHighlightBox[] = [];
+  const lines = (data as unknown as { lines?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }).lines ?? [];
+  for (const ln of lines) {
+    const lt = ln.text ?? "";
+    if (ln.bbox && (/(utr|upi|ref|txn|total|amount|rs\.?|inr|₹)/i.test(lt) || (parsed.utr && lt.toUpperCase().includes(parsed.utr)))) {
+      highlights.push({
+        text: lt.trim().slice(0, 80),
+        x0: ln.bbox.x0,
+        y0: ln.bbox.y0,
+        x1: ln.bbox.x1,
+        y1: ln.bbox.y1,
+        confidence: Number((ln.confidence ?? 0).toFixed(1)),
+      });
     }
-    return {
-      modelId: "Tesseract-v5-LSTM-WASM",
-      meanConfidencePct: Number((data.confidence ?? 0).toFixed(1)),
-      text,
-      ...parsed,
-      highlights: highlights.slice(0, 8),
-    };
-  } finally {
-    await worker.terminate().catch(() => {});
   }
+  return {
+    modelId: "Tesseract-v5-LSTM-WASM",
+    meanConfidencePct: Number((data.confidence ?? 0).toFixed(1)),
+    text,
+    ...parsed,
+    highlights: highlights.slice(0, 8),
+  };
 }

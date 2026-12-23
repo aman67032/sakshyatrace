@@ -37,6 +37,13 @@ export async function POST(
         { status: 400 }
       );
     }
+    const cleanNote = (body.note ?? "").slice(0, 500);
+    if (reviewerId.includes("|") || cleanNote.includes("|") || findingId.includes("|")) {
+      return NextResponse.json(
+        { detail: "Pipe character '|' is reserved in the SHA-256 hash-chain ledger." },
+        { status: 400 }
+      );
+    }
     if (!body.action || !VALID_REVIEW_ACTIONS.has(body.action as ReviewDecision["action"])) {
       return NextResponse.json({ detail: "Invalid review action." }, { status: 400 });
     }
@@ -47,7 +54,7 @@ export async function POST(
       findingId,
       reviewerId,
       body.action as ReviewDecision["action"],
-      (body.note ?? "").slice(0, 500)
+      cleanNote
     );
     return NextResponse.json(result);
   } catch (err) {

@@ -167,6 +167,22 @@ export function buildMediaConsistencyMatrix(params: {
   };
 }
 
+export function computeFindingsDigestHex(findings: Finding[]): string {
+  const records = [...findings]
+    .map((f) => ({
+      category: String(f.category ?? ""),
+      confidence: String(f.confidence ?? ""),
+      finding_id: String(f.finding_id ?? ""),
+      is_alert: Boolean(f.is_alert),
+      pointers: (f.evidence_pointers ?? [])
+        .map((p) => `${p.file_id ?? ""}|${p.sha256 ?? ""}|${p.locator ?? ""}`)
+        .sort(),
+      summary: String(f.summary ?? ""),
+    }))
+    .sort((a, b) => a.finding_id.localeCompare(b.finding_id));
+  return createHash("sha256").update(JSON.stringify(records), "utf8").digest("hex");
+}
+
 export function computeBundleAnchorHex(payload: CasePayload): string {
   const tipHash =
     payload.reviews.length > 0
@@ -180,6 +196,7 @@ export function computeBundleAnchorHex(payload: CasePayload): string {
     chain_tip_hash: tipHash,
     evidence_hashes: evidenceHashes,
     findings_count: payload.findings.length,
+    findings_digest_sha256: computeFindingsDigestHex(payload.findings),
     reviews_count: payload.reviews.length,
   });
   return createHash("sha256").update(canonical, "utf8").digest("hex");
