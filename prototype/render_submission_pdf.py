@@ -485,6 +485,34 @@ def build_pdf() -> None:
         )
     )
 
+    S.append(Paragraph("3.10 &nbsp; Practical AI-Assisted ENF Pipeline (Implemented Core vs. Phase-2 Research)", st_h2))
+    S.append(
+        Paragraph(
+            "SakshyaTrace follows a hybrid forensic architecture that keeps deterministic signal processing where "
+            "interpretability is legally mandatory and deploys neural pattern recognition where classical heuristics "
+            "degrade under noise or missing reference databases. Table 1b maps each stage of modern AI-assisted ENF "
+            "research (Multi-HCNet, DeepENF, ENFCL, InterGridNet) to what is implemented and verified in SakshyaTrace "
+            "today versus our Phase-2 state-lab roadmap.",
+            st_body,
+        )
+    )
+    S.append(Paragraph("Table 1b: Hybrid AI-Assisted ENF Architecture — Implemented Prototype vs. Phase-2 Roadmap", st_cap))
+    S.append(
+        _booktabs_table(
+            [
+                ["Pipeline Stage", "Research Paradigm", "Implemented in SakshyaTrace Today", "Phase-2 Enhancement"],
+                ["1. AI Triage (Presence)", "Multi-HCNet (multi-harmonic)", "EnfPresenceNet (AUC 0.9932, 97.14% acc, 1.08% FPR) on 100/200 Hz", "Quantized INT8 edge model for mobile intake"],
+                ["2. Signal Preprocessing", "Classical bandpass + STFT", "49.65–50.35 Hz SNR-weighted comb fusion (r = 0.9958 baseline)", "Always retained as interpretable court baseline"],
+                ["3. Robust Curve Estimation", "DeepENF / Video Flicker CNN", "Classical multi-harmonic SNR fusion (28.78 dB median SNR)", "DeepENF denoiser + rolling-shutter flicker CNN"],
+                ["4. Reference-Free Tamper", "1D-CNN & ENFCL contrastive", "EnfSplice1DCNN (AUC 0.9914, 95.30% acc) + multi-cut staircase", "Self-supervised ENFCL cross-device pretraining"],
+                ["5. Grid Class & Fast Retrieval", "InterGridNet + Embedding -> NCC", "50 vs 60 Hz zone check + strict NCC/RMSE/z>=2.2 gate", "InterGridNet regional + vector-DB retrieval over multi-year logs"],
+                ["6. Human Examiner Review", "Spectrogram + Claim Ledger", "Interactive ENF overlay, Option B alternatives & BSA 63(4) sign-off", "Direct FSL LIMS export & digital DSC signature"],
+            ],
+            [1.35 * inch, 1.35 * inch, 2.25 * inch, content_w - 4.95 * inch],
+            font_size=7.6,
+        )
+    )
+
     # ---- SECTION 4 ----
     S.append(Paragraph("4 &nbsp; Prototype Experimental Results", st_h1))
 
