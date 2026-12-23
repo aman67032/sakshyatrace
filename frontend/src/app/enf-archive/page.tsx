@@ -113,6 +113,33 @@ function toCollapsedRef(r: SavedEnfRef): CollapsedIndiaRef {
   };
 }
 
+function readFileBytesSafely(file: File): Promise<Uint8Array> {
+  return file
+    .arrayBuffer()
+    .then((buf) => new Uint8Array(buf))
+    .catch(
+      () =>
+        new Promise<Uint8Array>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (reader.result instanceof ArrayBuffer) {
+              resolve(new Uint8Array(reader.result));
+            } else {
+              reject(new Error("Could not read file bytes."));
+            }
+          };
+          reader.onerror = () => {
+            reject(
+              new Error(
+                "Browser could not read this file (common if it is still downloading, inside a phone USB/MTP or OneDrive cloud folder, or locked by another app). Copy the file to a local folder like Downloads and select it again."
+              )
+            );
+          };
+          reader.readAsArrayBuffer(file);
+        })
+    );
+}
+
 function formatIstDisplay(iso: string): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return iso;
@@ -200,7 +227,7 @@ export default function EnfArchivePage() {
     setContribError(null);
     setSaveBanner(null);
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = await readFileBytesSafely(file);
       const [sha, decoded] = await Promise.all([sha256Bytes(bytes), decodeMediaForEnf(bytes)]);
       const enf = analyzePcmSamples(decoded.samples, decoded.sampleRate);
       setDraft({
@@ -227,6 +254,7 @@ export default function EnfArchivePage() {
       );
     } finally {
       setExtracting(false);
+      if (contribInputRef.current) contribInputRef.current.value = "";
     }
   };
 
@@ -366,11 +394,18 @@ export default function EnfArchivePage() {
     setMatchError(null);
     setMatchResult(null);
     try {
+      const bytes = await readFileBytesSafely(file);
+      const safeBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const memoryFile = new File([safeBuffer], file.name, {
+        type: file.type,
+        lastModified: file.lastModified,
+      });
+
       let best: MultiArchiveMatchResult | null = null;
       let bestScore = -Infinity;
 
       for (const cand of candidates) {
-        const analysis = await analyzeAndMatchAgainstIndiaRef(file, cand.ref);
+        const analysis = await analyzeAndMatchAgainstIndiaRef(memoryFile, cand.ref);
         const isMatched = Boolean(analysis.primaryMatch?.matched);
         const rVal = analysis.primaryMatch?.correlationR ?? -1;
         const rmsePenalty = (analysis.primaryMatch?.rmseMhz ?? 50) / 1000;
@@ -395,6 +430,7 @@ export default function EnfArchivePage() {
       );
     } finally {
       setMatching(false);
+      if (queryInputRef.current) queryInputRef.current.value = "";
     }
   };
 
@@ -499,7 +535,6 @@ export default function EnfArchivePage() {
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void handleExtractReference(f);
-              e.target.value = "";
             }}
           />
 
@@ -663,7 +698,6 @@ export default function EnfArchivePage() {
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void handleMatchQuery(f);
-              e.target.value = "";
             }}
           />
 
