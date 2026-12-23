@@ -26,7 +26,8 @@ from PIL import Image as PILImage
 
 ROOT = Path(__file__).resolve().parents[1]
 FIG_DIR = ROOT / "docs" / "submission" / "figures"
-OUT_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation_v3.pdf"
+OUT_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation_v4.pdf"
+LATEST_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation.pdf"
 
 BLACK = colors.black
 GRAY = colors.HexColor("#444444")
@@ -213,6 +214,8 @@ def build_pdf() -> None:
         ("3.4", "Victim-Rupee Money Trail Tracer", True),
         ("3.5", "Claim Ledger and “The Other Side”", True),
         ("3.6", "Chain of Custody and BSA Section 63(4) Bundle", True),
+        ("3.7", "Multi-Sheet Indian CDR Intelligence, 14+ Formats & Pass 4 Cross-Linkers", True),
+        ("3.8", "Live Crowdsourced 50 Hz ENF Reference Archive (/enf-archive)", True),
         ("4", "Prototype Experimental Results", False),
         ("4.1", "Real Indian 50 Hz ENF Field Collapse (Multi-Phone Validation)", True),
         ("4.2", "Blind 3rd-Phone Timestamp Recovery and Multi-Cut Splice Detection", True),
@@ -285,8 +288,12 @@ def build_pdf() -> None:
             "Executes SHA-256 hashing, EXIF/PDF/CSV/WhatsApp checks, Hinglish scam intent scoring, pixel/container analysis, and 50/100 Hz ENF audio extraction directly inside the browser sandbox under a strict Content Security Policy (form-action 'none'). An optional, explicitly disclosed speech-to-text toggle allows opt-in PIN/OTP/CVV detection via a self-hosted faster-whisper container.",
         ),
         (
-            "Investigator Workbench (/workbench):",
-            "Next.js frontend coupled with a FastAPI forensic backend (backend/api.py) and isolated case vaults. Supports evidence upload, finding triage with competing hypotheses (Option A vs. The Other Side), money-trail analysis, hash-chained review decisions, and BSA Section 63(4) draft exports.",
+            "Investigator Workbench (/workbench — 4-Step Linear Flow):",
+            "Per-case scryptSync passcode vaults in Neon Postgres driving a 4-step workflow: (1) Case Brief + 4-tab Police CDR Deep Intelligence (Handset/SIM switch, Top Contacts with Truecaller & talk time, Circles, Towers & GPS), (2) Evidence Files (List/Tree) + Entities + Plain-English Triage with Option A vs. The Other Side, (3) Pass 4 Cross-Evidence Link Graph (+ Money Trail & Timeline), and (4) SHA-256 Hash-Chained BSA Section 63(4) Report & Export.",
+        ),
+        (
+            "Interactive 50 Hz ENF Lab (/enf-lab) & Live Reference Archive (/enf-archive):",
+            "On-device 50/100/150/200 Hz ENF extraction (49.65–50.35 Hz unclipped band), strict physical match gating (>=30 s, offset <=10 mHz, RMSE <=12 mHz, stdRatio 0.60–1.65x, non-overlapping z >= 2.2), persistent 4-second median splice detector, and a live Neon Postgres (+ local fallback) reference builder that stores only ~10–40 KB numeric Hz arrays with zero raw media uploaded.",
         ),
         (
             "Local ENF Live and Forensic Studio (prototype/live_enf_dashboard.py):",
@@ -315,10 +322,10 @@ def build_pdf() -> None:
     )
     S.extend(
         _figure(
-            FIG_DIR / "fig1_architecture.jpg",
+            FIG_DIR / "fig1_architecture_v2.png",
             content_w,
-            3.35 * inch,
-            "Figure 1: SakshyaTrace National 1930 Cyber-Forensics Architecture across Zero-Upload Edge, Sovereign Cloud, and Immutable WORM/ENF Persistence.",
+            3.55 * inch,
+            "Figure 1: SakshyaTrace v2.0 Sovereign Forensic Architecture across Zero-Upload Citizen Edge, 4-Step Police Workbench, Live 50 Hz Reference Archive, and Neon/WORM/Offline FSL Persistence.",
             st_cap,
         )
     )
@@ -329,7 +336,8 @@ def build_pdf() -> None:
     S.append(
         Paragraph(
             "Electric Network Frequency (ENF) analysis tracks small continuous fluctuations in mains power frequency "
-            "around India’s synchronous 50 Hz nominal grid (CERC band 49.82–50.18 Hz). Modern smartphones apply an "
+            "around India’s synchronous 50 Hz nominal grid (widened unclipped band 49.65–50.35 Hz to capture real grid "
+            "excursions above 50.18 Hz). Modern smartphones apply an "
             "approximately 80 Hz high-pass microphone filter, attenuating the 50 Hz fundamental while preserving higher "
             "harmonics at 100 Hz (2x) and 200 Hz (4x). For each harmonic <i>k</i> in {1, 2, 3, 4}, the system estimates "
             "instantaneous frequency <i>f</i><sub>k</sub>(<i>t</i>) and SNR<sub>k</sub>(<i>t</i>) via STFT/quadratic peak interpolation, normalizes to the "
@@ -412,6 +420,47 @@ def build_pdf() -> None:
         )
     )
 
+    S.append(Paragraph("3.7 &nbsp; Multi-Sheet Indian CDR Intelligence, 14+ Formats & Pass 4 Cross-Linkers", st_h2))
+    S.append(
+        Paragraph(
+            "Real cyber-cell investigations rely on multi-sheet telecom and banking spreadsheets. SakshyaTrace parses "
+            "14+ forensic evidence formats locally — multi-sheet Excel (.xlsx/.xls/.ods), CSV/TSV (auto-delimiter & "
+            "UTF-16/BOM safe), IPDR, SDR/CAF, Tower Dump, NCRP 1930 ledgers, .eml email headers (SPF/DKIM/DMARC & "
+            "Return-Path spoof checks), .docx, bomb-capped .zip bundles (with parent archive SHA-256 custody), "
+            "Telegram result.json, Android SMS/Call XML, PDFs, images, and audio/video. On real 9-sheet Indian Airtel "
+            "CDR workbooks (7,052 calls), the scanner auto-detects duplicate OriginalSheet/Corrected sheets and extracts "
+            "a 4-tab Police CDR Deep Intelligence view (IMEI/SIM switch timeline, deduplicated Truecaller contacts & "
+            "talk time, state/circle distribution, and cell-tower GPS links). Uncapped Pass 4 deterministic cross-file "
+            "linkers correlate Shared Contacts (10-digit normalized), Shared IMEIs, Co-Located Towers (60-min window), "
+            "Call-Before-Transaction (30-min window), and Possible Amount Matches (48 h) with explicit BSA Sec. 63(4) "
+            "Assumed-IST (+05:30) disclosures and dedicated Option B competing hypotheses.",
+            st_body,
+        )
+    )
+    S.extend(
+        _figure(
+            FIG_DIR / "fig6_cdr_and_eval.png",
+            content_w,
+            2.95 * inch,
+            "Figure 2: Real 9-sheet Indian CDR Circle distribution (7,052 deduplicated calls, 2 IMEIs, 2 IMSIs, 398 towers) and verified SakshyaTrace forensic accuracy/overlap metrics.",
+            st_cap,
+        )
+    )
+
+    S.append(Paragraph("3.8 &nbsp; Live Crowdsourced 50 Hz ENF Reference Archive (/enf-archive)", st_h2))
+    S.append(
+        Paragraph(
+            "To enable timestamp verification for new recordings captured on any future date, SakshyaTrace provides "
+            "a dedicated /enf-archive workflow backed by Neon Postgres (enf_references table) with automatic browser "
+            "localStorage fallback. A contributor records a reference video/audio (>=30 s, SNR >=5 dB), extracts its "
+            "1 Hz-sampled 50 Hz curve locally in the browser (0 bytes of raw media uploaded), and saves only the ~10–40 KB "
+            "numeric frequency array, IST start window, harmonic metadata, and source SHA-256. Any subsequent video/audio "
+            "from another phone recorded during that same window is automatically matched against all saved archives "
+            "under the strict physical overlap + correlation + cut gate.",
+            st_body,
+        )
+    )
+
     # ---- SECTION 4 ----
     S.append(Paragraph("4 &nbsp; Prototype Experimental Results", st_h1))
 
@@ -420,8 +469,9 @@ def build_pdf() -> None:
         Paragraph(
             "Two overlapping real-world Android recordings captured in India on December 22, 2026 were aligned and "
             "collapsed into a single 105.75-minute (6,345 s) national reference series (india_grid_ref_20261222.csv). "
-            "Overlap alignment (3,951 s): zero-lag r = 0.9654, best-lag (+1 s) r = 0.9671. Collapsed grid range: "
-            "49.89344–50.17986 Hz (mean 50.04470 Hz, median SNR 28.38 dB).",
+            "Widening the 50 Hz search band from 49.82–50.18 Hz to 49.65–50.35 Hz eliminated 111 s of high-grid clipping "
+            "and raised the 3,951 s two-phone overlap Pearson correlation from r = 0.9671 to r = 0.9958 (unclipped range "
+            "49.89260–50.30127 Hz, median SNR 28.78 dB).",
             st_body,
         )
     )
@@ -438,10 +488,10 @@ def build_pdf() -> None:
     )
     S.extend(
         _figure(
-            FIG_DIR / "fig2_enf_collapse.png",
+            FIG_DIR / "fig2_enf_collapse_unclipped.png",
             content_w,
             3.35 * inch,
-            "Figure 2: Two-phone Indian 50 Hz ENF reference collapse (3,951 s overlap, Pearson r = 0.9671; 105.75 min continuous series).",
+            "Figure 3: Unclipped two-phone Indian 50 Hz ENF reference collapse (49.65–50.35 Hz band, 3,951 s overlap, Pearson r = 0.9958, median SNR 28.78 dB; 105.75 min continuous series).",
             st_cap,
         )
     )
@@ -467,7 +517,7 @@ def build_pdf() -> None:
             FIG_DIR / "fig3_3phone_proof.png",
             content_w,
             3.25 * inch,
-            "Figure 3: Blind 3rd-phone timestamp recovery against the collapsed Indian 50 Hz reference (zero metadata read; r = 0.8618 to 0.9970).",
+            "Figure 4: Blind 3rd-phone timestamp recovery against the collapsed Indian 50 Hz reference (zero metadata read; r = 0.8618 to 0.9970).",
             st_cap,
         )
     )
@@ -476,7 +526,7 @@ def build_pdf() -> None:
             FIG_DIR / "fig4_splice_proof.png",
             content_w,
             3.25 * inch,
-            "Figure 4: Multi-cut splice staircase proof on Video Project 15.mp4 exposing Cut #1 (+152 s deleted) and Cut #2 (+16 s deleted; 168 s total).",
+            "Figure 5: Multi-cut splice staircase proof on Video Project 15.mp4 exposing Cut #1 (+152 s deleted) and Cut #2 (+16 s deleted; 168 s total).",
             st_cap,
         )
     )
@@ -485,7 +535,7 @@ def build_pdf() -> None:
             FIG_DIR / "fig5_enf_studio_ui.png",
             content_w,
             3.15 * inch,
-            "Figure 5: Live screenshot of the local SakshyaTrace ENF Forensic Studio (port 8765) showing blind timestamp recovery (15:56:09 IST, r = 0.8888, RMSE = 2.43 mHz), per-harmonic SNR bars, and matched ENF overlay.",
+            "Figure 6: Live screenshot of the local SakshyaTrace ENF Forensic Studio (port 8765) showing blind timestamp recovery (15:56:09 IST, r = 0.8888, RMSE = 2.43 mHz), per-harmonic SNR bars, and matched ENF overlay.",
             st_cap,
         )
     )
@@ -549,10 +599,10 @@ def build_pdf() -> None:
     # ---- SECTION 5 ----
     S.append(Paragraph("5 &nbsp; Privacy and Security Verification", st_h1))
     for b in [
-        "Zero external analytics SDKs, beacons, XHR, or WebSockets in core local scanning modules (verified via node scripts/privacy_audit.mjs: PASS).",
-        "Strict Content Security Policy (form-action 'none', no 'unsafe-eval').",
-        "Explicit opt-in exemption limited strictly to LocalWhisperPanel.tsx and whisperClient.ts targeting the self-hosted SakshyaTrace Python API container.",
-        "A 24 MB client-side pre-flight guard prevents oversized media uploads from triggering un-CORS-headered edge HTTP 413 errors.",
+        "Zero external analytics SDKs, beacons, XHR, or WebSockets in core local scanning modules (verified via node scripts/privacy_audit.mjs: PASS, opt_in_whisper_defaults_false: true).",
+        "Strict Content Security Policy (connect-src 'self' blob:, form-action 'none', no 'unsafe-eval').",
+        "Explicit unchecked-by-default opt-in toggle for spoken PIN/OTP/CVV speech scanning targeting the self-hosted SakshyaTrace Python API container.",
+        "Per-case scryptSync passcode vaults in Neon Postgres + 38/38 passing Python forensic & API tests + TypeScript & Next.js production build verified.",
     ]:
         S.append(Paragraph(f"• &nbsp; {b}", st_bullet))
 
@@ -604,16 +654,18 @@ def build_pdf() -> None:
             "SakshyaTrace demonstrates that high-trust digital forensics can combine deterministic signal processing, "
             "commingled-fund accounting, adversarial document defense, self-hosted speech redaction, and strict "
             "cryptographic provenance without relying on third-party cloud APIs or unexplainable verdicts. Real "
-            "multi-phone Indian 50 Hz recordings confirm robust harmonic survival (r = 0.9671 overlap; r = 0.8495–0.9970 "
+            "multi-phone Indian 50 Hz recordings confirm robust harmonic survival (r = 0.9958 unclipped overlap; r = 0.8495–0.9970 "
             "blind matches) even after WhatsApp metadata stripping, while EnfPresenceNet (AUC 0.9932), EnfSplice1DCNN "
-            "(AUC 0.9914), and SakshyaBench-IN (100% deterministic gates) establish a transparent, court-oriented "
-            "foundation ready for state-level pilot validation.",
+            "(AUC 0.9914), 14+ forensic format parsers, the Live 50 Hz Reference Archive, and SakshyaBench-IN (100% "
+            "deterministic gates) establish a transparent, court-oriented foundation ready for state-level pilot validation.",
             st_body,
         )
     )
 
     doc.build(S, onFirstPage=_page_number, onLaterPages=_page_number)
-    print(f"Generated {OUT_PDF} ({OUT_PDF.stat().st_size} bytes)")
+    import shutil
+    shutil.copy2(OUT_PDF, LATEST_PDF)
+    print(f"Generated {OUT_PDF} ({OUT_PDF.stat().st_size} bytes) and updated {LATEST_PDF}")
 
 
 if __name__ == "__main__":
