@@ -55,12 +55,14 @@ export function GlobalHeader() {
           </Link>
 
           <Link
-            href="/story"
-            className={`text-sm transition-colors ${
-              pathname === "/story"
-                ? "font-semibold text-[#0B1F3B] underline decoration-[#0B1F3B] underline-offset-4"
-                : "font-medium text-[#223854] hover:text-[#0B1F3B]"
-            }`}
+            href="/#about"
+            onClick={(e) => {
+              if (pathname === "/") {
+                e.preventDefault();
+                document.getElementById("about")?.scrollIntoView({ behavior: "smooth" });
+              }
+            }}
+            className="text-sm font-medium text-[#223854] transition-colors hover:text-[#0B1F3B]"
           >
             {locale === "hi" ? "परिचय" : "About"}
           </Link>

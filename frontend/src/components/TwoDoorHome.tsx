@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ScanFolderIcon } from "@/components/ScanFolderIcon";
+import { HomeAboutSection } from "@/components/HomeAboutSection";
 import { useLanguage } from "@/lib/i18n";
 
 export function TwoDoorHome() {
@@ -10,7 +11,8 @@ export function TwoDoorHome() {
   const isHi = locale === "hi";
 
   return (
-    <div className="relative flex w-full flex-1 flex-col justify-center overflow-hidden">
+    <div className="flex w-full flex-1 flex-col">
+      <div className="relative flex min-h-[100svh] w-full flex-col justify-center overflow-hidden">
       {/* Subtle looping background video (muted, cropped, reduced-motion safe) */}
       <video
         autoPlay
@@ -82,6 +84,8 @@ export function TwoDoorHome() {
           </Link>
         </div>
       </div>
+      </div>
+      <HomeAboutSection />
     </div>
   );
 }

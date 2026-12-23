@@ -6,17 +6,16 @@ interface BrandLogoProps {
 }
 
 /**
- * SakshyaTrace brand emblem.
+ * SakshyaTrace brand emblem (transparent geometric wireframe sphere).
  */
 export function BrandLogo({ className = "h-7 w-7", tone = "dark" }: BrandLogoProps) {
-  const ringClass =
-    tone === "light" ? "ring-1 ring-[#cbd5e1]" : "ring-1 ring-[#0f172a]";
-
   return (
     <img
-      src="/sakshyatrace-logo.jpg"
+      src="/sakshyatrace-logo.png"
       alt="SakshyaTrace logo"
-      className={`${className} shrink-0 rounded-full bg-[#0f172a] object-cover ${ringClass}`}
+      className={`${className} shrink-0 object-contain ${
+        tone === "light" ? "brightness-0 invert" : ""
+      }`}
     />
   );
 }
