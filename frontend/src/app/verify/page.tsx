@@ -67,6 +67,7 @@ const ALLOWED_EXTS = [
   ".png",
   ".webp",
   ".bmp",
+  ".svg",
   ".wav",
   ".mp3",
   ".m4a",
@@ -204,7 +205,7 @@ export default function CitizenVerifyPage() {
     );
     if (unsupported) {
       setError(
-        `Unsupported file "${unsupported.name}". Please pick CSV, TSV, XLSX, XLS, ODS, TXT, PDF, DOCX, EML, JSON, XML, ZIP, JPG, PNG, WebP, BMP, WAV, MP3/M4A/OGG/FLAC, or MP4/MOV/WebM.`
+        `Unsupported file "${unsupported.name}". Please pick CSV, TSV, XLSX, XLS, ODS, TXT, PDF, DOCX, EML, JSON, XML, ZIP, JPG, PNG, WebP, BMP, SVG, WAV, MP3/M4A/OGG/FLAC, or MP4/MOV/WebM.`
       );
       return;
     }

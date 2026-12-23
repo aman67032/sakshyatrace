@@ -25,6 +25,7 @@ import { readZipEntries } from "@/lib/zipUnpacker";
 import { parseEmailEml } from "@/lib/emailParser";
 import { parseStructuredLog } from "@/lib/structuredLogParser";
 import { extractDocxText } from "@/lib/docxParser";
+import { inspectSvgContent, looksLikeSvg } from "@/lib/svgForensics";
 
 export interface RawArtifactInput {
   name: string;
@@ -302,7 +303,9 @@ export function classifyArtifact(fileName: string, bytes: Uint8Array): EvidenceF
     lower.endsWith(".jpeg") ||
     lower.endsWith(".png") ||
     lower.endsWith(".webp") ||
-    lower.endsWith(".bmp")
+    lower.endsWith(".bmp") ||
+    lower.endsWith(".svg") ||
+    looksLikeSvg(fileName, decodeTextSmart(bytes, 512))
   ) {
     return "IMAGE";
   }
@@ -2640,6 +2643,145 @@ export async function scanArtifactBatch(
         }
       }
     } else if (ef.source_type === "IMAGE") {
+      const svgHead = decodeTextSmart(input.bytes, 512);
+      if (looksLikeSvg(ef.original_name, svgHead)) {
+        const rawSvg = decodeTextSmart(input.bytes);
+        const srep = inspectSvgContent(rawSvg);
+        const hasActive = srep.activeContentAlerts.length > 0;
+        const hasHidden = srep.hiddenTextAlerts.length > 0;
+        const hasEditor = srep.editorSignatures.length > 0;
+
+        if (hasActive || hasHidden) {
+          findings.push({
+            finding_id: `FND-SVG-FW-${ef.file_id}`,
+            category: "EVIDENCE_FIREWALL_ALERT",
+            is_alert: true,
+            confidence: hasActive ? "HIGH" : "MEDIUM",
+            uncertainty_reason:
+              "SVG is active XML vector markup — never render inline. Inspect raw XML before trusting visual output.",
+            summary: `SVG security/firewall alert in ${ef.original_name}: ${[...srep.activeContentAlerts, ...srep.hiddenTextAlerts].join(", ")}.`,
+            evidence_pointers: [
+              {
+                file_id: ef.file_id,
+                original_name: ef.original_name,
+                sha256: ef.sha256_hash,
+                locator: "svg:xml_markup",
+                raw_excerpt: rawSvg.slice(0, 260),
+              },
+            ],
+            metadata: {
+              attack_type: hasActive ? "SVG_ACTIVE_CONTENT" : "HIDDEN_SVG_TEXT_LAYER",
+              active_alerts: srep.activeContentAlerts,
+              hidden_alerts: srep.hiddenTextAlerts,
+            },
+          });
+        }
+
+        const fwTextHits = srep.extractedText
+          ? scanTextForFirewallAlerts(srep.extractedText, "svg:text_nodes")
+          : [];
+        for (const a of fwTextHits) {
+          findings.push({
+            finding_id: `FND-SVG-TXTFW-${ef.file_id}-${a.attack_type}`,
+            category: "EVIDENCE_FIREWALL_ALERT",
+            is_alert: true,
+            confidence: a.severity === "CRITICAL" ? "HIGH" : "MEDIUM",
+            summary: `Evidence Firewall (${a.attack_type}) in SVG text of ${ef.original_name}: ${a.explanation}`,
+            evidence_pointers: [
+              {
+                file_id: ef.file_id,
+                original_name: ef.original_name,
+                sha256: ef.sha256_hash,
+                locator: a.locator,
+                raw_excerpt: a.raw_excerpt,
+              },
+            ],
+            metadata: { attack_type: a.attack_type },
+          });
+        }
+
+        const svgUtr = srep.extractedText
+          ? extractUtr(srep.extractedText) ?? extractNumericRrn(srep.extractedText)
+          : null;
+        const svgAmt = srep.extractedText ? extractInr(srep.extractedText) : null;
+        if (svgUtr) {
+          const b = bankLedger.get(svgUtr.toUpperCase());
+          if (!b) {
+            findings.push({
+              finding_id: `FND-SVG-UTR-${ef.file_id}-${svgUtr}`,
+              category: "UNVERIFIED_UTR",
+              is_alert: true,
+              confidence: "MEDIUM",
+              uncertainty_reason: "Reference found inside SVG <text> nodes is missing from uploaded bank statements.",
+              summary: `Reference ${svgUtr} inside SVG ${ef.original_name} not found in bank ledger.`,
+              evidence_pointers: [
+                {
+                  file_id: ef.file_id,
+                  original_name: ef.original_name,
+                  sha256: ef.sha256_hash,
+                  locator: "svg:text_nodes",
+                  raw_excerpt: srep.extractedText.slice(0, 220),
+                },
+              ],
+              metadata: { utr_ref: svgUtr, claimed_inr: svgAmt },
+            });
+          } else if (svgAmt !== null && Math.abs(b.amountInr - svgAmt) > 1) {
+            findings.push({
+              finding_id: `FND-SVG-CONTRA-${ef.file_id}-${svgUtr}`,
+              category: "CONTRADICTION",
+              is_alert: true,
+              confidence: "HIGH",
+              summary: `Amount contradiction on ${svgUtr}: SVG ${ef.original_name} shows INR ${svgAmt.toLocaleString("en-IN")}, bank shows INR ${b.amountInr.toLocaleString("en-IN")}.`,
+              evidence_pointers: [
+                {
+                  file_id: ef.file_id,
+                  original_name: ef.original_name,
+                  sha256: ef.sha256_hash,
+                  locator: "svg:text_nodes",
+                  raw_excerpt: srep.extractedText.slice(0, 220),
+                },
+                {
+                  file_id: b.fileId,
+                  original_name: b.fileName,
+                  sha256: b.sha256,
+                  locator: b.locator,
+                  raw_excerpt: b.rawExcerpt,
+                },
+              ],
+              metadata: { utr_ref: svgUtr, claimed_inr: svgAmt, ledger_inr: b.amountInr },
+            });
+          }
+        }
+
+        findings.push({
+          finding_id: `FND-SVG-SUM-${ef.file_id}`,
+          category: hasEditor ? "METADATA_TAMPER" : "BENIGN_REENCODE_WARNING",
+          is_alert: hasEditor,
+          confidence: hasEditor ? "MEDIUM" : "INCONCLUSIVE",
+          uncertainty_reason:
+            "SVG files are XML vector graphics; JPEG/DCT/ELA checks do not apply. Inspected raw XML safely without inline rendering.",
+          summary: `SVG vector ${ef.original_name}: ${hasEditor ? `editor signature (${srep.editorSignatures.join(", ")})` : "no editor tag"} · ${srep.extractedText.length} text chars · ${srep.embeddedRasterCount} embedded raster(s)${svgUtr ? ` · ref ${svgUtr}` : ""}.`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: "svg:xml_markup",
+              raw_excerpt: `Editors=[${srep.editorSignatures.join(",") || "none"}] | Active=[${srep.activeContentAlerts.join(",") || "none"}] | Hidden=[${srep.hiddenTextAlerts.join(",") || "none"}] | EmbeddedRasters=${srep.embeddedRasterCount}`,
+            },
+          ],
+          metadata: {
+            producer: srep.editorSignatures[0] ?? undefined,
+            editor_signatures: srep.editorSignatures,
+            embedded_raster_count: srep.embeddedRasterCount,
+            width: srep.width,
+            height: srep.height,
+            is_svg: true,
+          },
+        });
+        continue;
+      }
+
       const headLatin = decodeLatin1(input.bytes, Math.min(input.bytes.length, 65536));
       const jrep = inspectJpegBitstream(input.bytes, ef.original_name);
       const hasExif = jrep.isJpeg ? jrep.hasExifApp1 : headLatin.includes("Exif");
