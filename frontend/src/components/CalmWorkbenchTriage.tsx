@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { CasePayload, Finding, ReviewDecision } from "@/lib/types";
 import { getOtherSideForFinding } from "@/lib/claimLedger";
+import { humanizeFinding } from "@/lib/humanize";
 
 interface Props {
   data: CasePayload;
@@ -31,7 +32,7 @@ interface Props {
 
 function fileIcon(name: string) {
   const lower = name.toLowerCase();
-  if (lower.endsWith(".csv")) {
+  if (lower.endsWith(".csv") || lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
     return <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#223854]" />;
   }
   if (lower.endsWith(".wav") || lower.endsWith(".mp3")) {
@@ -188,7 +189,7 @@ export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, o
                           }`}
                         >
                           <span className="line-clamp-2 font-medium leading-snug">
-                            {formatCategory(f.category)}
+                            {humanizeFinding(f).title}
                           </span>
                           {dec ? (
                             <span
@@ -273,11 +274,17 @@ export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, o
               </div>
 
               <h1 className="text-2xl font-bold tracking-tight text-[#0B1F3B] sm:text-3xl">
-                {formatCategory(selected.category)}
+                {humanizeFinding(selected).title}
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#223854]">
                 {selected.summary || "Compare the two interpretations below and record your decision."}
               </p>
+              {humanizeFinding(selected).nextStepHint && (
+                <p className="mt-2 max-w-2xl rounded-md border border-[#0B1F3B]/15 bg-[#E5EEF6]/60 px-3 py-1.5 text-xs text-[#0B1F3B]">
+                  <span className="font-semibold">What this means / Next step: </span>
+                  {humanizeFinding(selected).nextStepHint}
+                </p>
+              )}
             </div>
 
             {/* Option A vs Option B ("The Other Side" competing hypothesis) */}
