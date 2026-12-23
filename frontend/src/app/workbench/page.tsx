@@ -862,6 +862,7 @@ export default function WorkbenchPage() {
                       await handleSubmitReview(findingId, decision, reason ?? "");
                     }}
                     onUploadClick={() => setActiveTab("FILES")}
+              onBackToBoard={() => setActiveTab("BOARD")}
                   />
                 </div>
               )}

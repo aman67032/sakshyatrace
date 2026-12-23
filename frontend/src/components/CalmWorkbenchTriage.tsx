@@ -28,6 +28,7 @@ interface Props {
     reason?: string
   ) => Promise<void>;
   onUploadClick: () => void;
+  onBackToBoard?: () => void;
 }
 
 function fileIcon(name: string) {
@@ -44,7 +45,7 @@ function fileIcon(name: string) {
   return <FileText className="h-4 w-4 shrink-0 text-[#0B1F3B]" />;
 }
 
-export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, onUploadClick }: Props) {
+export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, onUploadClick, onBackToBoard }: Props) {
   const files = data.evidence_files ?? [];
   const findings = data.findings ?? [];
 
@@ -245,7 +246,8 @@ export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, o
           <div className="flex flex-1 flex-col gap-6">
             {/* Status pill + Bold problem title */}
             <div>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
                     selectedDecision
@@ -270,6 +272,16 @@ export function CalmWorkbenchTriage({ data, busy, initialSelectedId, onReview, o
                   <span className="font-mono text-xs text-[#455972]">
                     {selectedFile.original_name}
                   </span>
+                )}
+                </div>
+                {onBackToBoard && (
+                  <button
+                    type="button"
+                    onClick={onBackToBoard}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#BFD3E6] bg-[#FFFFFF] px-2.5 py-1 text-xs font-semibold text-[#0B1F3B] hover:border-[#0B1F3B] hover:bg-[#E5EEF6]"
+                  >
+                    ← Back to Board
+                  </button>
                 )}
               </div>
 
