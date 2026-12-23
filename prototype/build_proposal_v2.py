@@ -171,30 +171,20 @@ def _kpi(slide, left, top, width, label: str, value: str, accent=NAVY) -> None:
 
 
 def build() -> None:
-    src = Presentation(str(SRC_PPTX))
-    prs = Presentation()
+    prs = Presentation(str(SRC_PPTX))
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
-    blank = prs.slide_layouts[6]
+    blank = prs.slide_layouts[6] if len(prs.slide_layouts) > 6 else prs.slide_layouts[0]
 
     # --------------------------------------------------------------
-    # SLIDE 1 — Copy official cover slide from existing proposal PPT
+    # SLIDE 1 — Keep native Slide 1 verbatim, cleanly drop Slides 2..N
+    # (Avoids broken r:id / relationship references from raw XML deepcopy)
     # --------------------------------------------------------------
-    s1_out = prs.slides.add_slide(blank)
-    src_s1 = src.slides[0]
-    if src_s1.background.fill.type is not None:
-        s1_out.background._element.clear()
-        s1_out.background._element.append(deepcopy(src_s1.background._element[0]))
-    for shape in src_s1.shapes:
-        if shape.shape_type == 13:  # PICTURE
-            blob = shape.image.blob
-            ext = shape.image.ext
-            tmp_img = ROOT / "prototype" / "results" / f"_tmp_cover.{ext}"
-            tmp_img.write_bytes(blob)
-            s1_out.shapes.add_picture(str(tmp_img), shape.left, shape.top, shape.width, shape.height)
-            tmp_img.unlink(missing_ok=True)
-        else:
-            s1_out.shapes._spTree.append(deepcopy(shape._element))
+    sld_id_lst = prs.slides._sldIdLst
+    for i in range(len(sld_id_lst) - 1, 0, -1):
+        rId = sld_id_lst[i].rId
+        prs.part.drop_rel(rId)
+        del sld_id_lst[i]
 
     # --------------------------------------------------------------
     # SLIDE 2 — Executive Overview (Clean 2-column with Citizen Shield art)
