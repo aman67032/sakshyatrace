@@ -1,0 +1,244 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible
+}
+
+\title{\textbf{SakshyaTrace: Verifiable Timeline, Tamper, Money-Trail,\\and 50\,Hz ENF Forensic Triage System}}
+\author{Surakshit Bharat Innovation Challenge --- Technical Submission Documentation}
+\date{December 23, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+SakshyaTrace is a privacy-preserving, offline-capable digital forensics and cyber-crime triage platform built for citizens (Helpline 1930) and authorized police investigators. Unlike black-box AI detectors that produce unexplainable verdicts, SakshyaTrace anchors every finding to verifiable cryptographic hashes (SHA-256), byte/line/timestamp source locators, deterministic signal and accounting formulas, and competing alternative explanations (``The Other Side''). All machine-learning outputs are explicitly scoped as \texttt{DECISION\_SUPPORT\_ONLY} and require human sign-off prior to export into an unsigned Bharatiya Sakshya Adhiniyam (BSA) Section~63(4) Part-A draft worksheet. This document describes the system architecture, implemented forensic engines, empirical validation results across real multi-phone Indian 50\,Hz recordings and synthetic benchmarks, privacy verification, known limitations, and reproducibility instructions.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction and Problem Statement}
+
+Cyber-financial fraud investigations in India frequently depend on heterogeneous, user-forwarded digital evidence: payment screenshots, PDF receipts, bank CSV exports, WhatsApp chat transcripts, voice notes, and smartphone videos. Investigators face four recurring technical failures:
+
+\begin{enumerate}
+  \item \textbf{Metadata stripping by messaging platforms.} Forwarding an image or video through WhatsApp re-encodes media and removes EXIF/GPS container tags, defeating naive metadata-based tamper detectors.
+  \item \textbf{Adversarial and deceptive documents.} Forged PDFs may contain hidden white-on-white text, invisible rendering modes (\texttt{3 Tr}), micro-font overlays, bidirectional Unicode overrides, mixed-script UPI homographs, or prompt-injection payloads.
+  \item \textbf{Mixed funds in mule accounts.} When stolen victim funds commingle with legitimate balances in a mule account, naive account-wide freezes harm innocent account holders; investigators require defensible proportional lien ranges.
+  \item \textbf{Privacy risk and unexplainable AI.} Uploading sensitive victim call recordings and screenshots to third-party cloud APIs introduces data-leak risk, while ungrounded AI classifications are unsuitable for courtroom scrutiny.
+\end{enumerate}
+
+SakshyaTrace addresses these gaps through a dual-surface architecture: a zero-upload client-side citizen triage interface (\texttt{/verify}) paired with an investigator workbench (\texttt{/workbench}) backed by deterministic Python forensic modules, self-hosted GPU-trained ENF models, and an offline-verifiable BSA Section~63(4) audit bundle.
+
+\section{System Architecture}
+
+SakshyaTrace separates public citizen triage, authenticated investigation, and sovereign persistence across three trust zones:
+
+\begin{itemize}
+  \item \textbf{Citizen Zero-Upload Edge (\texttt{/verify}):} Executes SHA-256 hashing, EXIF/PDF/CSV/WhatsApp checks, Hinglish scam intent scoring, pixel/container analysis, and 50/100\,Hz ENF audio extraction directly inside the browser sandbox under a strict Content Security Policy (\texttt{form-action 'none'}). An optional, explicitly disclosed speech-to-text toggle allows opt-in PIN/OTP/CVV detection via a self-hosted \texttt{faster-whisper} container.
+  \item \textbf{Investigator Workbench (\texttt{/workbench}):} Next.js frontend coupled with a FastAPI forensic backend (\texttt{backend/api.py}) and isolated case vaults. Supports evidence upload, finding triage with competing hypotheses (\emph{Option~A} vs.\ \emph{The Other Side}), money-trail analysis, hash-chained review decisions, and BSA Section~63(4) draft exports.
+  \item \textbf{Local ENF Live and Forensic Studio (\texttt{prototype/live\_enf\_dashboard.py}):} Standalone offline desktop application (port~8765) for continuous live 50\,Hz grid monitoring from an Android Termux phone and/or laptop microphone, blind timestamp recovery, harmonic SNR visualization, and multi-cut splice detection.
+  \item \textbf{Offline Audit Verifier (\texttt{prototype/verify\_bundle.py}):} Standalone command-line utility that validates exported JSON audit bundles (file SHA-256 digests, finding source pointers, and hash-chained reviewer decisions) without network access.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{National-Scale Capacity Estimates (India 1930 Cyber-Cell Projection via \texttt{botec.py})}
+\label{tab:capacity}
+\begin{tabularx}{\textwidth}{lrrrrX}
+\toprule
+Workload & Avg QPS & Peak QPS & Daily Volume & 7-Yr BSA Total & Design Decision \\
+\midrule
+Citizen \texttt{/verify} & 12 & 35 & 0\,B stored & 0\,B stored & Static CDN; browser-side execution \\
+Evidence Vault & 1.2 & 3.5 & 800\,GB/day & 2.0\,PB & Presigned WORM Object Lock + Glacier \\
+50\,Hz ENF Sensors (50 nodes) & 50 & 100 & 276.5\,MB/day & 706.4\,GB & 1-Hz consensus ring is 14.1\,GB (RAM) \\
+GPU Forensic Pool & 0.35 & 1.1 & 30k clips/day & --- & 2--4 L4/T4 GPUs; CPU DSP fallback \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Core Forensic Modules}
+
+\subsection{Multi-Harmonic Indian 50\,Hz ENF Engine (\texttt{prototype/enf.py})}
+Electric Network Frequency (ENF) analysis tracks small continuous fluctuations in mains power frequency around India's synchronous 50\,Hz nominal grid (CERC band 49.82--50.18\,Hz). Modern smartphones apply an approximately 80\,Hz high-pass microphone filter, attenuating the 50\,Hz fundamental while preserving higher harmonics at 100\,Hz ($2\times$) and 200\,Hz ($4\times$). For each harmonic $k \in \{1, 2, 3, 4\}$, the system estimates instantaneous frequency $f_k(t)$ and signal-to-noise ratio $\text{SNR}_k(t)$ via STFT/quadratic peak interpolation, normalizes to the 50\,Hz scale, and fuses estimates using SNR-weighted averaging:
+\begin{equation}
+  \hat{f}(t) = \frac{\sum_{k} w_k(t)\,\frac{f_k(t)}{k}}{\sum_{k} w_k(t)}, \qquad w_k(t) = \max\!\bigl(0,\, 10^{\text{SNR}_k(t)/10} - 1\bigr).
+\end{equation}
+To recover a blind recording timestamp against a reference series $r[n]$, the engine computes sliding-window Pearson correlation $r_{\text{corr}}$ and root-mean-square frequency error (RMSE, in mHz). Live irregular sensor CSV streams are resampled onto a uniform 1-Hz grid with gap-safe \texttt{NaN} masking across outages exceeding 25\,seconds. Multi-cut splicing is exposed using a sliding 60-second clock-offset step scan that plots cumulative deleted duration against video time.
+
+\subsection{Self-Hosted Speech-to-Text PIN/OTP/CVV Scanner (\texttt{prototype/audio\_asr.py})}
+For audio and video call recordings, SakshyaTrace uses self-hosted \texttt{faster-whisper} (\texttt{int8}, single-pass \texttt{task="translate"}, \texttt{beam\_size=2}) with FFmpeg \texttt{highpass=f=80,loudnorm} preprocessing---requiring zero third-party cloud APIs. The scanner:
+\begin{itemize}
+  \item Normalizes English, Romanized Hindi, and Devanagari digits/acronyms.
+  \item Detects spoken PIN, OTP, CVV, and password disclosures across single, 2-segment, and 3-segment rolling windows (including phonetic \emph{pin}/\emph{pen} collisions only when paired with valid 4--8 digit sequences).
+  \item Masks all detected secrets (\texttt{$\bullet\bullet\bullet\bullet$}) in \texttt{disclosures}, \texttt{segments}, and \texttt{intent\_leads} prior to returning API responses.
+  \item Deletes temporary uploaded media immediately in a \texttt{finally} block.
+\end{itemize}
+
+\subsection{Evidence Firewall (\texttt{prototype/firewall.py})}
+Runs deterministically prior to any language or classification model to flag white-on-white hidden text, invisible PDF rendering modes (\texttt{3 Tr}), micro-font overlays, bidirectional Unicode overrides, mixed-script Devanagari/Latin UPI homographs, and prompt-injection strings.
+
+\subsection{Victim-Rupee Money Trail Tracer (\texttt{prototype/money\_tracer.py})}
+Implements three established commingled-fund accounting methods---First-In First-Out (FIFO), Pro-Rata, and Lowest Intermediate Balance Rule (LIBR)---to compute a defensible proportional lien range $[\min(\text{FIFO}, \text{Pro-Rata}, \text{LIBR}),\, \max(\text{FIFO}, \text{Pro-Rata}, \text{LIBR})]$ capped at the available balance.
+
+\subsection{Claim Ledger and ``The Other Side'' (\texttt{prototype/claim\_ledger.py})}
+Every alert pairs the machine-flagged indicator (\emph{Option~A}) with a finding-specific benign alternative explanation (\emph{Option~B: The Other Side}), evidence that would refute the alert, and the lawful verification step (e.g., certified bank ledger request under BNSS Section~94).
+
+\subsection{Chain of Custody and BSA Section~63(4) Bundle}
+Files entering the vault receive a SHA-256 digest and read-only path. Officer review decisions (\texttt{CONFIRMED}, \texttt{EDITED}, \texttt{REJECTED\_FALSE\_ALARM}, \texttt{DISMISSED\_BENIGN}, \texttt{MARKED\_INCONCLUSIVE}) are linked via an append-only SHA-256 hash chain:
+\begin{equation}
+  H_i = \operatorname{SHA-256}\bigl(H_{i-1} \,\|\, \text{decision\_id}_i \,\|\, \text{finding\_id}_i \,\|\, \text{action}_i \,\|\, \text{timestamp}_i\bigr).
+\end{equation}
+
+\section{Prototype Experimental Results}
+
+\subsection{Real Indian 50\,Hz ENF Field Collapse (Multi-Phone Validation)}
+Two overlapping real-world Android recordings captured in India on December~22, 2026 were aligned and collapsed into a single 105.75-minute (6,345\,s) national reference series (\texttt{india\_grid\_ref\_20261222.csv}). Table~\ref{tab:enf_collapse} summarizes the per-harmonic SNR profile and cross-device agreement.
+
+\begin{table}[h]
+\centering
+\caption{Two-Phone Indian 50\,Hz ENF Reference Collapse (\texttt{india\_enf\_collapse\_report.json})}
+\label{tab:enf_collapse}
+\begin{tabular}{lrrrrr}
+\toprule
+Recording & Duration (s) & 50\,Hz SNR & 100\,Hz SNR & 200\,Hz SNR & Fused SNR \\
+\midrule
+Phone 1 (\texttt{20261222\_145024.mp4}) & 5,517.4 & 4.89\,dB & 29.00\,dB & 22.90\,dB & 29.03\,dB \\
+Phone 2 (\texttt{VID20261222151624.mp4}) & 4,794.3 & 3.32\,dB & 22.51\,dB & 18.16\,dB & 22.67\,dB \\
+\midrule
+\multicolumn{6}{l}{Overlap alignment (3,951\,s): Zero-lag $r = 0.9654$, Best-lag ($+1$\,s) $r = 0.9671$.} \\
+\multicolumn{6}{l}{Collapsed grid range: $49.89344$--$50.17986$\,Hz (mean $50.04470$\,Hz, median SNR $28.38$\,dB).} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Blind 3rd-Phone Timestamp Recovery and Multi-Cut Splice Detection}
+Independent clips recorded on separate phones---including WhatsApp-compressed videos with stripped metadata---were matched blindly (zero metadata read) against the collapsed reference and live Termux stream (Table~\ref{tab:enf_blind}).
+
+\begin{table}[h]
+\centering
+\caption{Blind Indian 50\,Hz Timestamp Recovery and Splice Validation}
+\label{tab:enf_blind}
+\begin{tabularx}{\textwidth}{lrrrX}
+\toprule
+Test Clip & Pearson $r$ & RMSE & Timing Error & Result \\
+\midrule
+\texttt{20261222\_155611.mp4} (3rd phone) & 0.8618 & --- & 0\,s & Exact blind match \\
+\texttt{20261222\_161423.mp4} (3rd phone) & 0.9970 & --- & $-1$\,s & Exact blind match \\
+WhatsApp 6:18\,PM video (48\,s) & 0.8888 & 2.43\,mHz & --- & Recovered \texttt{15:56:09 IST}; 25.16\,dB SNR \\
+WhatsApp 7:38\,PM video (133.5\,s) & 0.8495 & 10.30\,mHz & --- & Matched live Termux \texttt{phone1} at \texttt{19:32:23 IST} \\
+\texttt{Video Project 15.mp4} (edited) & Staircase & --- & --- & Exposed 2 cuts ($+152$\,s, $+16$\,s; 168\,s deleted) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Synthetic ENF Splice Stress Test}
+Controlled 120-second clips ($f_s = 8000$\,Hz, $n=10$ per cell) evaluated detection across SNR levels from 0\,dB to 30\,dB (Table~\ref{tab:enf_synth}). Across all SNR levels, genuine unedited recordings produced a 0.0\% false-positive rate, and no-hum controls were correctly marked inconclusive (100.0\%).
+
+\begin{table}[h]
+\centering
+\caption{Synthetic ENF Detection Across SNR Levels (\texttt{enf\_validation\_report.json})}
+\label{tab:enf_synth}
+\begin{tabular}{rrrr}
+\toprule
+SNR (dB) & Genuine FPR & Deletion Splice Recall & Foreign Insert Recall \\
+\midrule
+30 & 0.0\% & 80.0\% & 100.0\% \\
+20 & 0.0\% & 40.0\% & 90.0\% \\
+10 & 0.0\% & 50.0\% & 100.0\% \\
+0 & 0.0\% & 40.0\% & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Machine-Learning Model Evaluations}
+All neural ENF models were trained on an NVIDIA GeForce RTX 4060 Laptop GPU using strict device-disjoint splits (trained on Phone~1 + WHU H1/001; blind-validated on unseen Phone~2 + WHU H1/003). The Hinglish intent model was evaluated via 5-fold cross-validation on a zero-PII corpus ($n=240$) with hard negatives (Table~\ref{tab:ml_eval}).
+
+\begin{table}[h]
+\centering
+\caption{Saved Model Evaluation Summary (\texttt{enf\_ai\_eval.json}, \texttt{ai\_semantic\_eval\_v2.json})}
+\label{tab:ml_eval}
+\begin{tabularx}{\textwidth}{lrrrrX}
+\toprule
+Model & Val $n$ & Accuracy / F1 & ROC-AUC & FPR & Notes \\
+\midrule
+\texttt{EnfPresenceNet} & 734 & 97.14\% / 0.9705 & 0.9932 & 1.08\% & Presence triage (device-disjoint) \\
+\texttt{EnfSplice1DCNN} & 1,022 & 95.30\% / 0.9557 & 0.9914 & 5.79\% & Reference-free splice lead \\
+Hinglish Intent v1 (baseline) & 84 & --- / 0.6555 & --- & 35.00\% & High benign FP baseline \\
+Hinglish Intent v2 (TF-IDF+LR) & 240 & --- / 0.7791 & --- & 2.08\% & \texttt{benign\_weight=1.5}; 94/96 benign clean \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{SakshyaBench-IN v1.0 Deterministic Gate Suite}
+All deterministic forensic gates passed on the synthetic zero-PII benchmark (\texttt{sakshyabench\_report.json}):
+\begin{itemize}
+  \item \textbf{Money Tracer exact match:} 100.0\% across FIFO, Pro-Rata, and LIBR scenarios.
+  \item \textbf{Evidence Firewall attack recall / clean PDF FPR:} 100.0\% recall, 0.0\% false positives.
+  \item \textbf{Claim Ledger unsupported claim rate:} 0.0\% (1 hallucinated claim blocked).
+  \item \textbf{Offline BSA bundle verifier:} Valid bundle passed; tampered bundle rejected.
+\end{itemize}
+
+\subsection{Self-Hosted Speech-to-Text Verification (\texttt{faster-whisper})}
+End-to-end tests against the deployed Vercel container backend (\texttt{sakshyatrace-l7id-api-blue.vercel.app}) confirmed:
+\begin{itemize}
+  \item Synthetic spoken PIN/OTP MP4 (12.59\,s): detected language \texttt{en} (99.4\%), latency 5.5\,s, flagged and masked both \texttt{PIN\_DISCLOSURE} (4 digits) and \texttt{OTP\_DISCLOSURE} (6 digits), plus \texttt{URGENT\_PAYMENT\_PRESSURE} (67.78\%).
+  \item Noisy real-world Hindi/English WhatsApp MP4 (21.4\,s, $-34.1$\,dBFS RMS): \texttt{faster-whisper small} with single-pass \texttt{task="translate"} completed in 18.1\,s, recovered spoken segments \emph{``Random pen type 311001''} and \emph{``My static pen is 311 061''}, triggering phonetic PIN normalization and 3-segment split masking rules.
+\end{itemize}
+
+\section{Privacy and Security Verification}
+Static verification (\texttt{node scripts/privacy\_audit.mjs}) scans the import graph of \texttt{frontend/src/app/verify/page.tsx} and asserts:
+\begin{itemize}
+  \item Zero external analytics SDKs, beacons, XHR, or WebSockets in core local scanning modules.
+  \item Strict Content Security Policy (\texttt{form-action 'none'}, no \texttt{'unsafe-eval'}).
+  \item Explicit opt-in exemption limited strictly to \texttt{LocalWhisperPanel.tsx} and \texttt{whisperClient.ts} pointing solely to the self-hosted SakshyaTrace Python API container.
+  \item A 24\,MB client-side pre-flight guard prevents oversized media uploads from triggering un-CORS-headered edge \texttt{413} errors.
+\end{itemize}
+
+\section{Limitations and Honest Boundaries}
+\begin{enumerate}
+  \item \textbf{Grid-level, not street-level GPS.} India operates a single synchronous 50\,Hz national grid. ENF establishes mains zone (50\,Hz vs.\ 60\,Hz), timestamp matching (with a valid reference series), and splicing continuity---not street-level coordinates within India.
+  \item \textbf{Browser PCM decode cap.} In-browser audio decoding on \texttt{/verify} is capped at approximately 3.8\,minutes (\textasciitilde228\,s) for memory safety; the UI shades and labels the un-analyzed tail beyond this window.
+  \item \textbf{Self-hosted CPU speech latency.} On Vercel Hobby's 1-vCPU container, \texttt{faster-whisper small} takes roughly 15--20\,s for a 21\,s clip. High-volume police deployment should use dedicated GPU workers (L4/T4 class) with queue backpressure.
+  \item \textbf{Synthetic benchmark scope.} \texttt{SakshyaBench-IN v1.0}, the ENF SNR sweep, and the Hinglish v2 corpus ($n=240$) are zero-PII prototype evaluations and must be re-validated on authorized forensic lab ground-truth corpora before operational court deployment.
+  \item \textbf{Unsigned BSA draft.} Exported Section~63(4) Part-A worksheets are unsigned drafts requiring completion, review, and legal signature by the responsible officer/expert.
+\end{enumerate}
+
+\section{Reproducibility}
+All key experiments and verification suites can be reproduced offline from the repository root:
+\begin{lstlisting}[language=bash]
+# 1. Core Python forensic & API test suites
+pytest -q prototype/tests backend/test_api.py
+
+# 2. Static zero-upload privacy audit
+node scripts/privacy_audit.mjs
+
+# 3. TypeScript check & Next.js production build
+cd frontend && npx tsc --noEmit && npm run build
+
+# 4. Launch local ENF Live & Forensic Visualization Studio (port 8765)
+python prototype/live_enf_dashboard.py --port 8765
+\end{lstlisting}
+
+\section{Conclusion}
+SakshyaTrace demonstrates that high-trust digital forensics can combine deterministic signal processing, commingled-fund accounting, adversarial document defense, self-hosted speech redaction, and strict cryptographic provenance without relying on third-party cloud APIs or unexplainable verdicts. Real multi-phone Indian 50\,Hz recordings confirm robust harmonic survival ($r = 0.9671$ overlap; $r = 0.8495$--$0.9970$ blind matches) even after WhatsApp metadata stripping, while \texttt{EnfPresenceNet} (AUC~0.9932), \texttt{EnfSplice1DCNN} (AUC~0.9914), and SakshyaBench-IN (100\% deterministic gates) establish a transparent, court-oriented foundation ready for state-level pilot validation.
+
+\end{document}
