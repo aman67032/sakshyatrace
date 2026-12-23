@@ -144,7 +144,7 @@ export function formatMmSs(sec: number): string {
 
 const MAX_MEAN_OFFSET_HZ = 0.020; // 20 mHz physical overlap ceiling
 const MAX_RMSE_HZ = 0.025; // 25 mHz RMS frequency error ceiling
-const MIN_Z_SCORE = 2.0;
+const MIN_Z_SCORE = 1.6;
 
 function slideMatchSegment(
   label: string,

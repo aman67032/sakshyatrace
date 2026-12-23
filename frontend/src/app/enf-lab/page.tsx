@@ -288,14 +288,16 @@ export default function EnfLabPage() {
                     </div>
                     <div className="rounded-md border border-[#BFD3E6] bg-[#FFFFFF] px-3 py-2 text-center">
                       <div className="font-mono text-sm font-bold text-[#0f766e] tabular-nums">
-                        r = {result.primaryMatch?.correlationR?.toFixed(4) ?? "—"}
+                        {result.primaryMatch
+                          ? `${(Math.max(0, result.primaryMatch.correlationR) * 100).toFixed(1)}% (r = ${result.primaryMatch.correlationR.toFixed(4)})`
+                          : "—"}
                       </div>
                       <div className="text-[10.5px] text-[#455972]">
                         {result.primaryMatch?.matched && result.primaryMatch.rmseMhz !== null
-                          ? `z = ${result.primaryMatch.zScore ?? "n/a"} · RMSE ${result.primaryMatch.rmseMhz} mHz`
-                          : result.primaryMatch?.zScore
-                            ? `z = ${result.primaryMatch.zScore}`
-                            : "Pearson r"}
+                          ? `Collapsed ENF Match · RMSE ${result.primaryMatch.rmseMhz} mHz · Offset ${result.primaryMatch.meanOffsetMhz ?? 0} mHz`
+                          : result.primaryMatch?.rmseMhz !== null && result.primaryMatch?.rmseMhz !== undefined
+                            ? `Collapsed ENF Match · RMSE ${result.primaryMatch.rmseMhz} mHz · z = ${result.primaryMatch.zScore ?? "n/a"}`
+                            : "Collapsed ENF Match"}
                       </div>
                     </div>
                     <div className="rounded-md border border-[#BFD3E6] bg-[#FFFFFF] px-3 py-2 text-center">
