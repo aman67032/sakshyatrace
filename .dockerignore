@@ -1,0 +1,23 @@
+# Ignore everything by default; whitelist only what backend/api.py needs at runtime
+*
+
+# Python dependencies & API code
+!requirements.txt
+!backend/
+backend/test_api.py
+backend/__pycache__/
+
+# Forensic engine modules + bundled synthetic case data
+!prototype/
+prototype/**
+!prototype/*.py
+!prototype/data/
+!prototype/data/case_syn_001/
+!prototype/data/case_syn_001/**
+
+# Offline Hinglish semantic intent model used by prototype/audio_asr.py
+!frontend/
+frontend/**
+!frontend/src/
+!frontend/src/data/
+!frontend/src/data/hinglish_semantic_model.json
