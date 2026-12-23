@@ -50,13 +50,23 @@ import {
 
 const ALLOWED_EXTS = [
   ".csv",
+  ".tsv",
   ".xlsx",
   ".xls",
+  ".ods",
   ".txt",
   ".pdf",
+  ".docx",
+  ".eml",
+  ".json",
+  ".jsonl",
+  ".xml",
+  ".zip",
   ".jpg",
   ".jpeg",
   ".png",
+  ".webp",
+  ".bmp",
   ".wav",
   ".mp3",
   ".m4a",
@@ -74,6 +84,7 @@ export default function CitizenVerifyPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BatchScanResult | null>(null);
   const [firewallAlerts, setFirewallAlerts] = useState<FirewallAlert[]>([]);
@@ -138,17 +149,20 @@ export default function CitizenVerifyPage() {
 
   const runLocalScan = async (inputs: RawArtifactInput[]) => {
     setScanning(true);
+    setScanProgress("Preparing local scan...");
     setError(null);
     const beforeCount =
       typeof performance !== "undefined" ? performance.getEntriesByType("resource").length : 0;
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     try {
-      const batch = await scanArtifactBatch(inputs);
+      const batch = await scanArtifactBatch(inputs, undefined, {
+        onProgress: (msg) => setScanProgress(msg),
+      });
       if (batch.files.length === 0) {
         setResult(null);
         setFirewallAlerts([]);
         setError(
-          "Could not recognize file format. Check CSV headers (amount/utr/call) or WhatsApp .txt export format."
+          "Could not recognize file format. Check CSV/TSV/Excel headers (amount/utr/call/ipdr/sdr/ncrp), WhatsApp .txt, .eml, .json/.xml, or .zip export."
         );
         return;
       }
@@ -178,6 +192,7 @@ export default function CitizenVerifyPage() {
       setError(err instanceof Error ? err.message : "Could not scan files locally.");
     } finally {
       setScanning(false);
+      setScanProgress(null);
     }
   };
 
@@ -189,7 +204,7 @@ export default function CitizenVerifyPage() {
     );
     if (unsupported) {
       setError(
-        `Unsupported file "${unsupported.name}". Please pick CSV, XLSX, XLS, TXT, PDF, JPG, PNG, WAV, MP3, M4A, OGG, FLAC, or MP4/MOV/WebM.`
+        `Unsupported file "${unsupported.name}". Please pick CSV, TSV, XLSX, XLS, ODS, TXT, PDF, DOCX, EML, JSON, XML, ZIP, JPG, PNG, WebP, BMP, WAV, MP3/M4A/OGG/FLAC, or MP4/MOV/WebM.`
       );
       return;
     }
@@ -671,6 +686,15 @@ export default function CitizenVerifyPage() {
                   Try sample video
                 </button>
               </div>
+
+              {scanning && scanProgress && (
+                <div
+                  role="status"
+                  className="rounded-md border border-[#0B1F3B]/20 bg-[#F4F1EA] px-3.5 py-2 text-xs font-medium text-[#0B1F3B]"
+                >
+                  {scanProgress}
+                </div>
+              )}
 
               {error && (
                 <div

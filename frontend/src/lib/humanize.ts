@@ -438,6 +438,57 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
         nextStepHint: "Check adjacent stages and missing corroboration in the Playbook view.",
       };
     }
+    case "SHARED_CONTACT_LINK": {
+      const phone = String(m.normalized_phone ?? "contact");
+      const count = typeof m.file_count === "number" ? m.file_count : 2;
+      return {
+        title: `Shared contact ${phone} across ${count} evidence sources`,
+        subtitle: f.summary,
+        priority: "attention",
+        badgeLabel: "Cross-file contact",
+        nextStepHint: "Verify whether this shared number connects victim, suspect, or accomplice files.",
+      };
+    }
+    case "SHARED_IMEI_LINK": {
+      const imei = String(m.imei ?? "device");
+      return {
+        title: `Shared handset IMEI ${imei} linked across records`,
+        subtitle: f.summary,
+        priority: "critical",
+        badgeLabel: "Shared IMEI",
+        nextStepHint: "Same physical phone across different SIMs or targets warrants SDR/KYC verification.",
+      };
+    }
+    case "CO_LOCATED_TOWER_LINK": {
+      const tower = String(m.tower_id ?? "cell tower");
+      return {
+        title: `Co-located targets at tower ${tower}`,
+        subtitle: f.summary,
+        priority: "attention",
+        badgeLabel: "Tower overlap",
+        nextStepHint: "Two numbers hit the same cell sector within 60 minutes — verify exact tower azimuth.",
+      };
+    }
+    case "CALL_BEFORE_TXN_LINK": {
+      const amt = formatInr(m.amount_inr);
+      return {
+        title: `Call preceded ${amt} transaction`,
+        subtitle: f.summary,
+        priority: "attention",
+        badgeLabel: "Call → payment",
+        nextStepHint: "Inspect the call duration and recipient alongside the bank debit row.",
+      };
+    }
+    case "POSSIBLE_AMOUNT_MATCH": {
+      const amt = formatInr(m.amount_inr);
+      return {
+        title: `Possible amount match (${amt}) without exact UTR`,
+        subtitle: f.summary,
+        priority: "info",
+        badgeLabel: "Possible match",
+        nextStepHint: "Fuzzy date/amount link (uncertain) — confirm the official UTR/RRN from the bank statement.",
+      };
+    }
   }
 }
 
@@ -459,6 +510,22 @@ export function humanizeFileType(sourceType: EvidenceFile["source_type"]): strin
       return "Video recording (MP4/MOV/WebM)";
     case "GRID_LOG":
       return "Power-grid frequency log";
+    case "IPDR_CSV":
+      return "Internet protocol log (IPDR)";
+    case "SDR_CSV":
+      return "Subscriber record (SDR/CAF)";
+    case "TOWER_DUMP_CSV":
+      return "Cell tower dump";
+    case "NCRP_CSV":
+      return "NCRP / 1930 cybercrime ledger";
+    case "EMAIL_EML":
+      return "Email evidence (.eml)";
+    case "STRUCTURED_LOG":
+      return "Structured chat / SMS / JSON log";
+    case "DOCX_DOC":
+      return "Word document (.docx)";
+    case "ARCHIVE_ZIP":
+      return "Evidence bundle (.zip)";
   }
 }
 

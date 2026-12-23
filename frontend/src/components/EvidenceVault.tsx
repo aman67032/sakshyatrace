@@ -32,6 +32,14 @@ const SOURCE_ICON: Record<EvidenceFile["source_type"], React.ReactNode> = {
   AUDIO_WAV: <AudioLines className="h-4 w-4 text-[#0B1F3B]" strokeWidth={1.75} />,
   VIDEO_MP4: <Video className="h-4 w-4 text-[#0B1F3B]" strokeWidth={1.75} />,
   GRID_LOG: <Radio className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />,
+  IPDR_CSV: <Radio className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />,
+  SDR_CSV: <FileSpreadsheet className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />,
+  TOWER_DUMP_CSV: <Radio className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />,
+  NCRP_CSV: <FileSpreadsheet className="h-4 w-4 text-[#991b1b]" strokeWidth={1.75} />,
+  EMAIL_EML: <MessageSquareText className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />,
+  STRUCTURED_LOG: <FileText className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />,
+  DOCX_DOC: <FileText className="h-4 w-4 text-[#223854]" strokeWidth={1.75} />,
+  ARCHIVE_ZIP: <FileSpreadsheet className="h-4 w-4 text-[#0B1F3B]" strokeWidth={1.75} />,
 };
 
 export function EvidenceVault({

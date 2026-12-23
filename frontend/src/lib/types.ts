@@ -11,7 +11,15 @@ export interface EvidenceFile {
     | "IMAGE"
     | "AUDIO_WAV"
     | "VIDEO_MP4"
-    | "GRID_LOG";
+    | "GRID_LOG"
+    | "IPDR_CSV"
+    | "SDR_CSV"
+    | "TOWER_DUMP_CSV"
+    | "NCRP_CSV"
+    | "EMAIL_EML"
+    | "STRUCTURED_LOG"
+    | "DOCX_DOC"
+    | "ARCHIVE_ZIP";
 }
 
 export interface EvidencePointer {
@@ -59,7 +67,12 @@ export interface Finding {
     | "EVIDENCE_FIREWALL_ALERT"
     | "MONEY_TRAIL_HOLD"
     | "MISSING_EXPECTED_EVIDENCE"
-    | "PLAYBOOK_STAGE_SIGNAL";
+    | "PLAYBOOK_STAGE_SIGNAL"
+    | "SHARED_CONTACT_LINK"
+    | "SHARED_IMEI_LINK"
+    | "CO_LOCATED_TOWER_LINK"
+    | "CALL_BEFORE_TXN_LINK"
+    | "POSSIBLE_AMOUNT_MATCH";
   is_alert: boolean;
   confidence: "HIGH" | "MEDIUM" | "UNCERTAIN" | "INCONCLUSIVE";
   uncertainty_reason?: string | null;

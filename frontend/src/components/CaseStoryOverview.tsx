@@ -83,6 +83,22 @@ export function CaseStoryOverview({
       .slice(0, 3)
       .map(([name, count]) => `${name} (${count} records)`)
       .join(", ");
+    const linkFindings = findings.filter((f) =>
+      [
+        "SHARED_CONTACT_LINK",
+        "SHARED_IMEI_LINK",
+        "CO_LOCATED_TOWER_LINK",
+        "CALL_BEFORE_TXN_LINK",
+        "POSSIBLE_AMOUNT_MATCH",
+      ].includes(f.category)
+    );
+    const linksBlock =
+      linkFindings.length > 0
+        ? [
+            `Cross-Evidence Links (${linkFindings.length}):`,
+            ...linkFindings.slice(0, 4).map((f) => `- ${f.category}: ${f.summary}`),
+          ]
+        : [];
     return [
       `INVESTIGATOR CASE BRIEF (AUTO-GENERATED FROM EVIDENCE)`,
       `Case ${data.case_id}: ${files.length} vaulted file(s) containing ${events.length} indexed record(s), ${entityCount} linked entity/contact(s), and ${alertCount} alert(s) requiring officer review.`,
@@ -90,9 +106,10 @@ export function CaseStoryOverview({
         ? `Key Number(s) / Party(ies) of Interest (highest activity — verify subscriber KYC before attributing fault): ${keyParties}.`
         : "Key Number(s) / Party(ies) of Interest: None extracted yet.",
       `Key anomalies to verify: ${keyAnomalies.join(" · ") || "None flagged yet."}`,
+      ...linksBlock,
       `Recommended next step: Review and Confirm/Reject findings in Evidence & Review to seal the BSA Sec. 63(4) hash chain.`,
     ].join("\n");
-  }, [data.case_id, files.length, events.length, entityCount, alertCount, topParties, keyAnomalies]);
+  }, [data.case_id, files.length, events.length, entityCount, alertCount, topParties, keyAnomalies, findings]);
 
   const handleCopyBrief = async () => {
     try {

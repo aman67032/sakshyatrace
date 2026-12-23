@@ -113,6 +113,31 @@ const CATEGORY_STYLE: Record<
     dotClass: "bg-[#0f172a]",
     badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
   },
+  SHARED_CONTACT_LINK: {
+    label: "Shared contact",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
+  },
+  SHARED_IMEI_LINK: {
+    label: "Shared IMEI",
+    dotClass: "bg-[#991b1b]",
+    badgeClass: "bg-[#fef2f2] text-[#991b1b] border-[#991b1b]/30",
+  },
+  CO_LOCATED_TOWER_LINK: {
+    label: "Tower overlap",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
+  },
+  CALL_BEFORE_TXN_LINK: {
+    label: "Call → payment",
+    dotClass: "bg-[#0B1F3B]",
+    badgeClass: "bg-[#BFD3E6] text-[#0B1F3B] border-[#1a3e6f]/25",
+  },
+  POSSIBLE_AMOUNT_MATCH: {
+    label: "Possible match",
+    dotClass: "bg-[#0f172a]",
+    badgeClass: "bg-[#E5EEF6] text-[#0B1F3B] border-[#BFD3E6]",
+  },
 };
 
 function formatIst(isoUtc: string | null): string {
