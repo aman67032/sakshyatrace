@@ -131,13 +131,36 @@ function isExcelFile(fileName: string): boolean {
   return lower.endsWith(".xlsx") || lower.endsWith(".xls");
 }
 
+function pickSpreadsheetBestSheet(wb: XLSX.WorkBook): string | null {
+  let bestName: string | null = wb.SheetNames[0] ?? null;
+  let bestScore = -1;
+  for (const name of wb.SheetNames) {
+    const ws = wb.Sheets[name];
+    const csv = XLSX.utils.sheet_to_csv(ws);
+    const lines = csv.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const headBlob = lines.slice(0, 20).join(" ").toLowerCase();
+    const keywordBonus =
+      /(calling|called|b[ _-]?party|a[ _-]?party|target|imei|imsi|cell|tower|utr|debit|credit|amount|narration|grid_freq)/.test(
+        headBlob
+      )
+        ? 500
+        : 0;
+    const score = lines.length + keywordBonus;
+    if (score > bestScore) {
+      bestScore = score;
+      bestName = name;
+    }
+  }
+  return bestName;
+}
+
 function spreadsheetToCsvText(fileName: string, bytes: Uint8Array): string {
   if (!isExcelFile(fileName)) return decodeUtf8(bytes);
   try {
     const wb = XLSX.read(bytes, { type: "array", raw: false });
-    const firstSheetName = wb.SheetNames[0];
-    if (!firstSheetName) return "";
-    return XLSX.utils.sheet_to_csv(wb.Sheets[firstSheetName]);
+    const bestSheet = pickSpreadsheetBestSheet(wb);
+    if (!bestSheet) return "";
+    return XLSX.utils.sheet_to_csv(wb.Sheets[bestSheet]);
   } catch {
     return "";
   }
@@ -150,34 +173,18 @@ export function classifyArtifact(fileName: string, bytes: Uint8Array): EvidenceF
   if (lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".webm")) return "VIDEO_MP4";
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")) return "IMAGE";
   if (lower.endsWith(".csv") || isExcelFile(lower)) {
-    const text = isExcelFile(lower) ? spreadsheetToCsvText(fileName, bytes) : decodeUtf8(bytes, 2048);
-    const firstLine = (text.split(/\r?\n/)[0] ?? "").toLowerCase();
-    if (firstLine.includes("grid_freq")) return "GRID_LOG";
+    const text = isExcelFile(lower) ? spreadsheetToCsvText(fileName, bytes) : decodeUtf8(bytes, 8192);
+    const sampleBlob = text.split(/\r?\n/).slice(0, 25).join(" ").toLowerCase();
+    if (sampleBlob.includes("grid_freq")) return "GRID_LOG";
     if (
       lower.includes("cdr") ||
-      firstLine.includes("calling_party") ||
-      firstLine.includes("called_party") ||
-      firstLine.includes("calling_number") ||
-      firstLine.includes("called_number") ||
-      firstLine.includes("target_no") ||
-      firstLine.includes("b_party") ||
-      firstLine.includes("a_party") ||
-      firstLine.includes("call_timestamp") ||
-      firstLine.includes("duration_sec") ||
-      firstLine.includes("imei") ||
-      firstLine.includes("imsi") ||
-      firstLine.includes("cell_id") ||
-      firstLine.includes("tower")
+      /(calling|called|b[ _-]?party|a[ _-]?party|target[ _-]?no|call[ _-]?timestamp|duration[ _-]?sec|imei|imsi|cell[ _-]?id|tower|cgi)/.test(
+        sampleBlob
+      )
     ) {
       return "CDR_CSV";
     }
-    if (
-      firstLine.includes("amount") ||
-      firstLine.includes("debit") ||
-      firstLine.includes("credit") ||
-      firstLine.includes("utr") ||
-      firstLine.includes("balance")
-    ) {
+    if (/(amount|debit|credit|withdrawal|deposit|utr|balance|narration|transaction)/.test(sampleBlob)) {
       return "BANK_CSV";
     }
     return isExcelFile(lower) ? "BANK_CSV" : null;
@@ -188,6 +195,18 @@ export function classifyArtifact(fileName: string, bytes: Uint8Array): EvidenceF
     return null;
   }
   return null;
+}
+
+function pickField(row: Record<string, string>, patterns: RegExp[]): string {
+  const keys = Object.keys(row);
+  for (const pat of patterns) {
+    for (const k of keys) {
+      if (pat.test(k) && row[k]?.trim()) {
+        return row[k].trim();
+      }
+    }
+  }
+  return "";
 }
 
 function parseCsvRows(text: string): Array<Record<string, string>> {
@@ -211,12 +230,31 @@ function parseCsvRows(text: string): Array<Record<string, string>> {
     out.push(cur.trim());
     return out;
   };
-  const headers = splitLine(lines[0]).map((h) => h.toLowerCase());
-  return lines.slice(1).map((ln) => {
+
+  // Smart header-row detector: skips telecom/bank metadata banner rows at top of Excel sheets
+  let headerIdx = 0;
+  let bestScore = -1;
+  const headerRe =
+    /(calling|called|b[ _-]?party|a[ _-]?party|target|call[ _-]?date|call[ _-]?time|timestamp|duration|imei|imsi|cell|tower|service|call[ _-]?type|amount|debit|credit|withdrawal|deposit|utr|ref|balance|narration|particular|description|date|grid_freq)/;
+  const scanLimit = Math.min(lines.length, 30);
+  for (let i = 0; i < scanLimit; i++) {
+    const cols = splitLine(lines[i]);
+    const nonEmpty = cols.filter((c) => c.length > 0).length;
+    if (nonEmpty < 3) continue;
+    const kwHits = cols.filter((c) => headerRe.test(c.toLowerCase())).length;
+    const score = kwHits * 10 + nonEmpty;
+    if (kwHits >= 1 && score > bestScore) {
+      bestScore = score;
+      headerIdx = i;
+    }
+  }
+
+  const headers = splitLine(lines[headerIdx]).map((h) => h.toLowerCase().trim());
+  return lines.slice(headerIdx + 1).map((ln) => {
     const cols = splitLine(ln);
     const rec: Record<string, string> = {};
     headers.forEach((h, idx) => {
-      rec[h] = cols[idx] ?? "";
+      if (h) rec[h] = cols[idx] ?? "";
     });
     return rec;
   });
@@ -770,16 +808,33 @@ export async function scanArtifactBatch(
   for (const { input, ef } of prepared) {
     if (ef.source_type !== "BANK_CSV") continue;
     const rows = parseCsvRows(spreadsheetToCsvText(ef.original_name, input.bytes));
+    let bankParsedCount = 0;
+    let bankTotalInr = 0;
+    let bankUtrCount = 0;
+    let maxTxn = 0;
+    let maxTxnLabel = "";
     rows.forEach((row, idx) => {
       const rowNum = idx + 2;
-      const ts = row.timestamp_utc || row.timestamp || row.date || "";
-      const amtRaw = row.amount_inr || row.amount || row.debit || row.credit || "";
-      const amt = Number(amtRaw.replace(/,/g, ""));
-      if (!Number.isFinite(amt) || amtRaw === "") return;
-      const utr = (row.utr_ref || row.utr || row.reference || extractUtr(Object.values(row).join(" ")) || "").toUpperCase();
-      const txnType = row.txn_type || row.type || "TXN";
-      const cparty = row.counterparty || row.payee || row.narration || "UNKNOWN";
+      const ts = pickField(row, [/timestamp_utc/, /timestamp/, /txn.?date/, /value.?date/, /\bdate\b/]);
+      const amtRaw = pickField(row, [/amount_inr/, /\bamount\b/, /withdrawal/, /debit/, /deposit/, /credit/]);
+      const amt = Number(amtRaw.replace(/[₹,INR\s]/gi, ""));
+      if (!Number.isFinite(amt) || amtRaw === "" || amt === 0) return;
+      const utr = (
+        pickField(row, [/utr_ref/, /\butr\b/, /ref(erence)?/, /txn.?id/]) ||
+        extractUtr(Object.values(row).join(" ")) ||
+        ""
+      ).toUpperCase();
+      const txnType = pickField(row, [/txn_type/, /\btype\b/]) || "TXN";
+      const cparty = pickField(row, [/counterparty/, /payee/, /narration/, /particular/, /description/]) || "UNKNOWN";
       const excerpt = `${ts} | ${utr || "NO_UTR"} | ${txnType} | INR ${amt.toFixed(2)} | ${cparty}`;
+
+      bankParsedCount += 1;
+      bankTotalInr += Math.abs(amt);
+      if (utr) bankUtrCount += 1;
+      if (Math.abs(amt) > maxTxn) {
+        maxTxn = Math.abs(amt);
+        maxTxnLabel = `${utr || cparty} (INR ${Math.abs(amt).toLocaleString("en-IN")})`;
+      }
 
       events.push({
         event_id: `EV-BANK-${ef.file_id}-${rowNum}`,
@@ -808,6 +863,27 @@ export async function scanArtifactBatch(
         });
       }
     });
+
+    if (bankParsedCount > 0 && isExcelFile(ef.original_name)) {
+      findings.push({
+        finding_id: `FND-BANK-SUM-${ef.file_id}`,
+        category: "MONEY_TRAIL_HOLD",
+        is_alert: false,
+        confidence: "MEDIUM",
+        uncertainty_reason: "Spreadsheet summary parsed on-device; pair with a WhatsApp chat or payment receipt PDF to check UTR contradictions.",
+        summary: `${ef.original_name}: Parsed ${bankParsedCount} bank transaction row(s) (${bankUtrCount} with UTRs, total volume ₹${Math.round(bankTotalInr).toLocaleString("en-IN")}${maxTxnLabel ? `, largest: ${maxTxnLabel}` : ""}).`,
+        evidence_pointers: [
+          {
+            file_id: ef.file_id,
+            original_name: ef.original_name,
+            sha256: ef.sha256_hash,
+            locator: `sheet:1-${bankParsedCount}_rows`,
+            raw_excerpt: `Rows=${bankParsedCount}, UTRs=${bankUtrCount}, TotalVolume=INR ${Math.round(bankTotalInr)}, Largest=${maxTxnLabel || "n/a"}`,
+          },
+        ],
+        metadata: { row_count: bankParsedCount, utr_count: bankUtrCount, total_inr: bankTotalInr },
+      });
+    }
   }
 
   // Index first GRID_LOG CSV if present so audio ENF traces can recover timestamps live
@@ -834,55 +910,192 @@ export async function scanArtifactBatch(
   // Pass 2: CDR, WhatsApp, PDF, Image, Audio WAV, and Video MP4
   for (const { input, ef } of prepared) {
     if (ef.source_type === "CDR_CSV") {
-      const rows = parseCsvRows(spreadsheetToCsvText(ef.original_name, input.bytes));
+      const rawCsvText = spreadsheetToCsvText(ef.original_name, input.bytes);
+      const rows = parseCsvRows(rawCsvText);
+      const missingTzRows: Array<{ rowNum: number; tsRaw: string; excerpt: string }> = [];
+      const contactCounts = new Map<string, number>();
+      const imeiSet = new Set<string>();
+      const imsiSet = new Set<string>();
+      const towerSet = new Set<string>();
+      let totalCalls = 0;
+      let totalDurSec = 0;
+      let firstDate = "";
+      let lastDate = "";
+
       rows.forEach((row, idx) => {
         const rowNum = idx + 2;
-        const tsRaw =
-          row.call_timestamp ||
-          row.timestamp ||
-          [row.call_date || row.date || "", row.call_time || row.time || ""].filter(Boolean).join(" ").trim();
-        const tz = row.timezone || "";
-        const calling =
-          row.calling_party || row.calling_number || row.calling || row.a_party || row.target_no || "";
-        const called =
-          row.called_party || row.called_number || row.called || row.b_party || "";
-        const dur = row.duration_sec || row.duration || row.call_duration || "0";
-        if (!tsRaw) return;
-        const excerpt = `${tsRaw} (tz='${tz}') | ${calling || "?"} -> ${called || "?"} | ${dur}s`;
+        const tsOnly = pickField(row, [/call.?timestamp/, /timestamp/, /start.?time/]);
+        const datePart = pickField(row, [/call.?date/, /\bdate\b/]);
+        const timePart = pickField(row, [/call.?time/, /\btime\b/]);
+        const tsRaw = tsOnly || [datePart, timePart].filter(Boolean).join(" ").trim();
+        const tz = pickField(row, [/timezone/, /\btz\b/]);
+        const calling = pickField(row, [/calling.?party/, /calling.?number/, /calling/, /a[ _-]?party/, /target.?no/, /source.?num/, /msisdn/]);
+        const called = pickField(row, [/called.?party/, /called.?number/, /called/, /b[ _-]?party/, /dest.?num/, /other.?party/]);
+        const durStr = pickField(row, [/duration.?sec/, /call.?duration/, /duration/, /\bdur\b/]);
+        const imei = pickField(row, [/\bimei\b/]);
+        const imsi = pickField(row, [/\bimsi\b/]);
+        const tower = pickField(row, [/first.?cell/, /cell.?id/, /last.?cell/, /tower/, /\bcgi\b/, /location/]);
+
+        const nonEmptyCount = Object.values(row).filter((v) => v && v.trim()).length;
+        if (nonEmptyCount < 2) return;
+        if (!tsRaw && !calling && !called) return;
+
+        totalCalls += 1;
+        const durNum = Number(durStr.replace(/[^0-9.]/g, ""));
+        if (Number.isFinite(durNum) && durNum > 0) totalDurSec += durNum;
+        if (tsRaw) {
+          if (!firstDate) firstDate = tsRaw;
+          lastDate = tsRaw;
+        }
+        if (imei && /\d{10,}/.test(imei)) imeiSet.add(imei);
+        if (imsi && /\d{10,}/.test(imsi)) imsiSet.add(imsi);
+        if (tower) towerSet.add(tower);
+
+        const peer = called || calling;
+        if (peer && peer !== "?") {
+          contactCounts.set(peer, (contactCounts.get(peer) ?? 0) + 1);
+        }
+
+        const excerpt = `${tsRaw || `row:${rowNum}`} (tz='${tz}') | ${calling || "?"} -> ${called || "?"} | ${durStr || "0"}s${imei ? ` | IMEI:${imei}` : ""}`;
         events.push({
           event_id: `EV-CDR-${ef.file_id}-${rowNum}`,
           file_id: ef.file_id,
           source_type: ef.source_type,
           source_locator: `row:${rowNum}`,
           raw_excerpt: excerpt,
-          ts_raw: tsRaw,
-          ts_utc: tz ? `${tsRaw}${tz}` : null,
+          ts_raw: tsRaw || `row:${rowNum}`,
+          ts_utc: tz && tsRaw ? `${tsRaw}${tz}` : null,
           tz_confidence: tz ? "EXACT" : "AMBIGUOUS",
           actor_from: calling || null,
           actor_to: called || null,
-          event_type: row.call_type || row.service_type || "VOICE",
+          event_type: pickField(row, [/call.?type/, /service.?type/]) || "VOICE",
         });
-        if (!tz) {
-          findings.push({
-            finding_id: `FND-TZ-${ef.file_id}-${rowNum}`,
-            category: "AMBIGUOUS_TZ",
-            is_alert: true,
-            confidence: "UNCERTAIN",
-            uncertainty_reason: "CDR row lacks timezone offset; confirm UTC vs IST with telecom operator header.",
-            summary: `Call record row ${rowNum} (${tsRaw}) in ${ef.original_name} is missing timezone metadata.`,
-            evidence_pointers: [
-              {
-                file_id: ef.file_id,
-                original_name: ef.original_name,
-                sha256: ef.sha256_hash,
-                locator: `row:${rowNum}`,
-                raw_excerpt: excerpt,
-              },
-            ],
-            metadata: { ts_raw: tsRaw },
-          });
+
+        if (!tz && tsRaw) {
+          missingTzRows.push({ rowNum, tsRaw, excerpt });
         }
       });
+
+      const topContacts = [...contactCounts.entries()].sort((a, b) => b[1] - a[1]);
+      const topPeer = topContacts[0];
+      const detectedHeaders = rows[0] ? Object.keys(rows[0]).slice(0, 8).join(", ") : "";
+
+      if (missingTzRows.length === 1) {
+        const m0 = missingTzRows[0];
+        findings.push({
+          finding_id: `FND-TZ-${ef.file_id}-${m0.rowNum}`,
+          category: "AMBIGUOUS_TZ",
+          is_alert: true,
+          confidence: "UNCERTAIN",
+          uncertainty_reason: "CDR row lacks timezone offset; confirm UTC vs IST with telecom operator header.",
+          summary: `Call record row ${m0.rowNum} (${m0.tsRaw}) in ${ef.original_name} is missing timezone metadata.`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: `row:${m0.rowNum}`,
+              raw_excerpt: m0.excerpt,
+            },
+          ],
+          metadata: { ts_raw: m0.tsRaw },
+        });
+      } else if (missingTzRows.length > 1) {
+        const sample = missingTzRows[0];
+        findings.push({
+          finding_id: `FND-TZ-BULK-${ef.file_id}`,
+          category: "AMBIGUOUS_TZ",
+          is_alert: true,
+          confidence: "UNCERTAIN",
+          uncertainty_reason: "Indian telecom CDR sheets often omit explicit UTC/IST offsets; confirm IST with TSP before timeline alignment.",
+          summary: `${ef.original_name}: ${missingTzRows.length} call record rows lack explicit timezone metadata (e.g., ${sample.tsRaw}).`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: `rows:${missingTzRows.length}_missing_tz`,
+              raw_excerpt: sample.excerpt,
+            },
+          ],
+          metadata: { missing_tz_rows: missingTzRows.length, first_ts: sample.tsRaw },
+        });
+      }
+
+      if (imeiSet.size >= 2) {
+        const imeiList = [...imeiSet].slice(0, 6).join(", ");
+        findings.push({
+          finding_id: `FND-CDR-IMEI-${ef.file_id}`,
+          category: "AI_SEMANTIC_LEAD",
+          is_alert: true,
+          confidence: "MEDIUM",
+          uncertainty_reason: "Multiple IMEIs on one number can indicate dual-SIM handset swap, cloned SIM investigation lead, or device replacement.",
+          summary: `Multiple devices detected in ${ef.original_name}: ${imeiSet.size} unique IMEIs observed (${imeiList}).`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: `cdr:imei_summary`,
+              raw_excerpt: `UniqueIMEIs=${imeiSet.size} [${imeiList}] across ${totalCalls} calls`,
+            },
+          ],
+          metadata: { unique_imei_count: imeiSet.size, imeis: [...imeiSet].slice(0, 10) },
+        });
+      }
+
+      if (totalCalls > 0) {
+        const topStr = topPeer ? ` · Top contact: ${topPeer[0]} (${topPeer[1]} calls)` : "";
+        const imeiStr = imeiSet.size > 0 ? ` · ${imeiSet.size} IMEI(s)` : "";
+        const towerStr = towerSet.size > 0 ? ` · ${towerSet.size} tower/cell ID(s)` : "";
+        const durMin = Math.round(totalDurSec / 60);
+        findings.push({
+          finding_id: `FND-CDR-SUM-${ef.file_id}`,
+          category: "BENIGN_REENCODE_WARNING",
+          is_alert: false,
+          confidence: "MEDIUM",
+          uncertainty_reason: "CDR overview parsed locally on-device. Pair with a WhatsApp export or Bank CSV to detect silence gaps during calls.",
+          summary: `CDR Summary (${ef.original_name}): ${totalCalls} call record(s), ${contactCounts.size} unique number(s), ${durMin} min total${topStr}${imeiStr}${towerStr}.`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: `cdr:${totalCalls}_rows`,
+              raw_excerpt: `Span=${firstDate || "n/a"} → ${lastDate || "n/a"} | Headers=[${detectedHeaders}]`,
+            },
+          ],
+          metadata: {
+            total_calls: totalCalls,
+            unique_contacts: contactCounts.size,
+            total_duration_sec: Math.round(totalDurSec),
+            unique_imeis: imeiSet.size,
+            unique_imsis: imsiSet.size,
+            unique_towers: towerSet.size,
+            top_contact: topPeer ? topPeer[0] : null,
+            top_contact_calls: topPeer ? topPeer[1] : 0,
+          },
+        });
+      } else {
+        findings.push({
+          finding_id: `FND-CDR-EMPTY-${ef.file_id}`,
+          category: "BENIGN_REENCODE_WARNING",
+          is_alert: false,
+          confidence: "INCONCLUSIVE",
+          uncertainty_reason: "Excel/CSV was read locally, but its column names did not match standard CDR fields.",
+          summary: `${ef.original_name}: Read sheet successfully (${rawCsvText.split(/\r?\n/).length} lines), but found 0 standard call rows (detected headers: ${detectedHeaders || "none"}).`,
+          evidence_pointers: [
+            {
+              file_id: ef.file_id,
+              original_name: ef.original_name,
+              sha256: ef.sha256_hash,
+              locator: "sheet:1",
+              raw_excerpt: rawCsvText.slice(0, 220).replace(/\r?\n/g, " | "),
+            },
+          ],
+          metadata: { headers: detectedHeaders },
+        });
+      }
     } else if (ef.source_type === "WHATSAPP_TXT") {
       const lines = decodeUtf8(input.bytes).split(/\r?\n/);
       lines.forEach((rawLine, idx) => {
