@@ -91,7 +91,7 @@ export default function EnfLabPage() {
 
   return (
     <div className="min-h-[100dvh] bg-[#ECE8DF] text-[#0B1F3B]">
-      <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-12">
         {/* Hero Header */}
         <section className="grid grid-cols-1 items-start gap-8 border-b border-[#BFD3E6] pb-8 lg:grid-cols-[1.2fr_0.8fr]">
           <div>
@@ -486,7 +486,7 @@ export default function EnfLabPage() {
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

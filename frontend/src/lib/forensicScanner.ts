@@ -484,8 +484,8 @@ export function analyzePcmSamples(samples: Float32Array, sampleRate: number): Pc
     const times: number[] = [];
     const freqs: number[] = [];
     const snrs: number[] = [];
-    const span = 0.12 * cand.mult;
-    const gridPts = 19;
+    const span = 0.18 * cand.mult;
+    const gridPts = 25;
     const noiseOffsets = [-2.0, -1.4, -0.8, 0.8, 1.4, 2.0];
 
     for (let fIdx = 0; fIdx < maxFrames; fIdx++) {
@@ -555,7 +555,7 @@ export function analyzePcmSamples(samples: Float32Array, sampleRate: number): Pc
     const med = sortedDiffs[Math.floor(sortedDiffs.length / 2)] ?? 0;
     const absDevs = diffs.map((d) => Math.abs(d - med)).sort((a, b) => a - b);
     const mad = (absDevs[Math.floor(absDevs.length / 2)] ?? 0) + 1e-6;
-    const thresh = Math.max(0.06, 5.0 * mad);
+    const thresh = Math.max(0.042, 6.0 * mad);
 
     let i = 2;
     while (i < diffs.length - 2) {

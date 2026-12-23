@@ -16,7 +16,7 @@ export function GlobalHeader() {
 
   return (
     <header
-      className={`z-40 bg-transparent ${
+      className={`z-40 border-b border-[#BFD3E6]/70 bg-[#F4F1EA]/92 backdrop-blur-md ${
         isHome ? "fixed top-0 right-0 left-0" : "sticky top-0"
       }`}
     >
