@@ -189,8 +189,12 @@ export default function CitizenVerifyPage() {
     }
     setScanning(true);
     setError(null);
+    setResult(null);
+    setFirewallAlerts([]);
     setWhisperReports([]);
     setWhisperError(null);
+    setNetworkAudit(null);
+    resetFilters();
 
     const speechFiles = list.filter((f) => isSpeechMediaFile(f.name));
     const inputs: RawArtifactInput[] = await Promise.all(
@@ -759,9 +763,10 @@ export default function CitizenVerifyPage() {
                     resetFilters();
                   }}
                   aria-label="Clear results"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#cbd5e1] bg-[#ffffff] text-[#475569] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-[#cbd5e1] bg-[#ffffff] px-2.5 text-xs font-medium text-[#475569] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
+                  Clear
                 </button>
                 <button
                   type="button"
