@@ -41,6 +41,7 @@ interface MinedEntity {
   kind: "PERSON" | "UTR_MONEY" | "FORENSIC_TIME";
   label: string;
   sublabel: string;
+  eventCount: number;
   fileIds: Set<string>;
   findingIds: Set<string>;
   isHot: boolean;
@@ -86,6 +87,10 @@ export function EvidenceBoardView({
   const [focusFileId, setFocusFileId] = useState<string | null>(null);
   const [focusEntityId, setFocusEntityId] = useState<string | null>(null);
   const [focusFindingId, setFocusFindingId] = useState<string | null>(null);
+  const [entitySearch, setEntitySearch] = useState("");
+  const [entityKindFilter, setEntityKindFilter] = useState<"ALL" | MinedEntity["kind"]>("ALL");
+  const [showAllEntities, setShowAllEntities] = useState(false);
+  const [findingFilter, setFindingFilter] = useState<"ALL" | "ALERTS" | "INFO">("ALL");
   const [edges, setEdges] = useState<BoardEdge[]>([]);
   const [svgSize, setSvgSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
@@ -138,12 +143,14 @@ export function EvidenceBoardView({
           kind,
           label,
           sublabel,
+          eventCount: 0,
           fileIds: new Set<string>(),
           findingIds: new Set<string>(),
           isHot,
         };
         map.set(id, ent);
       }
+      if (fileId && !findingId) ent.eventCount += 1;
       if (fileId) ent.fileIds.add(fileId);
       if (findingId) ent.findingIds.add(findingId);
       if (isHot) ent.isHot = true;
@@ -216,10 +223,53 @@ export function EvidenceBoardView({
       }
     }
 
-    return Array.from(map.values())
-      .sort((a, b) => Number(b.isHot) - Number(a.isHot) || b.findingIds.size - a.findingIds.size)
-      .slice(0, 14);
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        Number(b.isHot) - Number(a.isHot) ||
+        b.eventCount - a.eventCount ||
+        b.findingIds.size - a.findingIds.size
+    );
   }, [events, findings]);
+
+  const caseStats = useMemo(() => {
+    const alertCount = findings.filter((f) => f.is_alert).length;
+    const imeiSet = new Set<string>();
+    let sheetsCount = 0;
+    for (const f of findings) {
+      if (f.finding_id.startsWith("FND-WB-SHEETS-") && typeof f.metadata?.sheet_count === "number") {
+        sheetsCount += f.metadata.sheet_count;
+      }
+      if (Array.isArray(f.metadata?.imeis)) {
+        for (const im of f.metadata.imeis) imeiSet.add(String(im));
+      }
+    }
+    const topContacts = entities
+      .filter((e) => e.kind === "PERSON" && e.eventCount > 0)
+      .sort((a, b) => b.eventCount - a.eventCount)
+      .slice(0, 8);
+    const maxContactCount = topContacts[0]?.eventCount ?? 1;
+    return { alertCount, imeiCount: imeiSet.size, sheetsCount, topContacts, maxContactCount };
+  }, [entities, findings]);
+
+  const filteredEntities = useMemo(() => {
+    const q = entitySearch.trim().toLowerCase();
+    return entities.filter((e) => {
+      if (entityKindFilter !== "ALL" && e.kind !== entityKindFilter) return false;
+      if (q && !e.label.toLowerCase().includes(q) && !e.sublabel.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [entities, entitySearch, entityKindFilter]);
+
+  const visibleEntities = useMemo(
+    () => (showAllEntities ? filteredEntities : filteredEntities.slice(0, 14)),
+    [filteredEntities, showAllEntities]
+  );
+
+  const visibleFindings = useMemo(() => {
+    if (findingFilter === "ALERTS") return findings.filter((f) => f.is_alert);
+    if (findingFilter === "INFO") return findings.filter((f) => !f.is_alert);
+    return findings;
+  }, [findings, findingFilter]);
 
   const uploadedNamesLower = useMemo(
     () => new Set(files.map((f) => f.original_name.toLowerCase())),
@@ -580,6 +630,81 @@ export function EvidenceBoardView({
               </svg>
             )}
 
+            {/* Police Case Overview & Top Contacts Bar Chart */}
+            {files.length > 0 && (
+              <div className="mb-4 rounded-lg border border-[#BFD3E6] bg-[#FFFFFF] p-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Files</div>
+                    <div className="text-lg font-bold text-[#0B1F3B]">{files.length}</div>
+                  </div>
+                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Rows / Events</div>
+                    <div className="text-lg font-bold text-[#0B1F3B]">{events.length.toLocaleString("en-IN")}</div>
+                  </div>
+                  <div className="rounded-md border border-[#991b1b]/30 bg-[#fef2f2] px-3 py-2">
+                    <div className="font-mono text-[10px] font-semibold uppercase text-[#991b1b]">Critical Alerts</div>
+                    <div className="text-lg font-bold text-[#991b1b]">{caseStats.alertCount}</div>
+                  </div>
+                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">All Entities</div>
+                    <div className="text-lg font-bold text-[#0B1F3B]">{entities.length}</div>
+                  </div>
+                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Unique IMEIs</div>
+                    <div className="text-lg font-bold text-[#0B1F3B]">{caseStats.imeiCount}</div>
+                  </div>
+                  <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
+                    <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Excel Sheets</div>
+                    <div className="text-lg font-bold text-[#0B1F3B]">{caseStats.sheetsCount || "—"}</div>
+                  </div>
+                </div>
+                {caseStats.topContacts.length > 0 && (
+                  <div className="mt-3 border-t border-[#BFD3E6] pt-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
+                        Top Active Numbers / Parties (by exact record count)
+                      </span>
+                      <span className="font-mono text-[10px] text-[#455972]">Click any bar to highlight on board</span>
+                    </div>
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {caseStats.topContacts.map((c) => {
+                        const pct = Math.max(4, Math.round((c.eventCount / caseStats.maxContactCount) * 100));
+                        const active = focusEntityId === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setFocusFileId(null);
+                              setFocusFindingId(null);
+                              setFocusEntityId(active ? null : c.id);
+                            }}
+                            className={`flex items-center gap-2 rounded border px-2 py-1 text-left transition-colors ${
+                              active ? "border-[#0B1F3B] bg-[#BFD3E6]" : "border-[#BFD3E6]/70 bg-[#F4F1EA]/60 hover:border-[#0B1F3B]"
+                            }`}
+                          >
+                            <span className="w-28 shrink-0 truncate font-mono text-[11px] font-semibold text-[#0B1F3B]">
+                              {c.label}
+                            </span>
+                            <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-[#E5EEF6]">
+                              <div
+                                className="h-full rounded-sm bg-[#0B1F3B]"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="w-12 shrink-0 text-right font-mono text-[10px] font-semibold text-[#455972]">
+                              {c.eventCount.toLocaleString("en-IN")}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Column 1: Vaulted Evidence Files */}
             <section className="relative z-20 flex flex-col gap-2.5 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4">
               <div className="flex items-center justify-between border-b border-[#BFD3E6] pb-2">
@@ -640,57 +765,107 @@ export function EvidenceBoardView({
             <section className="relative z-20 flex flex-col gap-2.5 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4">
               <div className="flex items-center justify-between border-b border-[#BFD3E6] pb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#455972]">
-                  2. Extracted Entities ({entities.length})
+                  2. Extracted Entities ({filteredEntities.length}/{entities.length})
                 </h3>
                 <span className="font-mono text-[10px] text-[#455972]">Auto-linked</span>
               </div>
+              {entities.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <input
+                    type="text"
+                    value={entitySearch}
+                    onChange={(e) => setEntitySearch(e.target.value)}
+                    placeholder="Filter number, IMEI, UTR..."
+                    className="w-full rounded border border-[#BFD3E6] bg-[#FFFFFF] px-2.5 py-1.5 text-[11px] text-[#0B1F3B] placeholder:text-[#455972]/70 focus:border-[#0B1F3B] focus:outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        ["ALL", "All"],
+                        ["PERSON", "Numbers"],
+                        ["UTR_MONEY", "UTR/IMEI"],
+                        ["FORENSIC_TIME", "Time/Cut"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setEntityKindFilter(key)}
+                        className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+                          entityKindFilter === key
+                            ? "border-[#0B1F3B] bg-[#0B1F3B] text-[#F4F1EA]"
+                            : "border-[#BFD3E6] bg-[#FFFFFF] text-[#455972] hover:border-[#0B1F3B]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {entities.length === 0 ? (
                 <p className="py-6 text-center text-xs text-[#455972]">
                   Entities (UTRs, accounts, speakers, timestamps) appear automatically as evidence is added.
                 </p>
+              ) : visibleEntities.length === 0 ? (
+                <p className="py-4 text-center text-xs text-[#455972]">No entities match that filter.</p>
               ) : (
-                entities.map((ent) => {
-                  const isSel = focusEntityId === ent.id;
-                  const dimmed = activeEntityIds !== null && !activeEntityIds.has(ent.id);
-                  return (
+                <>
+                  {visibleEntities.map((ent) => {
+                    const isSel = focusEntityId === ent.id;
+                    const dimmed = activeEntityIds !== null && !activeEntityIds.has(ent.id);
+                    return (
+                      <button
+                        key={ent.id}
+                        ref={(el) => {
+                          entityElRefs.current.set(ent.id, el);
+                        }}
+                        type="button"
+                        onClick={() => {
+                          setFocusFileId(null);
+                          setFocusFindingId(null);
+                          setFocusEntityId(isSel ? null : ent.id);
+                        }}
+                        className={`rounded-md border p-2.5 text-left transition-colors ${
+                          isSel
+                            ? "border-[#0B1F3B] bg-[#BFD3E6]"
+                            : ent.isHot
+                              ? "border-[#991b1b]/35 bg-[#fef2f2]/60 hover:border-[#991b1b]"
+                              : "border-[#BFD3E6] bg-[#FFFFFF] hover:border-[#223854]"
+                        } ${dimmed ? "opacity-35" : "opacity-100"}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 truncate text-xs font-bold text-[#0B1F3B]">
+                            {ent.kind === "FORENSIC_TIME" ? (
+                              <Clock className="h-3.5 w-3.5 shrink-0 text-[#991b1b]" />
+                            ) : ent.kind === "PERSON" ? (
+                              <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#223854]" />
+                            ) : (
+                              <Link2 className="h-3.5 w-3.5 shrink-0 text-[#0B1F3B]" />
+                            )}
+                            <span className="truncate font-mono">{ent.label}</span>
+                          </span>
+                          <span className="shrink-0 font-mono text-[10px] text-[#455972]">
+                            {ent.eventCount > 0 ? `${ent.eventCount}r · ` : ""}
+                            {ent.fileIds.size}f · {ent.findingIds.size}p
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate text-[10.5px] text-[#455972]">{ent.sublabel}</div>
+                      </button>
+                    );
+                  })}
+                  {filteredEntities.length > 14 && (
                     <button
-                      key={ent.id}
-                      ref={(el) => {
-                        entityElRefs.current.set(ent.id, el);
-                      }}
                       type="button"
-                      onClick={() => {
-                        setFocusFileId(null);
-                        setFocusFindingId(null);
-                        setFocusEntityId(isSel ? null : ent.id);
-                      }}
-                      className={`rounded-md border p-2.5 text-left transition-colors ${
-                        isSel
-                          ? "border-[#0B1F3B] bg-[#BFD3E6]"
-                          : ent.isHot
-                            ? "border-[#991b1b]/35 bg-[#fef2f2]/60 hover:border-[#991b1b]"
-                            : "border-[#BFD3E6] bg-[#FFFFFF] hover:border-[#223854]"
-                      } ${dimmed ? "opacity-35" : "opacity-100"}`}
+                      onClick={() => setShowAllEntities((v) => !v)}
+                      className="rounded border border-[#BFD3E6] bg-[#FFFFFF] px-2.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#0B1F3B] hover:border-[#0B1F3B]"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 truncate text-xs font-bold text-[#0B1F3B]">
-                          {ent.kind === "FORENSIC_TIME" ? (
-                            <Clock className="h-3.5 w-3.5 shrink-0 text-[#991b1b]" />
-                          ) : ent.kind === "PERSON" ? (
-                            <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#223854]" />
-                          ) : (
-                            <Link2 className="h-3.5 w-3.5 shrink-0 text-[#0B1F3B]" />
-                          )}
-                          <span className="truncate font-mono">{ent.label}</span>
-                        </span>
-                        <span className="shrink-0 font-mono text-[10px] text-[#455972]">
-                          {ent.fileIds.size}f · {ent.findingIds.size}p
-                        </span>
-                      </div>
-                      <div className="mt-0.5 truncate text-[10.5px] text-[#455972]">{ent.sublabel}</div>
+                      {showAllEntities
+                        ? "Show top 14 only"
+                        : `Show all ${filteredEntities.length} entities`}
                     </button>
-                  );
-                })
+                  )}
+                </>
               )}
             </section>
 
@@ -698,11 +873,37 @@ export function EvidenceBoardView({
             <section className="relative z-20 flex flex-col gap-2.5 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4">
               <div className="flex items-center justify-between border-b border-[#BFD3E6] pb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#455972]">
-                  3. Findings &amp; Contradictions ({findings.length})
+                  3. Findings &amp; Contradictions ({visibleFindings.length}/{findings.length})
                 </h3>
                 <span className="font-mono text-[10px] text-[#455972]">Sign-off</span>
               </div>
-              {findings.map((fnd) => {
+              {findings.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      ["ALL", `All (${findings.length})`],
+                      ["ALERTS", `Alerts (${caseStats.alertCount})`],
+                      ["INFO", `Summaries (${findings.length - caseStats.alertCount})`],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFindingFilter(key)}
+                      className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+                        findingFilter === key
+                          ? key === "ALERTS"
+                            ? "border-[#991b1b] bg-[#991b1b] text-[#F4F1EA]"
+                            : "border-[#0B1F3B] bg-[#0B1F3B] text-[#F4F1EA]"
+                          : "border-[#BFD3E6] bg-[#FFFFFF] text-[#455972] hover:border-[#0B1F3B]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {visibleFindings.map((fnd) => {
                 const h = humanizeFinding(fnd);
                 const isSel = focusFindingId === fnd.finding_id;
                 const isNew = newlyUnlockedIds.has(fnd.finding_id);
