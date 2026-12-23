@@ -23,7 +23,7 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation.pdf"
+OUT_PDF = ROOT / "docs" / "submission" / "sakshyatrace_documentation_v2.pdf"
 
 BLACK = colors.black
 GRAY = colors.HexColor("#444444")
@@ -289,15 +289,15 @@ def build_pdf() -> None:
             "Electric Network Frequency (ENF) analysis tracks small continuous fluctuations in mains power frequency "
             "around India’s synchronous 50 Hz nominal grid (CERC band 49.82–50.18 Hz). Modern smartphones apply an "
             "approximately 80 Hz high-pass microphone filter, attenuating the 50 Hz fundamental while preserving higher "
-            "harmonics at 100 Hz (2×) and 200 Hz (4×). For each harmonic k ∈ {1, 2, 3, 4}, the system estimates "
-            "instantaneous frequency f_k(t) and SNR_k(t) via STFT/quadratic peak interpolation, normalizes to the "
+            "harmonics at 100 Hz (2x) and 200 Hz (4x). For each harmonic <i>k</i> in {1, 2, 3, 4}, the system estimates "
+            "instantaneous frequency <i>f</i><sub>k</sub>(<i>t</i>) and SNR<sub>k</sub>(<i>t</i>) via STFT/quadratic peak interpolation, normalizes to the "
             "50 Hz scale, and fuses estimates using SNR-weighted averaging:",
             st_body,
         )
     )
     S.append(
         Paragraph(
-            "f̂(t) = [ Σ_k w_k(t) · (f_k(t) / k) ] / [ Σ_k w_k(t) ], &nbsp;&nbsp; w_k(t) = max(0, 10^(SNR_k(t)/10) − 1) &nbsp;&nbsp;&nbsp;&nbsp; (1)",
+            "<i>f</i>(<i>t</i>) = [ sum<sub>k</sub> <i>w</i><sub>k</sub>(<i>t</i>) &middot; (<i>f</i><sub>k</sub>(<i>t</i>) / <i>k</i>) ] / [ sum<sub>k</sub> <i>w</i><sub>k</sub>(<i>t</i>) ], &nbsp;&nbsp; <i>w</i><sub>k</sub>(<i>t</i>) = max(0, 10<sup>SNR<sub>k</sub>(<i>t</i>)/10</sup> &minus; 1) &nbsp;&nbsp;&nbsp;&nbsp; (1)",
             st_eq,
         )
     )
@@ -365,7 +365,7 @@ def build_pdf() -> None:
     )
     S.append(
         Paragraph(
-            "H_i = SHA-256(H_(i−1) ‖ decision_id_i ‖ finding_id_i ‖ action_i ‖ timestamp_i) &nbsp;&nbsp;&nbsp;&nbsp; (2)",
+            "<i>H</i><sub>i</sub> = SHA-256( <i>H</i><sub>i&minus;1</sub> || decision_id<sub>i</sub> || finding_id<sub>i</sub> || action<sub>i</sub> || timestamp<sub>i</sub> ) &nbsp;&nbsp;&nbsp;&nbsp; (2)",
             st_eq,
         )
     )
