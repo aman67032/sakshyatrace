@@ -68,6 +68,7 @@ export interface BatchScanResult {
   findings: Finding[];
   enfTracesByFileId: Record<string, PcmEnfAnalysis>;
   videoReportsByFileId: Record<string, VideoContainerReport>;
+  expandedBytesByFileId?: Record<string, Uint8Array>;
 }
 
 const UTR_RE = /\b(UTR[A-Z0-9]{6,16})\b/i;
@@ -918,10 +919,11 @@ export async function scanArtifactBatch(
   const findings: Finding[] = [];
   const enfTracesByFileId: Record<string, PcmEnfAnalysis> = {};
   const videoReportsByFileId: Record<string, VideoContainerReport> = {};
+  const expandedBytesByFileId: Record<string, Uint8Array> = {};
   const bankLedger = new Map<string, BankLedgerEntry>(existingBankLedger);
 
   // Expand any .zip evidence bundle locally in memory (bomb-capped inside readZipEntries)
-  const expandedInputs: RawArtifactInput[] = [];
+  const expandedInputs: Array<RawArtifactInput & { parentZip?: { fileId: string; name: string; sha256: string } }> = [];
   for (const input of inputs) {
     const safeName = input.name.split(/[/\\]/).pop() ?? input.name;
     if (safeName.toLowerCase().endsWith(".zip")) {
@@ -952,11 +954,15 @@ export async function scanArtifactBatch(
             raw_excerpt: zipMembers.map((z) => z.name).slice(0, 12).join(", "),
           },
         ],
-        metadata: { member_count: zipMembers.length },
+        metadata: { member_count: zipMembers.length, parent_zip_sha256: sha },
       });
       for (const m of zipMembers) {
         if (!m.name.toLowerCase().endsWith(".zip")) {
-          expandedInputs.push({ name: m.name, bytes: m.bytes });
+          expandedInputs.push({
+            name: m.name,
+            bytes: m.bytes,
+            parentZip: { fileId: zipFileId, name: safeName, sha256: sha },
+          });
         }
       }
     } else {
@@ -967,6 +973,7 @@ export async function scanArtifactBatch(
   const prepared: Array<{
     input: RawArtifactInput;
     ef: EvidenceFile;
+    parentZip?: { fileId: string; name: string; sha256: string };
   }> = [];
 
   for (const input of expandedInputs) {
@@ -976,15 +983,20 @@ export async function scanArtifactBatch(
     if (!sourceType) continue;
     const sha = await sha256Bytes(input.bytes);
     const fileId = `UPL-${sha.slice(0, 8).toUpperCase()}`;
+    if (input.parentZip) {
+      expandedBytesByFileId[fileId] = input.bytes;
+    }
     const ef: EvidenceFile = {
       file_id: fileId,
       original_name: safeName,
-      vault_copy_path: input.objectUrl ?? `/case_data/${encodeURIComponent(safeName)}`,
+      vault_copy_path: input.parentZip
+        ? `/api/files/${encodeURIComponent(fileId)}/raw`
+        : (input.objectUrl ?? `/case_data/${encodeURIComponent(safeName)}`),
       sha256_hash: sha,
       source_type: sourceType,
     };
     files.push(ef);
-    prepared.push({ input, ef });
+    prepared.push({ input, ef, parentZip: input.parentZip });
   }
 
   // Pre-parse all sheets for every tabular file (CSV, TSV, XLSX, XLS, ODS) so multi-sheet workbooks run full forensics
@@ -1248,7 +1260,18 @@ export async function scanArtifactBatch(
 
   // Track cross-file linking indices populated during Pass 1 & Pass 2
   const imeiToFiles = new Map<string, Array<{ fileId: string; fileName: string; sha256: string; locator: string; target: string; excerpt: string }>>();
-  const towerHits: Array<{ tower: string; target: string; ms: number; fileId: string; fileName: string; sha256: string; locator: string; excerpt: string }> = [];
+  const towerHits: Array<{ tower: string; target: string; ms: number; assumedIst: boolean; fileId: string; fileName: string; sha256: string; locator: string; excerpt: string }> = [];
+  // Uncapped lightweight correlation indexes so Pass 3 & Pass 4 cover 100% of rows even on >2,000-row sheets
+  const fullPhoneIndex = new Map<string, Map<string, { ef: EvidenceFile; locator: string; excerpt: string }>>();
+  const indexPhoneForCorrelation = (rawActor: string | null | undefined, ef: EvidenceFile, locator: string, excerpt: string) => {
+    const norm = normalizePhone(rawActor);
+    if (!norm) return;
+    const fm = fullPhoneIndex.get(norm) ?? new Map<string, { ef: EvidenceFile; locator: string; excerpt: string }>();
+    if (!fm.has(ef.file_id)) fm.set(ef.file_id, { ef, locator, excerpt });
+    fullPhoneIndex.set(norm, fm);
+  };
+  const allCdrDated: Array<{ fileId: string; locator: string; excerpt: string; actorFrom: string; actorTo: string; ms: number; assumedIst: boolean }> = [];
+  const allBankDated: Array<{ eventId: string; fileId: string; locator: string; excerpt: string; amountInr: number; utrRef: string | null; ms: number; assumedIst: boolean }> = [];
 
   // Pass 1: Index ALL BANK_CSV sheets across all files so cross-sheet & cross-file UTR checks work regardless of drop order
   for (const { ef } of prepared) {
@@ -1291,6 +1314,23 @@ export async function scanArtifactBatch(
           maxTxn = Math.abs(amt);
           maxTxnLabel = `${utr || cparty} (INR ${Math.abs(amt).toLocaleString("en-IN")})`;
         }
+
+        if (parsedTs.isoUtc && Math.abs(amt) >= 1_000 && allBankDated.length < 25000) {
+          const ms = Date.parse(parsedTs.isoUtc);
+          if (Number.isFinite(ms)) {
+            allBankDated.push({
+              eventId: `EV-BANK-${ef.file_id}-${sheet.sheetName.replace(/\W+/g, "_")}-${rowNum}`,
+              fileId: ef.file_id,
+              locator: loc,
+              excerpt,
+              amountInr: amt,
+              utrRef: utr || null,
+              ms,
+              assumedIst: parsedTs.assumedIst,
+            });
+          }
+        }
+        indexPhoneForCorrelation(cparty, ef, loc, excerpt);
 
         if (bankEmittedEvents < MAX_EVENTS_PER_LARGE_SHEET) {
           bankEmittedEvents += 1;
@@ -1557,6 +1597,7 @@ export async function scanArtifactBatch(
                     tower,
                     target: normalizePhone(calling) ?? calling,
                     ms,
+                    assumedIst: parsedTs.assumedIst,
                     fileId: ef.file_id,
                     fileName: ef.original_name,
                     sha256: ef.sha256_hash,
@@ -1574,6 +1615,22 @@ export async function scanArtifactBatch(
 
             const loc = sheetLoc(ef.original_name, sheet.sheetName, rowNum);
             const excerpt = `${tsRaw || loc} (tz='${tz || "IST_ASSUMED"}') | ${calling || "?"} -> ${called || "?"} | ${durStr || "0"}s${imei ? ` | IMEI:${imei}` : ""}${tower ? ` | Cell:${tower}` : ""}`;
+            indexPhoneForCorrelation(calling, ef, loc, excerpt);
+            indexPhoneForCorrelation(called, ef, loc, excerpt);
+            if (parsedTs.isoUtc && allCdrDated.length < 25000) {
+              const ms = Date.parse(parsedTs.isoUtc);
+              if (Number.isFinite(ms)) {
+                allCdrDated.push({
+                  fileId: ef.file_id,
+                  locator: loc,
+                  excerpt,
+                  actorFrom: calling || "?",
+                  actorTo: called || "?",
+                  ms,
+                  assumedIst: parsedTs.assumedIst,
+                });
+              }
+            }
             if (emittedCdrEvents < MAX_EVENTS_PER_LARGE_SHEET) {
               emittedCdrEvents += 1;
               events.push({
@@ -2842,12 +2899,7 @@ export async function scanArtifactBatch(
     .filter((e) => e.source_type === "WHATSAPP_TXT" && e.ts_utc && Number.isFinite(Date.parse(e.ts_utc)))
     .map((e) => ({ ev: e, ms: Date.parse(e.ts_utc!) }))
     .sort((a, b) => a.ms - b.ms);
-  const cdrDated = events
-    .filter((e) => e.source_type === "CDR_CSV" && e.ts_utc && Number.isFinite(Date.parse(e.ts_utc)))
-    .map((e) => ({ ev: e, ms: Date.parse(e.ts_utc!) }));
-  const highBankDated = events
-    .filter((e) => e.source_type === "BANK_CSV" && e.ts_utc && Number.isFinite(Date.parse(e.ts_utc)) && (e.amount_inr ?? 0) >= 10_000)
-    .map((e) => ({ ev: e, ms: Date.parse(e.ts_utc!) }));
+  const highBankDated = allBankDated.filter((b) => Math.abs(b.amountInr) >= 10_000);
 
   for (let i = 0; i < waDated.length - 1; i++) {
     const a = waDated[i];
@@ -2855,7 +2907,7 @@ export async function scanArtifactBatch(
     if (a.ev.file_id !== b.ev.file_id) continue;
     const gapHours = (b.ms - a.ms) / 3_600_000;
     if (gapHours < 3.0) continue;
-    const hiddenCalls = cdrDated.filter((c) => c.ms > a.ms && c.ms < b.ms);
+    const hiddenCalls = allCdrDated.filter((c) => c.ms > a.ms && c.ms < b.ms);
     const hiddenTxns = highBankDated.filter((t) => t.ms > a.ms && t.ms < b.ms);
     if (hiddenCalls.length === 0 && hiddenTxns.length === 0) continue;
     const waFile = fileById.get(a.ev.file_id);
@@ -2870,26 +2922,26 @@ export async function scanArtifactBatch(
       },
     ];
     for (const c of hiddenCalls.slice(0, 2)) {
-      const cf = fileById.get(c.ev.file_id);
+      const cf = fileById.get(c.fileId);
       if (cf) {
         ptrs.push({
           file_id: cf.file_id,
           original_name: cf.original_name,
           sha256: cf.sha256_hash,
-          locator: c.ev.source_locator,
-          raw_excerpt: c.ev.raw_excerpt,
+          locator: c.locator,
+          raw_excerpt: c.excerpt,
         });
       }
     }
     for (const tx of hiddenTxns.slice(0, 1)) {
-      const bf = fileById.get(tx.ev.file_id);
+      const bf = fileById.get(tx.fileId);
       if (bf) {
         ptrs.push({
           file_id: bf.file_id,
           original_name: bf.original_name,
           sha256: bf.sha256_hash,
-          locator: tx.ev.source_locator,
-          raw_excerpt: tx.ev.raw_excerpt,
+          locator: tx.locator,
+          raw_excerpt: tx.excerpt,
         });
       }
     }
@@ -2906,20 +2958,14 @@ export async function scanArtifactBatch(
   }
 
   // Pass 4: Deterministic Cross-Evidence Linkers (Shared Contact, Shared IMEI, Co-located Tower, Call->Txn, Fuzzy Amount)
-  const phoneFilesMap = new Map<string, Map<string, { ef: EvidenceFile; ev: TimelineEvent }>>();
   for (const ev of events) {
     const ef = fileById.get(ev.file_id);
     if (!ef) continue;
-    for (const rawActor of [ev.actor_from, ev.actor_to]) {
-      const norm = normalizePhone(rawActor);
-      if (!norm) continue;
-      const fm = phoneFilesMap.get(norm) ?? new Map<string, { ef: EvidenceFile; ev: TimelineEvent }>();
-      if (!fm.has(ef.file_id)) fm.set(ef.file_id, { ef, ev });
-      phoneFilesMap.set(norm, fm);
-    }
+    indexPhoneForCorrelation(ev.actor_from, ef, ev.source_locator, ev.raw_excerpt);
+    indexPhoneForCorrelation(ev.actor_to, ef, ev.source_locator, ev.raw_excerpt);
   }
   let sharedContactCount = 0;
-  for (const [normPhone, fm] of phoneFilesMap) {
+  for (const [normPhone, fm] of fullPhoneIndex) {
     if (fm.size < 2 || sharedContactCount >= 12) continue;
     sharedContactCount += 1;
     const entries = Array.from(fm.values()).slice(0, 4);
@@ -2934,8 +2980,8 @@ export async function scanArtifactBatch(
         file_id: e.ef.file_id,
         original_name: e.ef.original_name,
         sha256: e.ef.sha256_hash,
-        locator: e.ev.source_locator,
-        raw_excerpt: e.ev.raw_excerpt,
+        locator: e.locator,
+        raw_excerpt: e.excerpt,
       })),
       metadata: { normalized_phone: normPhone, file_count: fm.size },
     });
@@ -2984,50 +3030,49 @@ export async function scanArtifactBatch(
       const diffMin = Math.abs(b.ms - a.ms) / 60_000;
       if (diffMin <= 60) {
         coLocCount += 1;
+        const usedAssumedIst = a.assumedIst || b.assumedIst;
         findings.push({
           finding_id: `FND-LINK-TOWER-${towerId.replace(/\W+/g, "_")}-${i}`,
           category: "CO_LOCATED_TOWER_LINK",
           is_alert: true,
           confidence: "MEDIUM",
-          uncertainty_reason: "Same cell tower sector within 60 min does not prove exact physical proximity (sector covers ~1–5 km).",
-          summary: `Targets ${a.target} and ${b.target} hit tower ${towerId} within ${Math.round(diffMin)} min.`,
+          uncertainty_reason: `Same cell tower sector within 60 min does not prove exact physical proximity (sector covers ~1–5 km).${usedAssumedIst ? " Note: Assumed IST (+05:30) where operator timezone offset was omitted — verify against TSP header." : ""}`,
+          summary: `Targets ${a.target} and ${b.target} hit tower ${towerId} within ${Math.round(diffMin)} min${usedAssumedIst ? " (assumed IST)" : ""}.`,
           evidence_pointers: [
             { file_id: a.fileId, original_name: a.fileName, sha256: a.sha256, locator: a.locator, raw_excerpt: a.excerpt },
             { file_id: b.fileId, original_name: b.fileName, sha256: b.sha256, locator: b.locator, raw_excerpt: b.excerpt },
           ],
-          metadata: { tower_id: towerId, delta_min: Math.round(diffMin), targets: [a.target, b.target] },
+          metadata: { tower_id: towerId, delta_min: Math.round(diffMin), targets: [a.target, b.target], assumed_ist: usedAssumedIst },
         });
         break;
       }
     }
   }
 
-  const bankDatedAll = events
-    .filter((e) => e.source_type === "BANK_CSV" && e.ts_utc && Number.isFinite(Date.parse(e.ts_utc)) && Math.abs(e.amount_inr ?? 0) >= 1_000)
-    .map((e) => ({ ev: e, ms: Date.parse(e.ts_utc!) }));
   let callTxnCount = 0;
-  for (const tx of bankDatedAll) {
+  for (const tx of allBankDated) {
     if (callTxnCount >= 8) break;
-    const matchCall = cdrDated.find((c) => c.ms <= tx.ms && tx.ms - c.ms <= 30 * 60_000);
+    const matchCall = allCdrDated.find((c) => c.ms <= tx.ms && tx.ms - c.ms <= 30 * 60_000);
     if (!matchCall) continue;
-    const bf = fileById.get(tx.ev.file_id);
-    const cf = fileById.get(matchCall.ev.file_id);
+    const bf = fileById.get(tx.fileId);
+    const cf = fileById.get(matchCall.fileId);
     if (!bf || !cf) continue;
     callTxnCount += 1;
     const minsBefore = Math.round((tx.ms - matchCall.ms) / 60_000);
-    const amt = Math.abs(tx.ev.amount_inr ?? 0);
+    const amt = Math.abs(tx.amountInr);
+    const usedAssumedIst = matchCall.assumedIst || tx.assumedIst;
     findings.push({
-      finding_id: `FND-LINK-CALLTXN-${tx.ev.event_id}`,
+      finding_id: `FND-LINK-CALLTXN-${tx.eventId}`,
       category: "CALL_BEFORE_TXN_LINK",
       is_alert: true,
       confidence: "MEDIUM",
-      uncertainty_reason: "Temporal proximity (call before transfer) is an investigative lead — confirm conversation content and beneficiary.",
-      summary: `Call (${matchCall.ev.actor_from || "?"} → ${matchCall.ev.actor_to || "?"}) occurred ${minsBefore} min before INR ${amt.toLocaleString("en-IN")} transaction.`,
+      uncertainty_reason: `Temporal proximity (call before transfer) is an investigative lead — confirm conversation content and beneficiary.${usedAssumedIst ? " Note: Assumed IST (+05:30) where operator/bank timezone offset was omitted." : ""}`,
+      summary: `Call (${matchCall.actorFrom} → ${matchCall.actorTo}) occurred ${minsBefore} min before INR ${amt.toLocaleString("en-IN")} transaction${usedAssumedIst ? " (assumed IST)" : ""}.`,
       evidence_pointers: [
-        { file_id: cf.file_id, original_name: cf.original_name, sha256: cf.sha256_hash, locator: matchCall.ev.source_locator, raw_excerpt: matchCall.ev.raw_excerpt },
-        { file_id: bf.file_id, original_name: bf.original_name, sha256: bf.sha256_hash, locator: tx.ev.source_locator, raw_excerpt: tx.ev.raw_excerpt },
+        { file_id: cf.file_id, original_name: cf.original_name, sha256: cf.sha256_hash, locator: matchCall.locator, raw_excerpt: matchCall.excerpt },
+        { file_id: bf.file_id, original_name: bf.original_name, sha256: bf.sha256_hash, locator: tx.locator, raw_excerpt: tx.excerpt },
       ],
-      metadata: { minutes_before: minsBefore, amount_inr: amt, utr_ref: tx.ev.utr_ref },
+      metadata: { minutes_before: minsBefore, amount_inr: amt, utr_ref: tx.utrRef, assumed_ist: usedAssumedIst },
     });
   }
 
@@ -3038,12 +3083,12 @@ export async function scanArtifactBatch(
   for (const nb of nonBankAmountDated) {
     if (fuzzyCount >= 6) break;
     const amt = Math.abs(nb.ev.amount_inr ?? 0);
-    const hit = bankDatedAll.find(
-      (tx) => Math.abs(Math.abs(tx.ev.amount_inr ?? 0) - amt) <= 1 && Math.abs(tx.ms - nb.ms) <= 48 * 3_600_000
+    const hit = allBankDated.find(
+      (tx) => Math.abs(Math.abs(tx.amountInr) - amt) <= 1 && Math.abs(tx.ms - nb.ms) <= 48 * 3_600_000
     );
     if (!hit) continue;
     const nf = fileById.get(nb.ev.file_id);
-    const bf = fileById.get(hit.ev.file_id);
+    const bf = fileById.get(hit.fileId);
     if (!nf || !bf) continue;
     fuzzyCount += 1;
     findings.push({
@@ -3055,11 +3100,34 @@ export async function scanArtifactBatch(
       summary: `Amount INR ${amt.toLocaleString("en-IN")} in ${nf.original_name} matches bank row in ${bf.original_name} within 48h (no exact UTR).`,
       evidence_pointers: [
         { file_id: nf.file_id, original_name: nf.original_name, sha256: nf.sha256_hash, locator: nb.ev.source_locator, raw_excerpt: nb.ev.raw_excerpt },
-        { file_id: bf.file_id, original_name: bf.original_name, sha256: bf.sha256_hash, locator: hit.ev.source_locator, raw_excerpt: hit.ev.raw_excerpt },
+        { file_id: bf.file_id, original_name: bf.original_name, sha256: bf.sha256_hash, locator: hit.locator, raw_excerpt: hit.excerpt },
       ],
-      metadata: { amount_inr: amt, utr_ref: hit.ev.utr_ref },
+      metadata: { amount_inr: amt, utr_ref: hit.utrRef },
     });
   }
 
-  return { files, events, findings, enfTracesByFileId, videoReportsByFileId };
+  // Stamp parent ZIP custody provenance onto any findings owned by unpacked archive members
+  const parentZipByFileId = new Map(
+    prepared.filter((p) => p.parentZip).map((p) => [p.ef.file_id, p.parentZip!])
+  );
+  if (parentZipByFileId.size > 0) {
+    for (const fnd of findings) {
+      const firstId = fnd.evidence_pointers[0]?.file_id;
+      const pz = firstId ? parentZipByFileId.get(firstId) : undefined;
+      if (pz && !fnd.metadata.parent_zip_sha256) {
+        fnd.metadata.parent_zip_file_id = pz.fileId;
+        fnd.metadata.parent_zip_name = pz.name;
+        fnd.metadata.parent_zip_sha256 = pz.sha256;
+      }
+    }
+  }
+
+  return {
+    files,
+    events,
+    findings,
+    enfTracesByFileId,
+    videoReportsByFileId,
+    ...(Object.keys(expandedBytesByFileId).length > 0 ? { expandedBytesByFileId } : {}),
+  };
 }

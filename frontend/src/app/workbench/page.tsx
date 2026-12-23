@@ -882,7 +882,9 @@ export default function WorkbenchPage() {
               {activeTab === "BOARD" && (
                 <CaseStoryOverview
                   data={data}
+                  busy={busy}
                   onOpenEvidence={() => setActiveTab("FILES")}
+                  onUploadFiles={handleUploadFiles}
                   onJumpToProblem={(fid) => {
                     setInspectFindingId(fid);
                     setActiveTab("ISSUES");

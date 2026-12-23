@@ -33,7 +33,11 @@ from intelligence import build_media_consistency_matrix, reconstruct_scam_playbo
 from verify_bundle import compute_bundle_anchor
 
 CASE_ID = "CASE-SYN-001"
-ALLOWED_UPLOAD_EXTS = {".csv", ".xlsx", ".xls", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".wav", ".mp4", ".mov", ".webm"}
+ALLOWED_UPLOAD_EXTS = {
+    ".csv", ".tsv", ".xlsx", ".xls", ".ods", ".txt", ".pdf", ".docx", ".eml",
+    ".json", ".jsonl", ".xml", ".zip", ".jpg", ".jpeg", ".png", ".webp", ".bmp",
+    ".wav", ".mp4", ".mov", ".webm",
+}
 _STATE_LOCK = threading.Lock()
 
 

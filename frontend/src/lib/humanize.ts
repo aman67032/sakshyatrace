@@ -213,6 +213,76 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
           nextStepHint: "Pair with other case artifacts to unlock cross-file correlation.",
         };
       }
+      if (f.finding_id.startsWith("FND-ZIP-")) {
+        const cnt = typeof m.member_count === "number" ? m.member_count : 0;
+        return {
+          title: `ZIP evidence bundle unpacked (${cnt} file${cnt === 1 ? "" : "s"})`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "ZIP bundle",
+          nextStepHint: "Each extracted member retains parent ZIP SHA-256 provenance for chain-of-custody.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-IPDR_CSV-")) {
+        const ips = typeof m.unique_ips === "number" ? m.unique_ips : 0;
+        return {
+          title: `IPDR internet log parsed (${ips} unique IP${ips === 1 ? "" : "s"})`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "IPDR log",
+          nextStepHint: "Correlate NAT/public IPs and timestamps with CDRs or bank logins via BNSS s. 94.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-SDR_CSV-")) {
+        const subs = typeof m.unique_targets === "number" ? m.unique_targets : 0;
+        return {
+          title: `SDR / CAF subscriber record parsed (${subs} subscriber${subs === 1 ? "" : "s"})`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "SDR / CAF",
+          nextStepHint: "Cross-check KYC subscriber names and activation dates against top CDR contacts.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-TOWER_DUMP_CSV-")) {
+        const nums = typeof m.unique_targets === "number" ? m.unique_targets : 0;
+        const towers = typeof m.unique_towers === "number" ? m.unique_towers : 0;
+        return {
+          title: `Cell tower dump indexed (${nums} numbers · ${towers} tower${towers === 1 ? "" : "s"})`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Tower dump",
+          nextStepHint: "Pair with suspect CDRs to spot co-located numbers within the same 60-min window.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-EML-")) {
+        return {
+          title: "Email (.eml) headers verified cleanly",
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Email (.eml)",
+          nextStepHint: "Inspect attachments and cross-check any referenced UTRs against bank statements.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-SLOG-SUM-")) {
+        const recs = typeof m.record_count === "number" ? m.record_count : 0;
+        return {
+          title: `Structured chat / JSON / XML log indexed (${recs} record${recs === 1 ? "" : "s"})`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Structured log",
+          nextStepHint: "Review any AI semantic leads and cross-file contact links in the Link Graph.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-DOCX-SUM-")) {
+        const chars = typeof m.char_count === "number" ? m.char_count : 0;
+        return {
+          title: `Word document (.docx) scanned (${chars.toLocaleString("en-IN")} chars)`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "DOCX document",
+          nextStepHint: "Scanned for hidden-text firewall attacks and UTR references against bank ledgers.",
+        };
+      }
       const isPdf =
         f.finding_id.startsWith("FND-PDF-") ||
         f.evidence_pointers.some((p) => p.locator.startsWith("pdf:"));

@@ -2,7 +2,6 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
@@ -19,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { CasePayload, ReviewDecision } from "@/lib/types";
+import { humanizeFinding } from "@/lib/humanize";
 import { StepFooterBar } from "@/components/StepFooterBar";
 
 interface EvidenceReviewWorkspaceProps {
@@ -47,17 +47,15 @@ interface EntityItem {
   hits: number;
 }
 
-function formatCategory(cat: string): string {
-  return cat
-    .toLowerCase()
-    .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
 function FileTypeIcon({ name }: { name: string }) {
   const lower = name.toLowerCase();
-  if (lower.endsWith(".csv") || lower.endsWith(".xlsx")) {
+  if (
+    lower.endsWith(".csv") ||
+    lower.endsWith(".tsv") ||
+    lower.endsWith(".xlsx") ||
+    lower.endsWith(".xls") ||
+    lower.endsWith(".ods")
+  ) {
     return <FileSpreadsheet className="h-5 w-5 text-[#0B1F3B]" />;
   }
   if (lower.endsWith(".wav") || lower.endsWith(".mp3") || lower.endsWith(".m4a")) {
@@ -66,10 +64,16 @@ function FileTypeIcon({ name }: { name: string }) {
   if (lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".webm")) {
     return <Video className="h-5 w-5 text-[#0B1F3B]" />;
   }
-  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")) {
+  if (
+    lower.endsWith(".jpg") ||
+    lower.endsWith(".jpeg") ||
+    lower.endsWith(".png") ||
+    lower.endsWith(".webp") ||
+    lower.endsWith(".bmp")
+  ) {
     return <ImageIcon className="h-5 w-5 text-[#0B1F3B]" />;
   }
-  if (lower.includes("whatsapp") || lower.endsWith(".txt")) {
+  if (lower.includes("whatsapp") || lower.endsWith(".txt") || lower.endsWith(".eml")) {
     return <MessageSquare className="h-5 w-5 text-[#0B1F3B]" />;
   }
   return <FileText className="h-5 w-5 text-[#0B1F3B]" />;
@@ -85,11 +89,11 @@ export function EvidenceReviewWorkspace({
   onOpenTool,
 }: EvidenceReviewWorkspaceProps) {
   const uploadRef = useRef<HTMLInputElement>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [fileViewMode, setFileViewMode] = useState<"LIST" | "TREE">("LIST");
   const [expandedFileIds, setExpandedFileIds] = useState<Record<string, boolean>>({});
   const [entityQuery, setEntityQuery] = useState("");
   const [entityFilter, setEntityFilter] = useState<EntityType>("ALL");
+  const [problemFilter, setProblemFilter] = useState<"ALL" | "ALERTS" | "INFO">("ALL");
   const [proofDrawerOpen, setProofDrawerOpen] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
 
@@ -186,6 +190,12 @@ export function EvidenceReviewWorkspace({
     () => findings.filter((f) => reviewAction(f.finding_id)).length,
     [findings, reviews]
   );
+  const alertTotal = useMemo(() => findings.filter((f) => f.is_alert).length, [findings]);
+  const visibleFindings = useMemo(() => {
+    if (problemFilter === "ALERTS") return findings.filter((f) => f.is_alert);
+    if (problemFilter === "INFO") return findings.filter((f) => !f.is_alert);
+    return findings;
+  }, [findings, problemFilter]);
   const reviewPct = findings.length > 0 ? Math.round((reviewedCount / findings.length) * 100) : 0;
 
   const handleDecision = async (
@@ -206,7 +216,7 @@ export function EvidenceReviewWorkspace({
         ref={uploadRef}
         type="file"
         multiple
-        accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp3,.m4a,.ogg,.mp4,.mov,.webm"
+        accept=".csv,.tsv,.xlsx,.xls,.ods,.txt,.pdf,.docx,.eml,.json,.jsonl,.xml,.zip,.jpg,.jpeg,.png,.webp,.bmp,.wav,.mp4,.mov,.webm"
         className="hidden"
         onChange={(e) => {
           if (e.target.files?.length) {
@@ -244,10 +254,10 @@ export function EvidenceReviewWorkspace({
         </button>
       </div>
 
-      {/* Three Spacious Balanced Columns (shaded #EAE4D7 containers, crisp #F4F1EA cards inside) */}
+      {/* Three Spacious Balanced Columns (shaded #EAE4D7/70 containers, crisp #FFFFFF cards inside) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Column 1: Files */}
-        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
+        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#EAE4D7]/70 p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold tracking-tight text-[#0B1F3B]">
               Files ({files.length})
@@ -293,7 +303,7 @@ export function EvidenceReviewWorkspace({
               return (
                 <div
                   key={file.file_id}
-                  className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4 transition-colors hover:border-[#BFD3E6]"
+                  className="rounded-lg border border-[#BFD3E6] bg-[#FFFFFF] p-4 transition-colors hover:border-[#0B1F3B]/40"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <button
@@ -354,7 +364,7 @@ export function EvidenceReviewWorkspace({
                             onClick={() => onInspectProof(f.finding_id)}
                             className="flex w-full items-center justify-between gap-2 rounded-md border border-[#BFD3E6] bg-[#E5EEF6] px-3 py-2 text-left text-xs font-semibold text-[#0B1F3B] hover:border-[#BFD3E6] hover:bg-[#BFD3E6]"
                           >
-                            <span className="line-clamp-1">{formatCategory(f.category)}</span>
+                            <span className="line-clamp-1">{humanizeFinding(f).title}</span>
                             {f.is_alert && (
                               <span className="shrink-0 rounded border border-[#940400]/45 bg-[#F9E6E5] px-1.5 py-0.5 text-[10px] font-bold text-[#940400]">
                                 Alert
@@ -379,7 +389,7 @@ export function EvidenceReviewWorkspace({
         </section>
 
         {/* Column 2: Entities */}
-        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
+        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#EAE4D7]/70 p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold tracking-tight text-[#0B1F3B]">
               Entities ({entities.length})
@@ -440,7 +450,7 @@ export function EvidenceReviewWorkspace({
               return (
                 <div
                   key={item.id}
-                  className="rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-4 transition-colors hover:border-[#BFD3E6]"
+                  className="rounded-lg border border-[#BFD3E6] bg-[#FFFFFF] p-4 transition-colors hover:border-[#0B1F3B]/40"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -485,27 +495,54 @@ export function EvidenceReviewWorkspace({
         </section>
 
         {/* Column 3: Problems */}
-        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] p-4 sm:p-5">
-          <div className="mb-4 flex items-center justify-between gap-2">
+        <section className="flex flex-col rounded-xl border border-[#BFD3E6] bg-[#EAE4D7]/70 p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold tracking-tight text-[#0B1F3B]">
-              Problems ({findings.length})
+              Problems ({visibleFindings.length}/{findings.length})
             </h2>
             <span className="font-mono text-xs font-medium text-[#223854]">
               {reviewedCount} reviewed
             </span>
           </div>
 
+          {findings.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["ALL", `All (${findings.length})`],
+                  ["ALERTS", `Alerts (${alertTotal})`],
+                  ["INFO", `Summaries (${findings.length - alertTotal})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setProblemFilter(key)}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    problemFilter === key
+                      ? key === "ALERTS"
+                        ? "border-[#940400] bg-[#940400] text-[#F4F1EA]"
+                        : "border-[#0B1F3B] bg-[#0B1F3B] text-[#F4F1EA]"
+                      : "border-[#BFD3E6] bg-[#FFFFFF] text-[#0B1F3B] hover:bg-[#E5EEF6]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="flex max-h-[620px] flex-col gap-3.5 overflow-y-auto pr-1">
-            {findings.map((f) => {
+            {visibleFindings.map((f) => {
               const action = reviewAction(f.finding_id);
               const isSaving = savingId === f.finding_id;
               const isAlert = f.is_alert && !action;
               return (
                 <article
                   key={f.finding_id}
-                  className={`flex flex-col gap-3 rounded-lg border border-[#BFD3E6] border-l-[5px] bg-[#F4F1EA] p-4 sm:p-5 ${
+                  className={`flex flex-col gap-3 rounded-lg border border-[#BFD3E6] border-l-[5px] bg-[#FFFFFF] p-4 sm:p-5 ${
                     action === "CONFIRMED"
-                      ? "border-l-[#0B1F3B]"
+                      ? "border-l-[#0F766E]"
                       : isAlert || action === "REJECTED_FALSE_ALARM"
                         ? "border-l-[#940400]"
                         : "border-l-[#BFD3E6]"
@@ -513,12 +550,12 @@ export function EvidenceReviewWorkspace({
                 >
                   <div className="flex items-start justify-between gap-2.5">
                     <h3 className="text-[13px] font-bold leading-snug text-[#0B1F3B]">
-                      {formatCategory(f.category)}
+                      {humanizeFinding(f).title}
                     </h3>
                     <span
                       className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
                         action === "CONFIRMED"
-                          ? "border-[#BFD3E6] bg-[#0B1F3B] text-[#F4F1EA]"
+                          ? "border-[#0F766E]/40 bg-[#ecfdf5] text-[#0F766E]"
                           : action === "REJECTED_FALSE_ALARM" || action === "DISMISSED_BENIGN"
                             ? "border-[#940400]/45 bg-[#F9E6E5] text-[#940400]"
                             : f.is_alert
@@ -528,12 +565,12 @@ export function EvidenceReviewWorkspace({
                     >
                       {action
                         ? action === "CONFIRMED"
-                          ? "Confirmed"
+                          ? "✓ Confirmed"
                           : action === "EDITED"
                             ? "Edited"
                             : action === "MARKED_INCONCLUSIVE"
                               ? "Inconclusive"
-                              : "Rejected"
+                              : "✕ Rejected"
                         : f.is_alert
                           ? "Alert"
                           : "Review"}
@@ -549,19 +586,27 @@ export function EvidenceReviewWorkspace({
                       type="button"
                       disabled={busy || isSaving}
                       onClick={() => void handleDecision(f.finding_id, "CONFIRMED")}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#BFD3E6] bg-[#0B1F3B] px-3.5 text-xs font-semibold text-[#F4F1EA] hover:bg-[#14325B] disabled:opacity-50"
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-3.5 text-xs font-semibold disabled:opacity-50 ${
+                        action === "CONFIRMED"
+                          ? "border-[#0F766E] bg-[#0F766E] text-[#F4F1EA]"
+                          : "border-[#BFD3E6] bg-[#0B1F3B] text-[#F4F1EA] hover:bg-[#14325B]"
+                      }`}
                     >
                       <Check className="h-3.5 w-3.5" />
-                      Confirm
+                      {isSaving ? "Saving…" : action === "CONFIRMED" ? "Confirmed" : "Confirm"}
                     </button>
                     <button
                       type="button"
                       disabled={busy || isSaving}
                       onClick={() => void handleDecision(f.finding_id, "REJECTED_FALSE_ALARM")}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#940400]/45/45 bg-[#F9E6E5] px-3.5 text-xs font-semibold text-[#940400] hover:bg-[#940400] hover:text-[#F4F1EA] disabled:opacity-50"
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-3.5 text-xs font-semibold disabled:opacity-50 ${
+                        action === "REJECTED_FALSE_ALARM"
+                          ? "border-[#940400] bg-[#940400] text-[#F4F1EA]"
+                          : "border-[#940400]/45 bg-[#F9E6E5] text-[#940400] hover:bg-[#940400] hover:text-[#F4F1EA]"
+                      }`}
                     >
                       <X className="h-3.5 w-3.5" />
-                      Reject
+                      {isSaving ? "Saving…" : action === "REJECTED_FALSE_ALARM" ? "Rejected" : "Reject"}
                     </button>
                     <button
                       type="button"

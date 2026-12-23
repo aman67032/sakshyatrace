@@ -72,6 +72,50 @@ export function getOtherSideForFinding(f: Finding): OtherSidePanel {
         lawful_next_step:
           "Seek a proportional lien on the disputed amount only (avoid blanket freeze) pending bank KYC reply.",
       };
+    case "SHARED_CONTACT_LINK":
+      return {
+        alternative_explanations: [
+          "Shared contact could be a family member, customer-care helpline, courier, or legitimate merchant.",
+          "Recycled mobile number reassigned by a telecom operator after disconnection.",
+        ],
+        evidence_against_alert: "Official SDR/CAF record showing benign identity or unrelated subscriber timeline.",
+        lawful_next_step: "Request certified SDR/CAF & activation date under BNSS s. 94 before attributing role.",
+      };
+    case "SHARED_IMEI_LINK":
+      return {
+        alternative_explanations: [
+          "Second-hand / refurbished phone resold to a new buyer, or a shared family/office handset.",
+          "Dual-SIM phone where one user legitimately operates two personal SIM cards.",
+        ],
+        evidence_against_alert: "Purchase invoice, repair receipt, or CAF records showing lawful transfer of handset.",
+        lawful_next_step: "Obtain IMEI-based CDR & CAF for all linked SIMs under BNSS s. 94 to establish possession timeline.",
+      };
+    case "CO_LOCATED_TOWER_LINK":
+      return {
+        alternative_explanations: [
+          "A single urban or rural cell-tower sector covers ~1–5 km; thousands of unrelated citizens hit the same CGI.",
+          "Operator timestamps without explicit TZ offsets rely on assumed IST (+05:30).",
+        ],
+        evidence_against_alert: "Independent CCTV, FASTag, GPS, or Wi-Fi logs placing one party elsewhere.",
+        lawful_next_step: "Confirm TSP timezone header and cell-tower azimuth/coverage map before inferring physical meeting.",
+      };
+    case "CALL_BEFORE_TXN_LINK":
+      return {
+        alternative_explanations: [
+          "Routine personal or business call coincidentally occurring within 30 minutes of a scheduled payment.",
+          "Missing timezone offsets in CDR or bank exports can shift apparent alignment.",
+        ],
+        evidence_against_alert: "Beneficiary KYC and prior recurring transaction history showing routine lawful payment.",
+        lawful_next_step: "Corroborate with complainant statement, call duration, and beneficiary bank KYC under BNSS s. 94.",
+      };
+    case "POSSIBLE_AMOUNT_MATCH":
+      return {
+        alternative_explanations: [
+          "Round amounts (e.g., ₹5,000, ₹10,000) frequently recur in unrelated daily UPI/ATM activity within 48 hours.",
+        ],
+        evidence_against_alert: "Bank narration and counterparty VPA/IFSC showing an unrelated recipient.",
+        lawful_next_step: "Obtain exact 12-digit UPI RRN / UTR from the bank statement before linking to any claim.",
+      };
     default:
       return {
         alternative_explanations: [
@@ -129,6 +173,20 @@ export function getModelCardForFinding(f: Finding): CourtModelCard {
         measured_error_note: "Baseline 5-fold CV macro-F1 0.6555; benign FP rate 0.35 — UNCERTAIN lead only.",
         compression_robustness: "Text-only; Devanagari/OCR errors propagate into classification.",
         reproduce_cmd: "python prototype/train_hinglish_intent.py",
+      };
+    case "SHARED_CONTACT_LINK":
+    case "SHARED_IMEI_LINK":
+    case "CO_LOCATED_TOWER_LINK":
+    case "CALL_BEFORE_TXN_LINK":
+    case "POSSIBLE_AMOUNT_MATCH":
+      return {
+        method: "Deterministic cross-evidence linker (10-digit phone, IMEI, 60-min CGI sector, 30-min call→txn, 48h fuzzy amount)",
+        model_version: "sakshyatrace-crosslink-v1.0",
+        training_data: "None (exact deterministic rules)",
+        measured_error_note:
+          "Zero ML hallucination; temporal/tower links carry circumstantial false-positive risk and assumed-IST caveats.",
+        compression_robustness: "Applies to structured CSV/XLSX/JSON/XML records across all sheets.",
+        reproduce_cmd: "node scripts/privacy_audit.mjs",
       };
     default:
       return {

@@ -22,13 +22,23 @@ interface CaseSeedData {
 const CASE_SEED = caseSeedRaw as CaseSeedData;
 const ALLOWED_UPLOAD_EXTS = new Set([
   ".csv",
+  ".tsv",
   ".xlsx",
   ".xls",
+  ".ods",
   ".txt",
   ".pdf",
+  ".docx",
+  ".eml",
+  ".json",
+  ".jsonl",
+  ".xml",
+  ".zip",
   ".jpg",
   ".jpeg",
   ".png",
+  ".webp",
+  ".bmp",
   ".wav",
   ".mp4",
   ".mov",
@@ -509,6 +519,14 @@ export async function saveUploadedArtifact(
   const seedBank =
     caseId === CASE_SEED.case_id ? buildWorkspaceBankLedger(caseId, []) : new Map<string, BankLedgerEntry>();
   const batch = await scanArtifactBatch(rawInputs, seedBank);
+
+  if (batch.expandedBytesByFileId) {
+    for (const [fid, u8] of Object.entries(batch.expandedBytesByFileId)) {
+      if (!rawBytesByFileId.has(fid)) {
+        rawBytesByFileId.set(fid, Buffer.from(u8));
+      }
+    }
+  }
 
   const newEf = batch.files.find((f) => f.file_id === newFileId);
   if (!newEf) {

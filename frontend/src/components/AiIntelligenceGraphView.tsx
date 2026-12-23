@@ -54,13 +54,22 @@ function getMatrixCol(f: Finding): MatrixColId {
   if (!f.is_alert) return "CONTROL";
   if (f.category === "EVIDENCE_FIREWALL_ALERT") return "FIREWALL";
   if (f.category.startsWith("ENF_")) return "ENF";
-  if (f.category === "TIMELINE_GAP" || f.category === "AMBIGUOUS_TZ") return "TIMELINE";
+  if (
+    f.category === "TIMELINE_GAP" ||
+    f.category === "AMBIGUOUS_TZ" ||
+    f.category === "CO_LOCATED_TOWER_LINK" ||
+    f.category === "CALL_BEFORE_TXN_LINK"
+  ) {
+    return "TIMELINE";
+  }
   if (
     f.category === "METADATA_TAMPER" ||
     f.category === "PIXEL_FORENSIC_ANOMALY" ||
     f.category === "AI_PROVENANCE_INDICATOR" ||
     f.category === "AI_SEMANTIC_LEAD" ||
-    f.category === "INVOICE_MATH_MISMATCH"
+    f.category === "INVOICE_MATH_MISMATCH" ||
+    f.category === "SHARED_IMEI_LINK" ||
+    f.category === "SHARED_CONTACT_LINK"
   ) {
     return "TAMPER_AI";
   }
