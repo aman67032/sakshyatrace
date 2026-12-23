@@ -61,22 +61,38 @@ export function CaseStoryOverview({
     };
   }, [events, files]);
 
+  // Key anomaly plain-English labels (top 3 alerts)
+  const keyAnomalies = useMemo(() => {
+    const labelFor = (cat: string, summary: string) => {
+      const c = cat.toUpperCase();
+      if (c === "AMBIGUOUS_TZ") return "Call record is missing its timezone";
+      if (c === "CONTRADICTION") return "Chat claims conflict with bank ledger";
+      if (c === "CODED_SLANG_CLAIM") return "Coded money term needs human check";
+      if (c === "METADATA_TAMPER") return "Document metadata shows post-creation edits";
+      if (c === "ENF_SPLICE_DETECTED") return "50 Hz audio discontinuity suggests splice";
+      return summary.length > 68 ? `${summary.slice(0, 65)}…` : summary;
+    };
+    const alerts = findings.filter((f) => f.is_alert);
+    const list = (alerts.length > 0 ? alerts : findings).slice(0, 3);
+    return list.map((f) => labelFor(f.category, f.summary));
+  }, [findings]);
+
   // Brief text for one-click Copy Brief
   const briefText = useMemo(() => {
-    const reviewed = findings.filter((f) => f.review_decision).length;
-    const topIssues = findings
+    const keyParties = topParties
       .slice(0, 3)
-      .map((f) => `- ${f.category}: ${f.summary}`)
-      .join("\n");
+      .map(([name, count]) => `${name} (${count} records)`)
+      .join(", ");
     return [
-      `INVESTIGATOR CASE BRIEF — ${data.case_id}`,
-      `Files: ${files.length} | Events: ${events.length} | Alerts: ${alertCount} | Entities: ${entityCount} | Reviewed: ${reviewed}/${findings.length}`,
-      `Audit Chain: ${data.audit_chain_valid ? "Valid" : "Tampered"}`,
-      "",
-      "Key Findings:",
-      topIssues || "- No findings recorded.",
+      `INVESTIGATOR CASE BRIEF (AUTO-GENERATED FROM EVIDENCE)`,
+      `Case ${data.case_id}: ${files.length} vaulted file(s) containing ${events.length} indexed record(s), ${entityCount} linked entity/contact(s), and ${alertCount} alert(s) requiring officer review.`,
+      keyParties
+        ? `Key Number(s) / Party(ies) of Interest (highest activity — verify subscriber KYC before attributing fault): ${keyParties}.`
+        : "Key Number(s) / Party(ies) of Interest: None extracted yet.",
+      `Key anomalies to verify: ${keyAnomalies.join(" · ") || "None flagged yet."}`,
+      `Recommended next step: Review and Confirm/Reject findings in Evidence & Review to seal the BSA Sec. 63(4) hash chain.`,
     ].join("\n");
-  }, [data, files.length, events.length, alertCount, entityCount, findings]);
+  }, [data.case_id, files.length, events.length, entityCount, alertCount, topParties, keyAnomalies]);
 
   const handleCopyBrief = async () => {
     try {
@@ -113,31 +129,55 @@ export function CaseStoryOverview({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
-      {/* Compact INVESTIGATOR CASE BRIEF */}
-      <section className="rounded-lg border-[1.5px] border-[#BFD3E6] bg-[#F4F1EA] p-5 sm:p-6">
+      {/* Full Auto-Generated INVESTIGATOR CASE BRIEF at start of case */}
+      <section className="rounded-lg border border-[#BFD3E6] bg-[#E5EEF6]/65 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-3xl">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#455972]">
-              Investigator Case Brief · {data.case_id}
+          <div className="max-w-4xl">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
+              Investigator Case Brief (Auto-Generated From Evidence)
             </p>
-            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#0B1F3B] sm:text-3xl">
-              Case Overview &amp; Story
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#223854]">
-              {files.length} locked source files produced {events.length} timeline events and{" "}
-              {findings.length} reviewable findings ({alertCount} alerts). Audit hash chain is{" "}
-              <strong className="font-semibold text-[#0B1F3B]">
-                {data.audit_chain_valid ? "valid" : "tampered"}
-              </strong>
-              . Open Evidence &amp; Review to inspect files, filter entities, and confirm or reject
-              each alert.
-            </p>
+            <div className="mt-3 flex flex-col gap-2 text-sm leading-relaxed text-[#223854]">
+              <p>
+                Case <strong className="font-mono text-[#0B1F3B]">{data.case_id}</strong>:{" "}
+                <strong className="text-[#0B1F3B]">{files.length}</strong> vaulted file(s) containing{" "}
+                <strong className="text-[#0B1F3B]">{events.length}</strong> indexed record(s),{" "}
+                <strong className="text-[#0B1F3B]">{entityCount}</strong> linked entity/contact(s),
+                and <strong className="text-[#940400]">{alertCount}</strong> alert(s) requiring
+                officer review.
+              </p>
+              {topParties.length > 0 && (
+                <p>
+                  <strong className="font-semibold text-[#0B1F3B]">
+                    Key Number(s) / Party(ies) of Interest
+                  </strong>{" "}
+                  (highest activity — verify subscriber KYC before attributing fault):{" "}
+                  {topParties
+                    .slice(0, 3)
+                    .map(([name, count]) => `${name} (${count} records)`)
+                    .join(", ")}
+                  .
+                </p>
+              )}
+              <p>
+                <strong className="font-semibold text-[#0B1F3B]">Key anomalies to verify:</strong>{" "}
+                {keyAnomalies.length > 0 ? keyAnomalies.join(" · ") : "None flagged yet."}
+              </p>
+              <p>
+                <strong className="font-semibold text-[#0B1F3B]">Recommended next step:</strong>{" "}
+                Review and Confirm/Reject findings in Evidence &amp; Review to seal the BSA Sec.
+                63(4) hash chain (audit chain currently{" "}
+                <strong className={data.audit_chain_valid ? "text-[#0B1F3B]" : "text-[#940400]"}>
+                  {data.audit_chain_valid ? "valid" : "tampered"}
+                </strong>
+                ).
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => void handleCopyBrief()}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-md border-[1.5px] border-[#BFD3E6] bg-[#BFD3E6] px-4 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-4 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? "Brief copied" : "Copy Brief"}</span>
@@ -154,9 +194,17 @@ export function CaseStoryOverview({
           ].map((kpi) => (
             <div
               key={kpi.label}
-              className="inline-flex items-baseline gap-2 rounded-md border-[1.5px] border-[#BFD3E6] bg-[#E5EEF6] px-3.5 py-2"
+              className={`inline-flex items-baseline gap-2 rounded-md border px-3.5 py-2 ${
+                kpi.label === "Alerts" && kpi.value > 0
+                  ? "border-[#940400]/45 bg-[#F9E6E5]"
+                  : "border-[#BFD3E6] bg-[#F4F1EA]"
+              }`}
             >
-              <span className="font-mono text-base font-bold text-[#0B1F3B] tabular-nums">
+              <span
+                className={`font-mono text-base font-bold tabular-nums ${
+                  kpi.label === "Alerts" && kpi.value > 0 ? "text-[#940400]" : "text-[#0B1F3B]"
+                }`}
+              >
                 {kpi.value}
               </span>
               <span className="text-xs font-semibold text-[#223854]">{kpi.label}</span>
