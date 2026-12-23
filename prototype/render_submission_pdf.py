@@ -186,6 +186,7 @@ def build_pdf() -> None:
     S.append(Paragraph("Members: Aman Pratap Singh, Rashi Katiyar, Arihant Jain, Shagun Khandal", st_author))
     S.append(Paragraph("Contact: ashutoshyadav@jklu.edu.in &nbsp;|&nbsp; +91 92590 68512", st_author))
     S.append(Paragraph("Live Prototype: <font face='Courier' size='9.5'>https://sakshyatrace-7uct.vercel.app</font>", st_author))
+    S.append(Paragraph("GitHub Repository: <font face='Courier' size='9.5'>https://github.com/aman67032/sakshyatrace</font>", st_author))
     S.append(Paragraph("December 23, 2026", st_date))
 
     S.append(Paragraph("Abstract", st_abs_hdr))
