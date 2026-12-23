@@ -91,6 +91,7 @@ export function EvidenceBoardView({
   const [entityKindFilter, setEntityKindFilter] = useState<"ALL" | MinedEntity["kind"]>("ALL");
   const [showAllEntities, setShowAllEntities] = useState(false);
   const [findingFilter, setFindingFilter] = useState<"ALL" | "ALERTS" | "INFO">("ALL");
+  const [briefCopied, setBriefCopied] = useState(false);
   const [edges, setEdges] = useState<BoardEdge[]>([]);
   const [svgSize, setSvgSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
@@ -250,6 +251,45 @@ export function EvidenceBoardView({
     const maxContactCount = topContacts[0]?.eventCount ?? 1;
     return { alertCount, imeiCount: imeiSet.size, sheetsCount, topContacts, maxContactCount };
   }, [entities, findings]);
+
+  const investigatorBrief = useMemo(() => {
+    const sheetsNote =
+      caseStats.sheetsCount > 0 ? ` across ${caseStats.sheetsCount} Excel sheet(s)` : "";
+    const overviewLine = `Case ${data.case_id}: ${files.length} vaulted file(s)${sheetsNote} containing ${events.length.toLocaleString("en-IN")} indexed record(s), ${entities.length.toLocaleString("en-IN")} linked entity/contact(s), and ${caseStats.alertCount} alert(s) requiring officer review.`;
+
+    const leadContacts = caseStats.topContacts.slice(0, 3);
+    const leadsLine =
+      leadContacts.length > 0
+        ? `Key Number(s) / Party(ies) of Interest (highest activity — verify subscriber KYC before attributing fault): ${leadContacts
+            .map((c) => `${c.label} (${c.eventCount.toLocaleString("en-IN")} records)`)
+            .join(", ")}.`
+        : "No recurring contact/party numbers extracted yet.";
+
+    const imeiLine =
+      caseStats.imeiCount > 1
+        ? `Device Alert: ${caseStats.imeiCount} unique IMEIs were observed — this indicates possible SIM swapping or multiple handsets and warrants operator KYC / CAF verification.`
+        : caseStats.imeiCount === 1
+          ? "Device Check: 1 unique IMEI observed across the indexed call records."
+          : null;
+
+    const topAlerts = findings
+      .filter((f) => f.is_alert)
+      .slice(0, 3)
+      .map((f) => humanizeFinding(f).title);
+
+    const copyText = [
+      `SAKSHYATRACE INVESTIGATOR BRIEF (${data.case_id})`,
+      overviewLine,
+      leadsLine,
+      imeiLine,
+      topAlerts.length > 0 ? `Top Alerts: ${topAlerts.join(" | ")}` : "Top Alerts: None flagged yet.",
+      `Next Step: ${nextRecommendation}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    return { overviewLine, leadsLine, imeiLine, topAlerts, copyText };
+  }, [data.case_id, files.length, events.length, entities.length, caseStats, findings, nextRecommendation]);
 
   const filteredEntities = useMemo(() => {
     const q = entitySearch.trim().toLowerCase();
@@ -607,6 +647,47 @@ export function EvidenceBoardView({
           {/* Police Case Overview & Top Contacts Bar Chart */}
           {files.length > 0 && (
             <div className="mb-4 rounded-lg border border-[#BFD3E6] bg-[#FFFFFF] p-4">
+              {/* Auto-generated Plain-English Investigator Brief */}
+              <div className="mb-3 rounded-md border border-[#0B1F3B]/20 bg-[#E5EEF6]/60 p-3">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3B]">
+                    Investigator Case Brief (Auto-Generated from Evidence)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(investigatorBrief.copyText);
+                      setBriefCopied(true);
+                      setTimeout(() => setBriefCopied(false), 1800);
+                    }}
+                    className="rounded border border-[#0B1F3B]/30 bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#0B1F3B] hover:border-[#0B1F3B]"
+                  >
+                    {briefCopied ? "Copied!" : "Copy Brief"}
+                  </button>
+                </div>
+                <p className="text-xs leading-relaxed text-[#0B1F3B]">
+                  {investigatorBrief.overviewLine}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#223854]">
+                  {investigatorBrief.leadsLine}
+                </p>
+                {investigatorBrief.imeiLine && (
+                  <p className="mt-1 text-xs font-medium leading-relaxed text-[#991b1b]">
+                    {investigatorBrief.imeiLine}
+                  </p>
+                )}
+                {investigatorBrief.topAlerts.length > 0 && (
+                  <p className="mt-1 text-xs leading-relaxed text-[#223854]">
+                    <span className="font-semibold text-[#0B1F3B]">Key anomalies to verify: </span>
+                    {investigatorBrief.topAlerts.join(" · ")}
+                  </p>
+                )}
+                <p className="mt-1 text-[11px] text-[#455972]">
+                  <span className="font-semibold text-[#0B1F3B]">Recommended next step: </span>
+                  {nextRecommendation}
+                </p>
+              </div>
+
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <div className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2">
                   <div className="font-mono text-[10px] font-semibold uppercase text-[#455972]">Files</div>
