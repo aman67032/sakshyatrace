@@ -365,7 +365,7 @@ export async function recordReviewDecision(
     throw new Error("Pipe character '|' is reserved in the SHA-256 hash-chain ledger.");
   }
 
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     const latest = await sql`
       SELECT entry_hash FROM review_decisions
       WHERE workspace_id = ${workspaceId}
@@ -373,7 +373,7 @@ export async function recordReviewDecision(
     `;
     const prevHash = latest.length > 0 ? String(latest[0].entry_hash) : "GENESIS_00000000";
     const decidedAt = new Date().toISOString();
-    const decisionId = `DEC-${sha256Hex(`${workspaceId}:${findingId}:${decidedAt}:${attempt}`).slice(0, 10)}`;
+    const decisionId = `DEC-${sha256Hex(`${workspaceId}:${findingId}:${decidedAt}:${attempt}:${Math.random()}`).slice(0, 10)}`;
     const payload = `${decisionId}|${findingId}|${reviewerId}|${action}|${cleanNote}|${decidedAt}|${prevHash}`;
     const entryHash = sha256Hex(payload);
 
@@ -406,7 +406,8 @@ export async function recordReviewDecision(
     } catch (err) {
       const code = (err as { code?: string })?.code;
       const msg = err instanceof Error ? err.message : "";
-      if ((code === "23505" || msg.includes("duplicate key")) && attempt < 3) {
+      if ((code === "23505" || msg.includes("duplicate key")) && attempt < 9) {
+        await new Promise((r) => setTimeout(r, 25 + Math.floor(Math.random() * 55)));
         continue;
       }
       throw err;

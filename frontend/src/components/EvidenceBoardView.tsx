@@ -93,6 +93,7 @@ export function EvidenceBoardView({
   const [findingFilter, setFindingFilter] = useState<"ALL" | "ALERTS" | "INFO">("ALL");
   const [cdrIntelTab, setCdrIntelTab] = useState<"IMEI" | "CONTACTS" | "CIRCLES" | "TOWERS">("IMEI");
   const [briefCopied, setBriefCopied] = useState(false);
+  const [savingFindingId, setSavingFindingId] = useState<string | null>(null);
   const [edges, setEdges] = useState<BoardEdge[]>([]);
   const [svgSize, setSvgSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
@@ -1298,28 +1299,54 @@ export function EvidenceBoardView({
                       onClick={(e) => e.stopPropagation()}
                     >
                       {dec ? (
-                        <span className="rounded border border-[#BFD3E6] bg-[#E5EEF6] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#0B1F3B]">
-                          {dec}
+                        <span
+                          className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
+                            dec === "CONFIRMED"
+                              ? "border-[#0F766E]/40 bg-[#ecfdf5] text-[#0F766E]"
+                              : dec === "REJECTED_FALSE_ALARM" || dec === "DISMISSED_BENIGN"
+                                ? "border-[#991b1b]/35 bg-[#fef2f2] text-[#991b1b]"
+                                : "border-[#BFD3E6] bg-[#E5EEF6] text-[#0B1F3B]"
+                          }`}
+                        >
+                          {dec === "CONFIRMED"
+                            ? "✓ Confirmed"
+                            : dec === "REJECTED_FALSE_ALARM"
+                              ? "✕ Rejected"
+                              : dec.replace(/_/g, " ")}
                         </span>
                       ) : (
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            disabled={busy}
-                            onClick={() => void onReview(fnd.finding_id, "CONFIRMED")}
+                            disabled={busy || savingFindingId === fnd.finding_id}
+                            onClick={async () => {
+                              setSavingFindingId(fnd.finding_id);
+                              try {
+                                await onReview(fnd.finding_id, "CONFIRMED");
+                              } finally {
+                                setSavingFindingId(null);
+                              }
+                            }}
                             className="inline-flex h-7 items-center gap-1 rounded bg-[#0B1F3B] px-2.5 text-[11px] font-semibold text-[#F4F1EA] hover:bg-[#14325B] disabled:opacity-50"
                           >
                             <Check className="h-3 w-3" />
-                            Confirm
+                            {savingFindingId === fnd.finding_id ? "Saving…" : "Confirm"}
                           </button>
                           <button
                             type="button"
-                            disabled={busy}
-                            onClick={() => void onReview(fnd.finding_id, "REJECTED_FALSE_ALARM")}
+                            disabled={busy || savingFindingId === fnd.finding_id}
+                            onClick={async () => {
+                              setSavingFindingId(fnd.finding_id);
+                              try {
+                                await onReview(fnd.finding_id, "REJECTED_FALSE_ALARM");
+                              } finally {
+                                setSavingFindingId(null);
+                              }
+                            }}
                             className="inline-flex h-7 items-center gap-1 rounded border border-[#991b1b]/40 bg-[#fef2f2] px-2.5 text-[11px] font-semibold text-[#991b1b] hover:bg-[#991b1b] hover:text-[#F4F1EA] disabled:opacity-50"
                           >
                             <X className="h-3 w-3" />
-                            Reject
+                            {savingFindingId === fnd.finding_id ? "Saving…" : "Reject"}
                           </button>
                         </div>
                       )}
