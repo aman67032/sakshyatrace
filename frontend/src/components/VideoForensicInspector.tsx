@@ -517,23 +517,31 @@ export function VideoForensicInspector({
       .map((p) => `L ${p.x.toFixed(1)},${p.y.toFixed(1)}`)
       .join(" ")} L ${pts[pts.length - 1].x.toFixed(1)},${plotBottom} Z`;
 
-    // Nearest frequency reading to current video playhead
-    let nearestIdx = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < times.length; i++) {
-      const d = Math.abs(times[i] - currentTime);
-      if (d < bestDist) {
-        bestDist = d;
-        nearestIdx = i;
+    // Nearest frequency reading to current video playhead (only inside analyzed window)
+    const lastT = times[times.length - 1] ?? 0;
+    if (currentTime <= lastT + 2.0) {
+      let nearestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < times.length; i++) {
+        const d = Math.abs(times[i] - currentTime);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestIdx = i;
+        }
       }
+      currentHz = freqs[nearestIdx] ?? null;
+    } else {
+      currentHz = null;
     }
-    currentHz = freqs[nearestIdx] ?? null;
   }
 
   const nominal50Y =
     plotBottom - ((50.0 - fMin) / Math.max(0.01, fMax - fMin)) * plotH;
   const playheadPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
-  const playheadX = plotLeft + (playheadPct / 100) * plotW;
+  const playheadX = plotLeft + Math.min(1, Math.max(0, currentTime / Math.max(1, tMax))) * plotW;
+  const lastAnalyzedSec = times.length >= 2 ? times[times.length - 1] : 0;
+  const capTruncated = duration > 0 && lastAnalyzedSec > 0 && lastAnalyzedSec < duration - 5;
+  const capX = plotLeft + Math.min(1, Math.max(0, lastAnalyzedSec / Math.max(1, tMax))) * plotW;
 
   const avCrossCheck = opticalResult
     ? crossCheckAudioOpticalEnf({
@@ -883,10 +891,15 @@ export function VideoForensicInspector({
               <span className="font-mono text-[#334155] tabular-nums">
                 Now:{" "}
                 <strong className="text-[#1a3e6f]">
-                  {currentHz !== null ? `${currentHz.toFixed(4)} Hz` : "—"}
+                  {currentHz !== null
+                    ? `${currentHz.toFixed(4)} Hz`
+                    : capTruncated
+                      ? "Beyond cap"
+                      : "—"}
                 </strong>{" "}
                 · Range {Math.min(...freqs).toFixed(3)}–{Math.max(...freqs).toFixed(3)} Hz · SNR{" "}
                 {enfResult?.snrDbMedian ?? 0} dB
+                {capTruncated ? ` · 0–${Math.round(lastAnalyzedSec)}s analyzed` : ""}
                 {enfResult && enfResult.splices.length > 0
                   ? ` · ${enfResult.splices.length} jump${enfResult.splices.length === 1 ? "" : "s"}`
                   : ""}
@@ -906,7 +919,7 @@ export function VideoForensicInspector({
               const rect = e.currentTarget.getBoundingClientRect();
               const relX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 560;
               const frac = Math.max(0, Math.min(1, (relX - plotLeft) / plotW));
-              seekTo(frac * duration);
+              seekTo(Math.min(duration, frac * Math.max(duration, tMax)));
             }}
           >
             {/* Horizontal gridlines & Y-axis Hz ticks */}
@@ -945,6 +958,38 @@ export function VideoForensicInspector({
 
             {svgPath ? (
               <>
+                {capTruncated && (
+                  <g>
+                    <rect
+                      x={capX}
+                      y={plotTop}
+                      width={Math.max(0, plotRight - capX)}
+                      height={plotH}
+                      fill="#cbd5e1"
+                      fillOpacity="0.28"
+                    />
+                    <line
+                      x1={capX}
+                      y1={plotTop}
+                      x2={capX}
+                      y2={plotBottom}
+                      stroke="#64748b"
+                      strokeWidth="1"
+                      strokeDasharray="3 3"
+                    />
+                    <text
+                      x={Math.min(plotRight - 6, capX + 8)}
+                      y={plotTop + 14}
+                      fontSize="8.5"
+                      fill="#475569"
+                      fontFamily="monospace"
+                    >
+                      {plotRight - capX > 155
+                        ? `Browser PCM cap (~${Math.round(lastAnalyzedSec)}s)`
+                        : "Cap"}
+                    </text>
+                  </g>
+                )}
                 <path d={svgAreaPath} fill="#0f172a" fillOpacity="0.10" />
                 <polyline
                   fill="none"
