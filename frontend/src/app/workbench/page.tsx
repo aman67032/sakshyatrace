@@ -8,6 +8,8 @@ import type { CasePayload, ReviewDecision } from "@/lib/types";
 import { EASE_OUT } from "@/lib/motion";
 import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry, type RawArtifactInput } from "@/lib/forensicScanner";
 import { EvidenceBoardView } from "@/components/EvidenceBoardView";
+import { CaseStoryOverview } from "@/components/CaseStoryOverview";
+import { EvidenceReviewWorkspace } from "@/components/EvidenceReviewWorkspace";
 import { CalmWorkbenchTriage } from "@/components/CalmWorkbenchTriage";
 import { MoneyTrailView } from "@/components/MoneyTrailView";
 import { FullTimelineView } from "@/components/FullTimelineView";
@@ -37,6 +39,7 @@ export default function WorkbenchPage() {
   const [newlyUnlockedIds, setNewlyUnlockedIds] = useState<Set<string>>(new Set());
   const [lastUploadedName, setLastUploadedName] = useState<string | null>(null);
   const [inspectFindingId, setInspectFindingId] = useState<string | undefined>(undefined);
+  const [graphFilter, setGraphFilter] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -432,7 +435,7 @@ export default function WorkbenchPage() {
     activeTab === "MONEY_TRAIL" || activeTab === "GRAPH" || activeTab === "TIMELINE";
 
   return (
-    <div className="min-h-[100dvh] bg-[#ECE8DF] text-[#0B1F3B]">
+    <div className="min-h-[100dvh] bg-[#F4F1EA] text-[#0B1F3B]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-[#0B1F3B] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#F4F1EA]"
@@ -440,8 +443,9 @@ export default function WorkbenchPage() {
         Skip to content
       </a>
 
-      {/* Single Clean Workbench Top Bar */}
-      <header className="border-b border-[#BFD3E6] bg-[#F4F1EA] lg:sticky lg:top-0 lg:z-30">
+      {/* Workbench sub-bar (shown only inside secondary Tools / Proof views to eliminate duplicate chrome on Page 1 & Page 2) */}
+      {data && activeTab !== "BOARD" && activeTab !== "FILES" && (
+      <header className="border-b-[1.5px] border-[#0B1F3B] bg-[#F4F1EA] lg:sticky lg:top-0 lg:z-30">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 lg:px-6">
           {/* Left: Case Context + Chain Status */}
           <div className="flex flex-wrap items-center gap-2">
@@ -627,6 +631,7 @@ export default function WorkbenchPage() {
           </div>
         </div>
       </header>
+      )}
 
       {/* Destructive Confirmation Dialog */}
       <dialog
@@ -874,16 +879,10 @@ export default function WorkbenchPage() {
               transition={{ duration: prefersReducedMotion ? 0.01 : 0.12, ease: EASE_OUT }}
             >
               {activeTab === "BOARD" && (
-                <EvidenceBoardView
+                <CaseStoryOverview
                   data={data}
-                  busy={busy}
-                  newlyUnlockedIds={newlyUnlockedIds}
-                  lastUploadedName={lastUploadedName}
-                  onUploadFiles={handleUploadFiles}
-                  onReview={async (findingId, decision, reason) => {
-                    await handleSubmitReview(findingId, decision, reason ?? "");
-                  }}
-                  onInspectFinding={(fid) => {
+                  onOpenEvidence={() => setActiveTab("FILES")}
+                  onJumpToProblem={(fid) => {
                     setInspectFindingId(fid);
                     setActiveTab("ISSUES");
                   }}
@@ -907,20 +906,78 @@ export default function WorkbenchPage() {
                 <MoneyTrailView events={data.events} findings={data.findings} caseId={data.case_id} />
               )}
               {activeTab === "GRAPH" && (
-                <AiIntelligenceGraphView
-                  files={data.evidence_files}
-                  findings={data.findings}
-                  events={data.events}
-                  onSelectFinding={() => setActiveTab("ISSUES")}
-                />
+                <div className="flex flex-col gap-3">
+                  {graphFilter && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border-[1.5px] border-[#0B1F3B] bg-[#E5EEF6] px-4 py-2 text-xs text-[#0B1F3B]">
+                      <span>
+                        <strong className="font-semibold">Pre-filtered from Tree / Entity:</strong>{" "}
+                        <span className="font-mono font-bold">{graphFilter}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setGraphFilter(null)}
+                        className="rounded border border-[#0B1F3B] bg-[#F4F1EA] px-2 py-0.5 text-[11px] font-semibold hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
+                      >
+                        Clear filter
+                      </button>
+                    </div>
+                  )}
+                  <AiIntelligenceGraphView
+                    files={
+                      graphFilter
+                        ? data.evidence_files.filter(
+                            (f) =>
+                              f.original_name.toLowerCase().includes(graphFilter.toLowerCase()) ||
+                              data.findings.some(
+                                (fd) =>
+                                  fd.evidence_pointers?.some((p) => p.file_id === f.file_id) &&
+                                  fd.summary.toLowerCase().includes(graphFilter.toLowerCase())
+                              )
+                          )
+                        : data.evidence_files
+                    }
+                    findings={
+                      graphFilter
+                        ? data.findings.filter(
+                            (fd) =>
+                              fd.summary.toLowerCase().includes(graphFilter.toLowerCase()) ||
+                              fd.evidence_pointers?.some((p) => {
+                                const f = data.evidence_files.find((x) => x.file_id === p.file_id);
+                                return f?.original_name
+                                  .toLowerCase()
+                                  .includes(graphFilter.toLowerCase());
+                              })
+                          )
+                        : data.findings
+                    }
+                    events={data.events}
+                    onSelectFinding={(fid) => {
+                      setInspectFindingId(fid);
+                      setActiveTab("ISSUES");
+                    }}
+                  />
+                </div>
               )}
               {activeTab === "TIMELINE" && <FullTimelineView events={data.events} />}
               {activeTab === "FILES" && (
-                <FilesVaultTwoCol
-                  files={data.evidence_files}
-                  findings={data.findings}
+                <EvidenceReviewWorkspace
+                  data={data}
                   busy={busy}
+                  onBackToOverview={() => setActiveTab("BOARD")}
                   onUploadFiles={handleUploadFiles}
+                  onReview={async (findingId, action, note) => {
+                    await handleSubmitReview(findingId, action, note ?? "");
+                  }}
+                  onInspectProof={(fid) => {
+                    setInspectFindingId(fid);
+                    setActiveTab("ISSUES");
+                  }}
+                  onOpenTool={(tool, filter) => {
+                    if (tool === "GRAPH") {
+                      setGraphFilter(filter ?? null);
+                    }
+                    setActiveTab(tool);
+                  }}
                 />
               )}
               {activeTab === "AUDIT" && (
