@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import type { CasePayload, ReviewDecision } from "@/lib/types";
+import { StepFooterBar } from "@/components/StepFooterBar";
 
 interface EvidenceReviewWorkspaceProps {
   data: CasePayload;
@@ -215,85 +216,32 @@ export function EvidenceReviewWorkspace({
         }}
       />
 
-      {/* Clean Single Top Bar (no duplicate SakshyaTrace logo, distinct warm shaded surface) */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#BFD3E6] bg-[#F4F1EA] px-5 py-4">
-        <div className="flex flex-wrap items-center gap-3.5">
-          <button
-            type="button"
-            onClick={onBackToOverview}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#BFD3E6] bg-[#BFD3E6] px-3.5 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#0B1F3B] hover:text-[#F4F1EA]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Case Overview</span>
-          </button>
-
-          <div className="flex flex-col">
-            <span className="font-mono text-xs font-bold tracking-tight text-[#0B1F3B]">
-              {data.case_id}
-            </span>
-            <span className="text-[11px] text-[#223854]">
-              {reviewedCount} of {findings.length} reviewed ({reviewPct}%)
-            </span>
-          </div>
-
-          {/* Visual review progress bar */}
-          <div className="hidden h-2.5 w-32 overflow-hidden rounded-full border border-[#BFD3E6] bg-[#F4F1EA] sm:block">
+      {/* Compact action strip (no duplicate case ID / Back / Tools chrome) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs font-semibold text-[#0B1F3B]">
+            {reviewedCount} of {findings.length} reviewed ({reviewPct}%)
+          </span>
+          <div className="hidden h-2 w-28 overflow-hidden rounded-full border border-[#BFD3E6] bg-[#E5EEF6] sm:block">
             <div
               className="h-full bg-[#0B1F3B] transition-all duration-300"
               style={{ width: `${reviewPct}%` }}
             />
           </div>
+          <span className="text-[11px] text-[#455972]">
+            Confirm or reject each finding, then continue to the Link Graph.
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => uploadRef.current?.click()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#BFD3E6] bg-[#0B1F3B] px-4 text-xs font-semibold text-[#F4F1EA] transition-colors hover:bg-[#14325B] disabled:opacity-50"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>{busy ? "Uploading…" : "Upload Evidence"}</span>
-          </button>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setToolsOpen((v) => !v)}
-              aria-expanded={toolsOpen}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] px-3.5 text-xs font-semibold text-[#0B1F3B] transition-colors hover:bg-[#BFD3E6]"
-            >
-              <span>Tools</span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${toolsOpen ? "rotate-180" : ""}`}
-              />
-            </button>
-            {toolsOpen && (
-              <div className="absolute right-0 z-30 mt-2 flex w-48 flex-col gap-0.5 rounded-lg border border-[#BFD3E6] bg-[#F4F1EA] p-1">
-                {(
-                  [
-                    ["MONEY_TRAIL", "Money Trail"],
-                    ["GRAPH", "Link Graph"],
-                    ["TIMELINE", `Timeline (${events.length})`],
-                    ["AUDIT", `Report & Export (${reviews.length})`],
-                  ] as const
-                ).map(([tool, label]) => (
-                  <button
-                    key={tool}
-                    type="button"
-                    onClick={() => {
-                      setToolsOpen(false);
-                      onOpenTool(tool);
-                    }}
-                    className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-[#0B1F3B] hover:bg-[#BFD3E6]"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => uploadRef.current?.click()}
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#0B1F3B] px-3.5 text-xs font-semibold text-[#F4F1EA] transition-colors hover:bg-[#14325B] disabled:opacity-50"
+        >
+          <Upload className="h-3.5 w-3.5" />
+          <span>{busy ? "Uploading…" : "Upload Evidence"}</span>
+        </button>
       </div>
 
       {/* Three Spacious Balanced Columns (shaded #EAE4D7 containers, crisp #F4F1EA cards inside) */}
@@ -703,6 +651,14 @@ export function EvidenceReviewWorkspace({
           </div>
         )}
       </section>
+
+      <StepFooterBar
+        prevLabel="1. Brief"
+        onPrev={onBackToOverview}
+        statusNote={`${reviewedCount}/${findings.length} reviewed`}
+        nextLabel="Next: 3. Link Graph"
+        onNext={() => onOpenTool("GRAPH")}
+      />
     </div>
   );
 }

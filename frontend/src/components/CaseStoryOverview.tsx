@@ -311,9 +311,9 @@ export function CaseStoryOverview({
         <button
           type="button"
           onClick={onOpenEvidence}
-          className="inline-flex min-h-[48px] items-center gap-2.5 rounded-md border-[1.5px] border-[#BFD3E6] bg-[#0B1F3B] px-6 text-sm font-bold text-[#F4F1EA] transition-colors hover:bg-[#14325B]"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[#0B1F3B] px-5 text-sm font-semibold text-[#F4F1EA] transition-colors hover:bg-[#14325B]"
         >
-          <span>Open Evidence &amp; Review</span>
+          <span>Next: 2. Evidence (Files, Entities &amp; Problems)</span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>

@@ -10,6 +10,7 @@ import { scanArtifactBatch, sha256Bytes, type BankLedgerEntry, type RawArtifactI
 import { EvidenceBoardView } from "@/components/EvidenceBoardView";
 import { CaseStoryOverview } from "@/components/CaseStoryOverview";
 import { EvidenceReviewWorkspace } from "@/components/EvidenceReviewWorkspace";
+import { StepFooterBar } from "@/components/StepFooterBar";
 import { CalmWorkbenchTriage } from "@/components/CalmWorkbenchTriage";
 import { MoneyTrailView } from "@/components/MoneyTrailView";
 import { FullTimelineView } from "@/components/FullTimelineView";
@@ -88,16 +89,18 @@ export default function WorkbenchPage() {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [toolsOpen]);
 
-  // Let the global navbar "Back" button step back through workbench views before leaving /workbench
+  // Let the global navbar "Back" button step cleanly backwards: Report -> Link Graph -> Evidence -> Brief
   useEffect(() => {
     const onGlobalBack = (e: Event) => {
       if (!data) return;
-      if (
-        activeTab === "ISSUES" ||
-        activeTab === "MONEY_TRAIL" ||
+      if (activeTab === "AUDIT") {
+        e.preventDefault();
+        setActiveTab("GRAPH");
+      } else if (
         activeTab === "GRAPH" ||
+        activeTab === "MONEY_TRAIL" ||
         activeTab === "TIMELINE" ||
-        activeTab === "AUDIT"
+        activeTab === "ISSUES"
       ) {
         e.preventDefault();
         setActiveTab("FILES");
@@ -114,7 +117,7 @@ export default function WorkbenchPage() {
     const nav = navRef.current;
     const pill = indicatorRef.current;
     const isStepTab =
-      activeTab === "BOARD" || activeTab === "FILES" || activeTab === "ISSUES" || activeTab === "AUDIT";
+      activeTab === "BOARD" || activeTab === "FILES" || activeTab === "GRAPH" || activeTab === "AUDIT";
     const btn = isStepTab ? tabBtnRefs.current[activeTab] : null;
     if (!nav || !pill || !btn) {
       if (pill) pill.style.opacity = "0";
@@ -531,9 +534,9 @@ export default function WorkbenchPage() {
               />
               {(
                 [
-                  ["BOARD", "1. Board"],
-                  ["FILES", `2. Files${data ? ` (${data.metrics.files_count})` : ""}`],
-                  ["ISSUES", `3. Problems${data ? ` (${data.metrics.findings_count})` : ""}`],
+                  ["BOARD", "1. Brief"],
+                  ["FILES", `2. Evidence${data ? ` (${data.metrics.files_count})` : ""}`],
+                  ["GRAPH", "3. Link Graph"],
                   ["AUDIT", `4. Report${data ? ` (${data.reviews.length})` : ""}`],
                 ] as const
               ).map(([key, label]) => (
@@ -556,12 +559,11 @@ export default function WorkbenchPage() {
               ))}
             </nav>
 
-            {/* Quiet inline Tools links (always visible, lighter weight than primary steps) */}
+            {/* Quiet inline secondary views (always visible, lighter weight than primary 4 steps) */}
             <div className="flex flex-wrap items-center gap-1 border-l border-[#BFD3E6] pl-2.5">
               {(
                 [
                   ["MONEY_TRAIL", "Money Trail"],
-                  ["GRAPH", "Link Graph"],
                   ["TIMELINE", `Timeline${data ? ` (${data.metrics.events_count})` : ""}`],
                 ] as const
               ).map(([key, label]) => (
@@ -897,12 +899,26 @@ export default function WorkbenchPage() {
                       await handleSubmitReview(findingId, decision, reason ?? "");
                     }}
                     onUploadClick={() => setActiveTab("FILES")}
-              onBackToBoard={() => setActiveTab("BOARD")}
+                    onBackToBoard={() => setActiveTab("FILES")}
+                  />
+                  <StepFooterBar
+                    prevLabel="2. Evidence"
+                    onPrev={() => setActiveTab("FILES")}
+                    nextLabel="Next: 3. Link Graph"
+                    onNext={() => setActiveTab("GRAPH")}
                   />
                 </div>
               )}
               {activeTab === "MONEY_TRAIL" && (
-                <MoneyTrailView events={data.events} findings={data.findings} caseId={data.case_id} />
+                <div className="flex flex-col">
+                  <MoneyTrailView events={data.events} findings={data.findings} caseId={data.case_id} />
+                  <StepFooterBar
+                    prevLabel="2. Evidence"
+                    onPrev={() => setActiveTab("FILES")}
+                    nextLabel="Next: 4. Report & Export"
+                    onNext={() => setActiveTab("AUDIT")}
+                  />
+                </div>
               )}
               {activeTab === "GRAPH" && (
                 <div className="flex flex-col gap-3">
@@ -955,9 +971,25 @@ export default function WorkbenchPage() {
                       setActiveTab("ISSUES");
                     }}
                   />
+                  <StepFooterBar
+                    prevLabel="2. Evidence"
+                    onPrev={() => setActiveTab("FILES")}
+                    nextLabel="Next: 4. Report & Export"
+                    onNext={() => setActiveTab("AUDIT")}
+                  />
                 </div>
               )}
-              {activeTab === "TIMELINE" && <FullTimelineView events={data.events} />}
+              {activeTab === "TIMELINE" && (
+                <div className="flex flex-col">
+                  <FullTimelineView events={data.events} />
+                  <StepFooterBar
+                    prevLabel="2. Evidence"
+                    onPrev={() => setActiveTab("FILES")}
+                    nextLabel="Next: 4. Report & Export"
+                    onNext={() => setActiveTab("AUDIT")}
+                  />
+                </div>
+              )}
               {activeTab === "FILES" && (
                 <EvidenceReviewWorkspace
                   data={data}
@@ -980,17 +1012,24 @@ export default function WorkbenchPage() {
                 />
               )}
               {activeTab === "AUDIT" && (
-                <AuditReportView
-                  caseId={data.case_id}
-                  auditValid={data.audit_chain_valid}
-                  metrics={data.metrics}
-                  files={data.evidence_files}
-                  findings={data.findings}
-                  reviews={data.reviews}
-                  reviewerId={reviewerId}
-                  busy={busy}
-                  onRerunClick={handleRerunClick}
-                />
+                <div className="flex flex-col">
+                  <AuditReportView
+                    caseId={data.case_id}
+                    auditValid={data.audit_chain_valid}
+                    metrics={data.metrics}
+                    files={data.evidence_files}
+                    findings={data.findings}
+                    reviews={data.reviews}
+                    reviewerId={reviewerId}
+                    busy={busy}
+                    onRerunClick={handleRerunClick}
+                  />
+                  <StepFooterBar
+                    prevLabel="3. Link Graph"
+                    onPrev={() => setActiveTab("GRAPH")}
+                    statusNote="End of workflow — export PDF or JSON dossier above"
+                  />
+                </div>
               )}
             </motion.div>
           </AnimatePresence>
