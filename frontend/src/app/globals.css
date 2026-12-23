@@ -34,7 +34,7 @@
   --ink-outline: #0B1F3B;     /* Borders, text & primary CTA */
 
   /* Layer 1: Derived supporting ramp */
-  --cosmic-latte: #ECE8DF;    /* Soft canvas behind #F4F1EA cards */
+  --cosmic-latte: #F4F1EA;    /* Warm #F4F1EA page canvas */
   --surface-warm: var(--bg-surface);
   --whispy-soft: #E5EEF6;     /* Light tint of #BFD3E6 */
   --whispy-blue: var(--accent-cool);

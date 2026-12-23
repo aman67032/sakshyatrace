@@ -23,7 +23,7 @@ export function TwoDoorHome() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[#ECE8DF]/55"
+        className="pointer-events-none absolute inset-0 bg-[#F4F1EA]/70"
       />
 
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col justify-center px-4 py-12 sm:px-6 sm:py-16">
