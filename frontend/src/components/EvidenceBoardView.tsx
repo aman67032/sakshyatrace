@@ -193,6 +193,19 @@ export function EvidenceBoardView({
         for (const fid of fIds) {
           add(id, "FORENSIC_TIME", ts.slice(0, 19).replace("T", " "), "ENF Timestamp Lock", fid, fnd.finding_id, true);
         }
+      } else if (fnd.finding_id.startsWith("FND-CDR-IMEI-") && Array.isArray(fnd.metadata?.imeis)) {
+        for (const imei of (fnd.metadata.imeis as unknown[]).slice(0, 4)) {
+          const imeiStr = String(imei);
+          for (const fid of fIds) {
+            add(`IMEI:${imeiStr}`, "UTR_MONEY", `IMEI ${imeiStr.slice(-8)}`, imeiStr, fid, fnd.finding_id, true);
+          }
+        }
+      } else if (fnd.finding_id.startsWith("FND-CDR-BURST-") && typeof fnd.metadata?.top_contact === "string") {
+        const peer = fnd.metadata.top_contact;
+        const cnt = typeof fnd.metadata.top_contact_calls === "number" ? fnd.metadata.top_contact_calls : 0;
+        for (const fid of fIds) {
+          add(`ACTOR:${peer}`, "PERSON", peer, `Top Contact (${cnt} calls)`, fid, fnd.finding_id, true);
+        }
       } else {
         // Link actors mentioned in pointer files to this finding
         for (const ent of map.values()) {

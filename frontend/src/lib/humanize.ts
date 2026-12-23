@@ -52,7 +52,10 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
     case "METADATA_TAMPER": {
       const isImage = f.finding_id.startsWith("FND-IMG-") || f.evidence_pointers.some((p) => p.locator.startsWith("image:"));
       const spoofReasons = Array.isArray(m.spoof_reasons) ? (m.spoof_reasons as string[]) : [];
-      const prod = m.producer ? String(m.producer) : isImage ? "an image editor" : "an external editor";
+      const prod = (m.producer ? String(m.producer) : isImage ? "an image editor" : "an external editor")
+        .replace(/\\\(/g, "(")
+        .replace(/\\\)/g, ")")
+        .replace(/\\+$/, "");
       const hrs = typeof m.mod_delta_hours === "number" ? Math.round(m.mod_delta_hours / 24) : null;
       const isBitstreamSpoof = isImage && prod === "Non-WhatsApp JPEG Encoder" && spoofReasons.length > 0;
       return {
@@ -130,6 +133,17 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "AMBIGUOUS_TZ": {
+      if (f.finding_id.startsWith("FND-TZ-BULK-")) {
+        const cnt = typeof m.missing_tz_rows === "number" ? m.missing_tz_rows : 0;
+        const sheet = typeof m.sheet_name === "string" ? ` (${m.sheet_name})` : "";
+        return {
+          title: `${cnt} call records${sheet} are missing timezone metadata`,
+          subtitle: "Without explicit UTC/IST offsets, local vs. UTC interpretation shifts timestamps by 5h 30m.",
+          priority: "attention",
+          badgeLabel: "Needs timezone check",
+          nextStepHint: "Confirm IST with the telecom operator header before locking the timeline.",
+        };
+      }
       const rawTs =
         typeof m.ts_raw === "string"
           ? m.ts_raw
@@ -147,6 +161,58 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "BENIGN_REENCODE_WARNING": {
+      if (f.finding_id.startsWith("FND-WB-SHEETS-")) {
+        const cnt = typeof m.sheet_count === "number" ? m.sheet_count : 1;
+        return {
+          title: `Excel workbook detected: ${cnt} sheet${cnt === 1 ? "" : "s"} analyzed`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Multi-sheet Excel",
+          nextStepHint: "Inspect individual sheet findings, extracted IMEIs, contacts, and UTR links inside the Evidence Board.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-CDR-SUM-")) {
+        const calls = typeof m.total_calls === "number" ? m.total_calls : 0;
+        const contacts = typeof m.unique_contacts === "number" ? m.unique_contacts : 0;
+        const sheet = typeof m.sheet_name === "string" ? ` [${m.sheet_name}]` : "";
+        return {
+          title: `Telecom CDR summary${sheet}: ${calls} calls, ${contacts} contacts`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "CDR summary",
+          nextStepHint: "Upload a WhatsApp export or Bank CSV into the Case Evidence Vault to cross-link silence gaps and payments.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-CDR-EMPTY-")) {
+        const sheet = typeof m.sheet_name === "string" ? ` [${m.sheet_name}]` : "";
+        return {
+          title: `CDR sheet parsed${sheet} — 0 standard call rows`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Sheet parsed",
+          nextStepHint: "Check the detected column headers in Technical Proof to confirm sheet layout.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-SHEET-SUM-")) {
+        const sheet = typeof m.sheet_name === "string" ? m.sheet_name : "Sheet";
+        const rows = typeof m.row_count === "number" ? m.row_count : 0;
+        return {
+          title: `Excel sheet indexed: ${sheet} (${rows} rows)`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Sheet summary",
+          nextStepHint: "Scanned for UTR references, coded slang, and concealed-text firewall patterns.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-UPL-")) {
+        return {
+          title: "Evidence file vaulted & SHA-256 verified",
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Vaulted",
+          nextStepHint: "Pair with other case artifacts to unlock cross-file correlation.",
+        };
+      }
       const isPdf =
         f.finding_id.startsWith("FND-PDF-") ||
         f.evidence_pointers.some((p) => p.locator.startsWith("pdf:"));
@@ -274,6 +340,36 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "AI_SEMANTIC_LEAD": {
+      if (f.finding_id.startsWith("FND-CDR-IMEI-")) {
+        const cnt = typeof m.unique_imei_count === "number" ? m.unique_imei_count : 2;
+        return {
+          title: `Multiple handsets detected (${cnt} unique IMEIs)`,
+          subtitle: f.summary,
+          priority: "attention",
+          badgeLabel: "Multi-IMEI lead",
+          nextStepHint: "Verify handset swap timing against nearby bank transfers and WhatsApp gaps.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-CDR-IMSI-")) {
+        const cnt = typeof m.unique_imsi_count === "number" ? m.unique_imsi_count : 2;
+        return {
+          title: `Multiple SIM profiles detected (${cnt} unique IMSIs)`,
+          subtitle: f.summary,
+          priority: "attention",
+          badgeLabel: "Multi-IMSI lead",
+          nextStepHint: "Confirm SIM replacement history with the telecom service provider.",
+        };
+      }
+      if (f.finding_id.startsWith("FND-CDR-BURST-")) {
+        const peer = typeof m.top_contact === "string" ? m.top_contact : "contact";
+        return {
+          title: `High-frequency contact concentration: ${peer}`,
+          subtitle: f.summary,
+          priority: "attention",
+          badgeLabel: "Contact burst",
+          nextStepHint: "Check whether this frequent contact aligns with scam calls or payment timestamps.",
+        };
+      }
       const intent = String(m.intent_class ?? "SUSPICIOUS_INTENT").replace(/_/g, " ");
       const prob = typeof m.probability === "number" ? `${Math.round(m.probability * 100)}%` : "AI";
       return {
@@ -297,6 +393,17 @@ export function humanizeFinding(f: Finding): HumanizedFinding {
       };
     }
     case "MONEY_TRAIL_HOLD": {
+      if (f.finding_id.startsWith("FND-BANK-SUM-")) {
+        const cnt = typeof m.row_count === "number" ? m.row_count : 0;
+        const sheet = typeof m.sheet_name === "string" ? ` [${m.sheet_name}]` : "";
+        return {
+          title: `Bank statement sheet parsed${sheet} (${cnt} transactions)`,
+          subtitle: f.summary,
+          priority: "info",
+          badgeLabel: "Bank summary",
+          nextStepHint: "Cross-check UTRs in this sheet against chats, PDFs, or the Money Trail tab.",
+        };
+      }
       const acct = String(m.account_id ?? "account");
       const lien = formatInr(m.suggested_lien_inr);
       return {

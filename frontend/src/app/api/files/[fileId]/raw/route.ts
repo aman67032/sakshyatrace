@@ -6,6 +6,8 @@ export const dynamic = "force-dynamic";
 
 const MIME_BY_EXT: Record<string, string> = {
   ".csv": "text/csv; charset=utf-8",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xls": "application/vnd.ms-excel",
   ".txt": "text/plain; charset=utf-8",
   ".pdf": "application/pdf",
   ".jpg": "image/jpeg",

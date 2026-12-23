@@ -290,13 +290,13 @@ export function FilesVaultView({
           Add evidence file(s) to {localPrivacyMode ? "local RAM scanner" : "read-only vault"}
         </div>
         <p className="text-xs text-[#223854]">
-          CSV, TXT, PDF, JPG, PNG, WAV (~3.8 min cap), or MP4/MOV/WebM
+          CSV, Excel (XLSX/XLS), TXT, PDF, JPG, PNG, WAV (~3.8 min cap), or MP4/MOV/WebM
         </p>
         <input
           ref={inputRef}
           type="file"
           multiple
-          accept=".csv,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
+          accept=".csv,.xlsx,.xls,.txt,.pdf,.jpg,.jpeg,.png,.wav,.mp4,.mov,.webm"
           onChange={async (e) => {
             if (e.target.files?.length) await validateAndUpload(e.target.files);
             e.target.value = "";

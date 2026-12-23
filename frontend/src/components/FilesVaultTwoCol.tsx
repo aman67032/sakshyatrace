@@ -23,7 +23,9 @@ interface Props {
 
 function fileIcon(name: string) {
   const lower = name.toLowerCase();
-  if (lower.endsWith(".csv")) return <FileSpreadsheet className="h-5 w-5 text-[#223854]" />;
+  if (lower.endsWith(".csv") || lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+    return <FileSpreadsheet className="h-5 w-5 text-[#223854]" />;
+  }
   if (lower.endsWith(".wav") || lower.endsWith(".mp3")) {
     return <FileAudio className="h-5 w-5 text-[#223854]" />;
   }
@@ -35,6 +37,9 @@ function fileIcon(name: string) {
 
 function fileTypeLabel(name: string) {
   const lower = name.toLowerCase();
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+    return lower.includes("cdr") ? "Excel CDR workbook" : "Excel workbook";
+  }
   if (lower.endsWith(".csv") && lower.includes("bank")) return "Bank statement";
   if (lower.endsWith(".csv")) return "CSV record";
   if (lower.endsWith(".pdf")) return "Receipt document";
@@ -51,6 +56,7 @@ function fileTypeLabel(name: string) {
 
 function fileCategory(name: string) {
   const lower = name.toLowerCase();
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) return "Excel";
   if (lower.endsWith(".csv")) return "CSV";
   if (lower.endsWith(".pdf")) return "PDF";
   if (lower.endsWith(".txt")) return "TXT";
@@ -133,6 +139,7 @@ export function FilesVaultTwoCol({ files, findings, busy, onUploadFiles }: Props
             className="rounded-md border border-[#BFD3E6] bg-[#F4F1EA] px-3 py-2 text-xs font-medium text-[#223854] focus:border-[#0B1F3B] focus:outline-none"
           >
             <option value="ALL">All Types</option>
+            <option value="Excel">Excel (XLSX/XLS)</option>
             <option value="CSV">CSV</option>
             <option value="PDF">PDF</option>
             <option value="TXT">TXT</option>
