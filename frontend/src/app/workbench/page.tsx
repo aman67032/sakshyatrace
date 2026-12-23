@@ -377,17 +377,36 @@ export default function WorkbenchPage() {
       return;
     }
 
-    const res = await fetch(`/api/findings/${encodeURIComponent(findingId)}/review`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        reviewer_id: reviewerId.trim() || "IO_ANALYST_01",
-        action,
-        note,
-      }),
-    });
-    if (!res.ok) throw new Error(`Could not save review (HTTP ${res.status})`);
-    await loadCase();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/findings/${encodeURIComponent(findingId)}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reviewer_id: reviewerId.trim() || "IO_ANALYST_01",
+          action,
+          note,
+        }),
+      });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const errJson = (await res.json()) as { detail?: string };
+          if (errJson?.detail) detail = errJson.detail;
+        } catch {
+          // ignore non-JSON error body
+        }
+        throw new Error(`Could not save review (${detail})`);
+      }
+      await loadCase();
+      setStatusMessage("Decision saved & sealed in SHA-256 chain.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save review decision.");
+      setStatusMessage("");
+    } finally {
+      setBusy(false);
+    }
     setStatusMessage("Decision saved to SHA-256 chain.");
   };
 
